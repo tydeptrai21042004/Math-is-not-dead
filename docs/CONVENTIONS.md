@@ -2,11 +2,12 @@
 
 ## Files
 
-* `SectionNN/LemmaN_M.lean` holds Lemma N.M; `SectionNN/LemmaN_M/` holds its auxiliary files. The statement is sometimes in an auxiliary file
-  (`Statement.lean`, `Final.lean`); `PAPER_MAP.md` gives the exact place.
-* The other files of a section are named by their subject. In Section 8: `Modes/` (the mode construction), `Outputs/` (localized outputs), `Sides/`,
-  `Pairs/` (terms with exactly two sides), `Core/` and `Leaves/` (one leaf, and the sum over the leaves).
-* `Tools/` holds general facts used by a section.
+* `SectionNN/LemmaN_M.lean` holds Lemma N.M with its auxiliary results. A name such as `Lemma3_1_and_3_3` holds both results; `PAPER_MAP.md` gives the exact place.
+* A file consists of numbered parts, listed at its beginning. Each part starts with its own `/-! … -/` comment; a part which opens namespaces or declares
+  variables is enclosed in `section … end`, so nothing of this kind passes to the next part.
+* A result can have a second file, when another file of the library is needed between its two halves: `Lemma4_9_Chart`, `Lemma5_7_Scales`, `Proposition9_3_Cells`.
+* The other files of a section are named by their subject. In Section 8: `Mode…` (the mode construction and its outputs), `Sides`, `PairBlocks` and `SidePairs`
+  (terms with exactly two sides), `Leaf…` (one leaf, and the sum over the leaves).
 
 ## Names
 
@@ -26,5 +27,5 @@ with a two-step nilsequence whose data are at most `quasiBound C δ`. It is a `d
 * Lemma 6.3: the failure sets are assumed measurable.
 * Lemma 6.4: the distance of tags is the graph distance truncated at a finite height.
 * Lemma 4.3: the return lattice is constructed by repeated projection along a shortest vector, in place of Minkowski's theorem.
-* Weighted estimates: the constant function in `WeightedFamilyBound` is not assumed to be monotone; `reg_wt` in `Classical/ApWeights.lean` supplies the
+* Weighted estimates: the constant function in `WeightedFamilyBound` is not assumed to be monotone; `reg_wt` in `Classical/MaximalTheorems.lean` supplies the
   uniformity which the extrapolation theorem needs.

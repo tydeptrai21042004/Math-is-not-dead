@@ -24,19 +24,18 @@ The two classical theorems cited in the proof of Lemma 7.1, the weighted maximal
 ## Layout
 
 ```
-TrilinearHilbert/        the formalization (561 files, about 180,000 lines)
+TrilinearHilbert/        the formalization (83 files, about 178,000 lines)
   Main.lean              main_theorem
   Statement/             the operator and the statement of Theorem 1.1
   Section02/ … Section10/  one folder for each section of the paper
   Classical/             classical theorems cited by the paper
-  Finite/                finite combinatorics and linear algebra
 TrilinearHilbert.lean    imports the whole library
 Audit.lean               prints the axioms of the main results
 docs/                    paper map, build guide, conventions
 scripts/audit.py         static checks, no Lean needed
 ```
 
-A result of the paper is in the file with its number: Lemma 6.7 is in `Section06/Lemma6_7.lean`, with its auxiliary files in `Section06/Lemma6_7/`.
+A result of the paper is in the file with its number: Lemma 6.7 is in `Section06/Lemma6_7.lean`. Every file begins with a list of its parts.
 
 ## Building
 
