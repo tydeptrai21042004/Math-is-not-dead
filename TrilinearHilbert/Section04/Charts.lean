@@ -339,8 +339,8 @@ theorem chart_term_error (e : ℝ → ℂ)
 def translateIndex (m : E) : E ≃ E where
   toFun n := n+m
   invFun n := n-m
-  left_inv n := by abel
-  right_inv n := by abel
+  left_inv n := add_sub_cancel_right n m
+  right_inv n := sub_add_cancel n m
 
 /-- Reindexing the translated finite lattice sum and applying the
 per-term bound. The cardinality here is the *common local support*. This is the pointwise chart-error step
@@ -955,7 +955,7 @@ theorem projector_column_rational {r d : ℕ}
   have hc := adjugate_cramer A b c h
   refine ⟨fun i => ∑ a, S a i*n a, ?_⟩
   intro i
-  push_cast
+  simp only [Int.cast_sum, Int.cast_mul]
   rw [Finset.mul_sum]
   apply Finset.sum_congr rfl
   intro a _
@@ -989,7 +989,7 @@ theorem projector_column_height {r d : ℕ}
   have hDb : |(A.det : ℝ)| ≤ D := by
     have hh := matrix_det_bound (fun a b => (A a b : ℝ)) B hA
     rw [Int.cast_det]
-    exact hh
+    exact hh.trans (le_of_eq (by simp [D]))
   let b : Fin r → ℤ := fun a => S a j
   let n := A.adjugate.mulVec b
   have hc := adjugate_cramer A b c h
@@ -998,12 +998,12 @@ theorem projector_column_height {r d : ℕ}
     have he := cramer_from_system A b c h a
     rw [hc a] at he
     rw [show (n a : ℝ) = ((A.adjugate.mulVec b) a : ℝ) by rfl, he]
-    exact cramer_numerator_bound (fun i k => (A i k : ℝ))
-      (fun i => (b i : ℝ)) B a hA (fun i => (hS i j).trans hHB)
+    exact (cramer_numerator_bound (fun i k => (A i k : ℝ))
+      (fun i => (b i : ℝ)) B a hA (fun i => (hS i j).trans hHB)).trans (le_of_eq (by simp [D]))
   refine ⟨fun i => ∑ a, S a i*n a, nonzero_integer_abs_cast _ hdet, hDb, ?_⟩
   intro i
   constructor
-  · push_cast
+  · simp only [Int.cast_sum, Int.cast_mul]
     rw [Finset.mul_sum]
     apply Finset.sum_congr rfl
     intro a _
@@ -1104,7 +1104,8 @@ theorem bounded_system_solution {r : ℕ} (A : Matrix (Fin r) (Fin r) ℤ)
     have ht := cramer_from_system A e x hx i
     rw [hc] at ht
     rw [ht]
-    apply cramer_numerator_bound (fun k l => (A k l : ℝ)) (fun k => (e k : ℝ)) B i hA
+    refine (cramer_numerator_bound (fun k l => (A k l : ℝ)) (fun k => (e k : ℝ)) B i hA ?_).trans
+      (le_of_eq (by simp [D]))
     intro k
     by_cases hk : k = j <;> simp [e,hk] <;> linarith
   choose x hx using fun j : Fin r => integer_system_solution A
@@ -1332,7 +1333,11 @@ theorem equality_cutoff {d : ℕ} (q : ℕ) (hq : 0 < q)
   classical
   by_cases hab : a = b
   · subst b
-    simpa using hzero
+    have h0 : (fun i => (a i:ℝ)/(q:ℝ)-(a i:ℝ)/(q:ℝ)) = 0 := by
+      funext i
+      exact sub_self _
+    rw [h0, if_pos rfl]
+    exact hzero
   · rw [if_neg hab]
     apply hsupp
     obtain ⟨i,hi⟩ := slow_lattice_separation q hq a b hab
@@ -1437,7 +1442,7 @@ theorem infinite_shell_tail (f : ℕ → ℝ) (M r : ℝ)
   have hs : Summable f := Summable.of_nonneg_of_le hf0 hf hmg
   refine ⟨hs, ?_⟩
   calc
-    _ ≤ ∑' n : ℕ, M*r^n := tsum_le_tsum hf hs hmg
+    _ ≤ ∑' n : ℕ, M*r^n := Summable.tsum_le_tsum hf hs hmg
     _ = M/(1-r) := by rw [tsum_mul_left, tsum_geometric_of_lt_one hr hr1]; ring
     _ ≤ 2*M := (div_le_iff₀ (by linarith : 0 < 1-r)).mpr (by nlinarith [mul_nonneg hM (show 0 ≤ 1-2*r by linarith)])
 
@@ -1499,7 +1504,7 @@ theorem periodic_shift {d : ℕ} (P : ℤ) (a m : Fin d → ℤ)
         u i-((a i+P*(n i-m i):ℤ):ℝ)
       push_cast
       ring
-    _ = _ := e.tsum_eq _
+    _ = _ := e.tsum_eq (fun n : Fin d → ℤ => F s (fun i => u i-((a i+P*n i : ℤ):ℝ)))
 
 /-- On a unit coordinate neighborhood of u0 the lattice sum is
 one fixed finite sum, uniformly in the slow variable. This is the local
@@ -1557,6 +1562,7 @@ theorem mode_derivative (k : ℤ) (x : ℝ) :
   have h := (Complex.hasDerivAt_exp (phaseRate k * (x:ℂ))).comp (x:ℂ)
     ((hasDerivAt_id (x:ℂ)).const_mul (phaseRate k))
   have hr := h.comp_ofReal
+  change HasDerivAt (fun y : ℝ => Complex.exp (phaseRate k * (y:ℂ))) _ x
   simpa [phaseMode, Function.comp_def, mul_comm] using hr
 
 noncomputable def phaseCoeff (f : ℝ → ℂ) (k : ℤ) : ℂ :=
@@ -1741,7 +1747,7 @@ theorem torus_truncation {d : Type*} [Fintype d]
     intro n
     simp [b, norm_smul, UnitAddTorus.mFourier_norm]
   have hc : Summable (fun n : {n : d → ℤ // n ∉ s} => ‖b n.1‖) := by
-    simpa only [hn] using h.subtype (fun n => n ∉ s)
+    simpa only [hn, Function.comp_def] using h.subtype (fun n => n ∉ s)
   simpa only [hn] using norm_tsum_le_tsum_norm hc
 
 /-- The chart-frequency character on real lifts of the unit torus. This identifies the library monomials with the
@@ -1750,10 +1756,10 @@ theorem torus_real_lift {d : Type*} [Fintype d]
     (n : d → ℤ) (x : d → ℝ) :
     UnitAddTorus.mFourier n (fun j => (x j : UnitAddCircle)) =
       ∏ j, quadraticChartPhase ((n j : ℝ)*x j) := by
-  change (∏ j, AddCircle.fourier (n j) (x j : UnitAddCircle)) = _
+  change (∏ j, fourier (n j) (x j : UnitAddCircle)) = _
   apply Finset.prod_congr rfl
   intro j _
-  rw [AddCircle.fourier_coe_apply]
+  rw [fourier_coe_apply]
   unfold quadraticChartPhase
   congr 1
   push_cast
@@ -1809,12 +1815,12 @@ theorem quadratic_phase_derivative_bound (a b c x A B R : ℝ)
       (2*A*R+B)*‖phaseRate (-1)‖ := by
   have hA : 0 ≤ A := (abs_nonneg a).trans ha
   have hR : 0 ≤ R := (abs_nonneg x).trans hx
-  have hprod : |a|*|x| ≤ A*R :=
+  have hprod : |a| *|x| ≤ A*R :=
     mul_le_mul ha hx (abs_nonneg x) hA
   have hsum : |2*a*x+b| ≤ 2*A*R+B := by
     calc
       _ ≤ |2*a*x| + |b| := abs_add_le _ _
-      _ = 2*(|a|*|x|)+|b| := by rw [abs_mul, abs_mul]; norm_num <;> ring
+      _ = 2*(|a| *|x|)+|b| := by rw [abs_mul, abs_mul]; norm_num <;> ring
       _ ≤ _ := by linarith
   rw [norm_smul, Real.norm_eq_abs, norm_mul, mode_phase, phase_norm, mul_one]
   exact mul_le_mul_of_nonneg_right hsum (norm_nonneg _)
@@ -1964,7 +1970,8 @@ theorem jet_derivative (f L : ℝ → ℂ) (mu : ℂ) (x : ℝ)
     induction k with
     | zero =>
       refine ⟨by simpa [phaseJet] using hf, ?_⟩
-      convert hL.mul hf using 1 <;> simp [phaseJet] <;> ring
+      refine ((hL.mul hf).congr_of_eventuallyEq
+        (Filter.Eventually.of_forall fun y => ?_)).congr_deriv ?_ <;> simp [phaseJet] <;> ring
     | succ k ih =>
       refine ⟨ih.2, ?_⟩
       have ha := hL.mul ih.2
@@ -2038,7 +2045,7 @@ theorem quadratic_jet_derivative (a b c x : ℝ) (n : ℕ) :
       (quadraticJet a b c (n+1) x) x := by
   unfold quadraticJet
   apply jet_derivative
-  · simpa [smul_mul_assoc] using quadratic_phase_derivative a b c x
+  · simpa [mul_assoc] using quadratic_phase_derivative a b c x
   · have h := ((hasDerivAt_id x).const_mul (2*a)).add_const b
     have h' := h.smul_const (phaseRate (-1))
     simpa [id] using h'
@@ -2046,13 +2053,15 @@ theorem quadratic_jet_derivative (a b c x : ℝ) (n : ℕ) :
 /-- Uniform bound on each coordinate derivative of a quadratic
 phase on a bounded coordinate set, with the two rate bounds exposed. -/
 theorem quadratic_jet_bound (a b c x B : ℝ) (n : ℕ)
-    (hB : 0 ≤ B) (hL : |2*a*x+b|*‖phaseRate (-1)‖ ≤ B)
-    (hmu : |2*a|*‖phaseRate (-1)‖ ≤ B^2) :
+    (hB : 0 ≤ B) (hL : |2*a*x+b| *‖phaseRate (-1)‖ ≤ B)
+    (hmu : |2*a| *‖phaseRate (-1)‖ ≤ B^2) :
     ‖quadraticJet a b c n x‖ ≤ (n.factorial:ℝ)*B^n := by
   unfold quadraticJet
   apply jet_bound _ _ _ _ _ hB
   · rw [mode_phase, phase_norm]
-  · simpa [norm_smul, Real.norm_eq_abs] using hL
+  · change ‖(2*a*x+b) • phaseRate (-1)‖ ≤ B
+    rw [norm_smul, Real.norm_eq_abs]
+    exact hL
   · simpa [norm_smul, Real.norm_eq_abs] using hmu
 
 end TrilinearHilbert
@@ -2093,7 +2102,9 @@ theorem torus_from_pointwise_decay (d : ℕ)
     (by norm_num) (by norm_num)
   intro n
   have hs := shell_decay d n 1 (UnitAddTorus.mFourierCoeff f) D hD (h n)
-  simpa only [pow_one, div_eq_mul_inv, ← inv_pow, show (2:ℝ)⁻¹ = 1/2 by norm_num] using hs
+  convert hs using 1
+  rw [one_div, inv_pow, pow_one]
+  ring
 
 end TrilinearHilbert
 
@@ -2147,8 +2158,8 @@ theorem phase_product_horizon (f g : ℝ → ℂ) (N k : ℕ) (hk : k ≤ N)
     _ = _ := by simp [Finset.sum_const]; ring
 
 theorem quadratic_iterated_bound (a b c x B : ℝ) (n : ℕ)
-    (hB : 0 ≤ B) (hL : |2*a*x+b|*‖phaseRate (-1)‖ ≤ B)
-    (hmu : |2*a|*‖phaseRate (-1)‖ ≤ B^2) :
+    (hB : 0 ≤ B) (hL : |2*a*x+b| *‖phaseRate (-1)‖ ≤ B)
+    (hmu : |2*a| *‖phaseRate (-1)‖ ≤ B^2) :
     ‖iteratedDeriv n (quadraticJet a b c 0) x‖ ≤ (n.factorial:ℝ)*B^n := by
   rw [quadratic_iterated]
   exact quadratic_jet_bound a b c x B n hB hL hmu
@@ -2166,6 +2177,7 @@ theorem fubini_coefficient {X : Type*} [MeasurableSpace X]
   rw [integral_prod _ hi]
   congr 1
   funext x
+  change (∫ y in Set.Ioc (0:ℝ) 1, (F x y * phaseMode k y) * w x) = _
   rw [integral_mul_const]
   unfold phaseCoeff
   rw [intervalIntegral.integral_of_le (by norm_num : (0:ℝ) ≤ 1)]
@@ -2263,6 +2275,28 @@ open MeasureTheory
 
 /-! Haar coefficients, coordinate Fubini and reconstruction. -/
 
+/-- The normalized Haar measure on the unit circle is the standard volume. -/
+theorem circle_haar_volume : (AddCircle.haarAddCircle : Measure UnitAddCircle) = volume := by
+  rw [AddCircle.volume_eq_smul_haarAddCircle]
+  simp
+
+instance torus_volume_probability {d : Type*} [Fintype d] :
+    IsProbabilityMeasure (volume : Measure (UnitAddTorus d)) := by
+  have h : IsProbabilityMeasure (volume : Measure UnitAddCircle) := ⟨UnitAddCircle.measure_univ⟩
+  exact inferInstanceAs
+    (IsProbabilityMeasure (Measure.pi fun _ : d => (volume : Measure UnitAddCircle)))
+
+/-- Mathlib defines `mFourierCoeff` with the normalized Haar measure on the circle; it is the
+same measure as the standard volume on `UnitAddCircle`. -/
+theorem torus_coeff_volume {d : Type*} [Fintype d] (f : UnitAddTorus d → ℂ) (v : d → ℤ) :
+    UnitAddTorus.mFourierCoeff f v =
+      ∫ x : UnitAddTorus d, UnitAddTorus.mFourier (-v) x • f x := by
+  unfold UnitAddTorus.mFourierCoeff
+  change (∫ x, UnitAddTorus.mFourier (-v) x • f x
+    ∂(Measure.pi fun _ : d => (AddCircle.haarAddCircle : Measure UnitAddCircle))) = _
+  rw [circle_haar_volume]
+  rfl
+
 /-- The coordinate integration interval is the unit-period Haar
 fundamental cube; no equality of Fourier coefficients is assumed. -/
 theorem cube_coeff (d : ℕ) (f : C(UnitAddTorus (Fin d), ℂ))
@@ -2282,8 +2316,8 @@ theorem cube_coeff (d : ℕ) (f : C(UnitAddTorus (Fin d), ℂ))
   simp
 
 theorem circle_mode (k : ℤ) (x : ℝ) :
-    AddCircle.fourier (-k) (x : UnitAddCircle) = phaseMode k x := by
-  rw [AddCircle.fourier_coe_apply]
+    fourier (-k) (x : UnitAddCircle) = phaseMode k x := by
+  rw [fourier_coe_apply]
   unfold phaseMode phaseRate
   congr 1
   push_cast
@@ -2292,9 +2326,10 @@ theorem circle_mode (k : ℤ) (x : ℝ) :
 theorem character_split (d : ℕ) (j : Fin (d+1))
     (v : Fin (d+1) → ℤ) (a : UnitAddCircle) (z : UnitAddTorus (Fin d)) :
     UnitAddTorus.mFourier (-v) (j.insertNth a z) =
-      AddCircle.fourier (-(v j)) a *
+      fourier (-(v j)) a *
         UnitAddTorus.mFourier (fun i => -(v (j.succAbove i))) z := by
-  change (∏ i, AddCircle.fourier ((-v) i) (j.insertNth a z i)) = _
+  change (∏ i, (fourier ((-v) i) : C(UnitAddCircle, ℂ))
+    (Fin.insertNth (α := fun _ => UnitAddCircle) j a z i)) = _
   rw [Fin.prod_univ_succAbove _ j]
   simp [UnitAddTorus.mFourier]
 
@@ -2320,16 +2355,17 @@ theorem torus_slice (d : ℕ) (j : Fin (d+1))
   have hchange : UnitAddTorus.mFourierCoeff f v =
       ∫ p : UnitAddCircle × UnitAddTorus (Fin d),
         UnitAddTorus.mFourier (-v) (j.insertNth p.1 p.2) * f (j.insertNth p.1 p.2) := by
-    unfold UnitAddTorus.mFourierCoeff
+    rw [torus_coeff_volume]
     simp only [smul_eq_mul]
     simpa only [g, Function.comp_def, he] using hcomp.symm
-  rw [hchange, integral_prod_symm _ hi]
+  rw [hchange, Measure.volume_eq_prod,
+    integral_prod_symm _ (by rw [← Measure.volume_eq_prod]; exact hi)]
   apply integral_congr_ae
   filter_upwards with z
   let w := UnitAddTorus.mFourier (fun i => -(v (j.succAbove i))) z
   have hfun : (fun a : UnitAddCircle => UnitAddTorus.mFourier (-v) (j.insertNth a z) *
       f (j.insertNth a z)) =
-      (fun a : UnitAddCircle => (AddCircle.fourier (-(v j)) a * f (j.insertNth a z))*w) := by
+      (fun a : UnitAddCircle => (fourier (-(v j)) a * f (j.insertNth a z))*w) := by
     funext a
     rw [character_split]
     dsimp [w]
@@ -2337,12 +2373,15 @@ theorem torus_slice (d : ℕ) (j : Fin (d+1))
   rw [hfun, integral_mul_const]
   congr 1
   unfold phaseCoeff
-  have hc := AddCircle.fourierCoeff_eq_intervalIntegral
+  have hc := fourierCoeff_eq_intervalIntegral
     (fun a : UnitAddCircle => f (j.insertNth a z)) (v j) 0
-  unfold AddCircle.fourierCoeff at hc
-  change (∫ a : UnitAddCircle, AddCircle.fourier (-(v j)) a • f (j.insertNth a z)
+  unfold fourierCoeff at hc
+  change (∫ a : UnitAddCircle, fourier (-(v j)) a • f (j.insertNth a z)
     ∂AddCircle.haarAddCircle) = _ at hc
-  simpa [smul_eq_mul, circle_mode, mul_comm] using hc
+  rw [circle_haar_volume] at hc
+  simp only [smul_eq_mul, circle_mode, one_div, inv_one, one_smul, zero_add] at hc
+  refine hc.trans (intervalIntegral.integral_congr fun x _ => ?_)
+  exact mul_comm _ _
 
 /-- Compute the Fourier rate exactly and remove the frequency-denominator
 comparison from the reconstruction interface. -/
@@ -2351,14 +2390,14 @@ theorem rate_norm (k : ℤ) :
   rw [phaseRate, norm_mul, norm_neg, Complex.norm_I, mul_one, Complex.norm_real,
     Real.norm_eq_abs, abs_mul, abs_mul, abs_of_nonneg (by norm_num : (0:ℝ) ≤ 2),
     abs_of_nonneg Real.pi_pos.le]
-  rw [Int.cast_natAbs]
+  rw [Nat.cast_natAbs, Int.cast_abs]
 
 /-- Uniform coefficient bound on the probability torus. -/
 theorem coeff_sup (d : ℕ) (f : C(UnitAddTorus (Fin d), ℂ))
     (v : Fin d → ℤ) (M : ℝ) (hf : ∀ x, ‖f x‖ ≤ M) :
     ‖UnitAddTorus.mFourierCoeff f v‖ ≤ M := by
-  unfold UnitAddTorus.mFourierCoeff
-  apply MeasureTheory.norm_integral_le_of_norm_le_const
+  rw [torus_coeff_volume]
+  refine (MeasureTheory.norm_integral_le_of_norm_le_const (C := M) ?_).trans (by simp)
   filter_upwards with x
   rw [norm_smul]
   have hnorm : ‖UnitAddTorus.mFourier (-v) x‖ ≤ 1 := by
@@ -2393,7 +2432,9 @@ theorem torus_coordinate_decay (d : ℕ) (j : Fin (d+1))
         (UnitAddTorus.mFourier (fun i => -(v (j.succAbove i)))) z
     have hb := fourier_decay_sup (fun p => F p z) (v j) m M
       (fun p t ht => hd p z t ht) (fun p => hi p z) (fun p => hp p z) hk (hM z)
-    simp only [hbase] at hb
+    have hF0 : F 0 z = fun x : ℝ => f (j.insertNth (x : UnitAddCircle) z) := funext (hbase z)
+    beta_reduce at hb
+    rw [hF0] at hb
     calc
       _ ≤ ‖phaseCoeff (fun x => f (j.insertNth (x : UnitAddCircle) z)) (v j)‖ * 1 :=
         mul_le_mul_of_nonneg_left hw (norm_nonneg _)
@@ -2402,7 +2443,7 @@ theorem torus_coordinate_decay (d : ℕ) (j : Fin (d+1))
     (μ := (volume : Measure (UnitAddTorus (Fin d))))
     (Filter.Eventually.of_forall hbound)
   apply hh.trans
-  rw [rate_norm]
+  rw [rate_norm, MeasureTheory.probReal_univ, mul_one]
   have hpos : (0:ℝ) < (v j).natAbs := by
     exact_mod_cast (Int.natAbs_pos.mpr hk)
   have hrate : (↑(v j).natAbs : ℝ) ≤ 2 * Real.pi * (v j).natAbs := by
@@ -2502,10 +2543,11 @@ theorem periodic_chain (F : ℕ → ℝ → ℂ)
   | zero => exact h0
   | succ n ih =>
     intro x
-    have hshift := (hd n (x+1)).comp x ((hasDerivAt_id x).add_const 1)
+    have hshift := HasDerivAt.comp_add_const x 1 (hd n (x+1))
     have he : (fun t : ℝ => F n (t+1)) = F n := funext ih
     have hs : HasDerivAt (F n) (F (n+1) (x+1)) x := by
-      simpa [Function.comp_def, he] using hshift
+      rw [he] at hshift
+      exact hshift
     exact hs.unique (hd n x)
 
 /-- A general decay exponent, rather than only dimension plus one. The upper shell bound is uniform in every
@@ -2778,7 +2820,7 @@ theorem phase_chain_bound {d : ℕ} (P : ℤ) (hP : 0 < P)
 /-- Pool nonnegative coefficient envelopes across frequency collisions. Unlike a bound on the norm of a pooled
 complex coefficient, this bounds
 its sum of absolute envelopes, as required by Lemma 4.4. -/
-theorem pool_collisions {I J : Type*} [Fintype I] [Fintype J]
+theorem pool_collisions {I J : Type*} [Fintype I] [Fintype J] [DecidableEq J]
     (key : I → J) (b : I → ℝ) (hb : ∀ i, 0 ≤ b i) :
     ∑ j : J, ∑ i : I, (if key i = j then b i else 0) = ∑ i : I, b i := by
   classical
@@ -2939,8 +2981,8 @@ theorem four_product (f g h l : ℝ → ℂ) (N k : ℕ) (hk : k ≤ N)
 /-- A finite derivative horizon absorbs the quadratic factorial in the
 rate, with no dependence on the constant phase coefficient. -/
 theorem quadratic_horizon (a b c x B : ℝ) (N k : ℕ) (hk : k ≤ N)
-    (hB : 0 ≤ B) (hL : |2*a*x+b|*‖phaseRate (-1)‖ ≤ B)
-    (hmu : |2*a|*‖phaseRate (-1)‖ ≤ B^2) :
+    (hB : 0 ≤ B) (hL : |2*a*x+b| *‖phaseRate (-1)‖ ≤ B)
+    (hmu : |2*a| *‖phaseRate (-1)‖ ≤ B^2) :
     ‖iteratedDeriv k (quadraticJet a b c 0) x‖ ≤ (((N+1:ℕ):ℝ)*B)^k := by
   have hfac : ∀ i ≤ N, i.factorial ≤ (N+1)^i := by
     intro i
@@ -3383,7 +3425,9 @@ theorem fourier_from_global_chains (D : ℕ)
   have hgeo : ∀ n, ∑ v : PhaseShell (D+1) n, ‖UnitAddTorus.mFourierCoeff f v.1‖ ≤ K 1*(1/2:ℝ)^n := by
     intro n
     have h := hs 1 n
-    simpa only [pow_one, div_eq_mul_inv, ← inv_pow, show (2:ℝ)⁻¹ = 1/2 by norm_num] using h
+    convert h using 1
+    rw [one_div, inv_pow, pow_one]
+    ring
   have ha := lattice_summable (D+1) (UnitAddTorus.mFourierCoeff f) (K 1) (1/2) hK
     (by norm_num) (by norm_num) hgeo
   exact ⟨hs, ha.1, ha.2, torus_reconstruction f ha.1⟩
@@ -3518,7 +3562,7 @@ theorem double_chart_fourier {d D : ℕ} (l r : Fin d → Fin (D+1))
       (fun p m n x => iteratedDeriv p (g j z m n) x) B
       (fun m n x => by simp [g,s,u])
       (fun p m n x => smooth_chain (fun n' => g j z m n') (fun n' k => hg j z m n' k) p n x)
-      hB (hb j z)
+      hB (fun p m n x => hb j z m n p x)
     refine ⟨?_, hd.2.1, ?_⟩
     · intro x
       have he := hf (phaseSlice j z x)
@@ -3574,6 +3618,8 @@ theorem affine_deriv {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
   have he := congrArg (fun T : ContinuousMultilinearMap ℝ (fun _ : Fin k => ℝ) ℂ => T (fun _ => 1)) h
   simp only [iteratedFDeriv_apply_eq_iteratedDeriv_mul_prod, Finset.prod_const_one, one_smul,
     ContinuousMultilinearMap.compContinuousLinearMap_apply] at he
+  have hL1 : L 1 = v := by simp [L]
+  rw [hL1] at he
   change iteratedDeriv k (fun t => f (t • v+b)) x =
     iteratedFDeriv ℝ k F (x • v) (fun _ => v) at he
   rw [show iteratedFDeriv ℝ k F (x • v) = iteratedFDeriv ℝ k f (x • v+b) from
@@ -3710,7 +3756,7 @@ theorem chart_phase_rates {d : ℕ} (Cs Ca : Fin d → Fin d → ℝ)
     let b := (skewBilinear Cs W w+skewBilinear Cs w W)/2+
       skewBilinear Ca S w+skewBilinear Ca s W
     let B := 1+3*(d:ℝ)^2*M^3*‖phaseRate (-1)‖
-    |b|*‖phaseRate (-1)‖ ≤ B ∧ |2*a|*‖phaseRate (-1)‖ ≤ B^2 := by
+    |b| *‖phaseRate (-1)‖ ≤ B ∧ |2*a| *‖phaseRate (-1)‖ ≤ B^2 := by
   dsimp only
   have h0 : 0 ≤ M := by linarith
   have h1 := bilinear_bound Cs W W M h0 hCs hW hW
@@ -3760,7 +3806,7 @@ theorem selector_velocity {d : ℕ} (Ps : Fin d → Fin d → ℝ)
       intro j _
       rw [abs_mul]
       exact mul_le_mul (hPs i j) (hW j) (abs_nonneg _) (by linarith)
-    _ = _ := by simp [nsmul_eq_mul, pow_two]; ring
+    _ = _ := by simp [nsmul_eq_mul, pow_two] <;> ring
 
 theorem chart_affine_smooth {d : ℕ}
     (Cs Ca Ps : Fin d → Fin d → ℝ) (N0 : Fin d → ℝ)
@@ -3772,7 +3818,10 @@ theorem chart_affine_smooth {d : ℕ}
   have hc := hχ k
   have he := hE k
   have hη' := hη k
+  have hof : ∀ {g : ℝ → ℝ}, ContDiff ℝ k g → ContDiff ℝ k (fun t => ((g t : ℝ) : ℂ)) :=
+    fun hg => Complex.ofRealCLM.contDiff.comp hg
   unfold chartAmplitude quadraticChartPhase
+  refine ContDiff.mul (by fun_prop) (ContDiff.cexp (contDiff_const.mul (hof ?_)))
   fun_prop
 
 /-- Uniform all-order envelope for the three-cutoff quadratic
@@ -3839,8 +3888,12 @@ theorem chart_bound {d : ℕ}
     have hwe : ww = fun t : ℝ => t • W+w' := by funext t i; simp [ww, smul_eq_mul]; ring
     have hee : ee = fun t : ℝ => t • ev+eb := by
       funext t i
-      simp only [ee,ss,ww,ev,eb,Pi.add_apply,Pi.smul_apply,smul_eq_mul,mul_add,Finset.sum_add_distrib,Finset.mul_sum]
-      ring_nf
+      simp only [ee,ss,ww,ev,eb,Pi.add_apply,Pi.smul_apply,smul_eq_mul]
+      have h1 : ∑ j, Ps i j*(w' j+t*W j) = (∑ j, Ps i j*w' j) + t*∑ j, Ps i j*W j := by
+        rw [Finset.mul_sum, ← Finset.sum_add_distrib]
+        exact Finset.sum_congr rfl fun j _ => by ring
+      rw [h1]
+      ring
     let a := skewBilinear Cs W W/2+skewBilinear Ca S W
     let b := (skewBilinear Cs W w'+skewBilinear Cs w' W)/2+
         skewBilinear Ca S w'+skewBilinear Ca s' W
@@ -3883,6 +3936,9 @@ theorem chart_bound {d : ℕ}
       change ContDiff ℝ n (fun t => phaseMode (-1) (a*t^2+b*t+c))
       simp_rw [mode_phase]
       unfold quadraticChartPhase
+      have hof : ∀ {g : ℝ → ℝ}, ContDiff ℝ n g → ContDiff ℝ n (fun t => ((g t : ℝ) : ℂ)) :=
+        fun hg => Complex.ofRealCLM.contDiff.comp hg
+      refine ContDiff.cexp (contDiff_const.mul (hof ?_))
       fun_prop
     have hprod := four_product (fun t => η (ss t)) (fun t => χ (ww t))
       (fun t => E (ee t)) (quadraticJet a b c 0) k k le_rfl hf hg' he' hl
@@ -3977,7 +4033,7 @@ theorem slice_bounds {d D : ℕ} (l r : Fin d → Fin (D+1))
     let path := fun (j : Fin (D+1)) (z : UnitAddTorus (Fin D)) (m n : Fin d → ℤ) (x : ℝ) =>
       F (fun i => (P1:ℝ)*phaseSlice j z x (l i)-((0+P1*m i:ℤ):ℝ))
         (fun i => (P0:ℝ)*phaseSlice j z x (r i)-((a i+P0*n i:ℤ):ℝ))
-    (∀ j z m n k, ContDiff ℝ k (path j z m n)) ∧
+    (∀ j z m n, ∀ k : ℕ, ContDiff ℝ k (path j z m n)) ∧
       (∀ j z m n k x, ‖iteratedDeriv k (path j z m n) x‖ ≤ phaseBudget d g H M k) := by
   dsimp only
   have h0 : (0:ℝ) ≤ P0 := by exact_mod_cast hP0.le
@@ -4155,6 +4211,7 @@ theorem residue_reindex {d : ℕ} (P : ℤ) (hP : 0 < P)
   · intro n hn
     refine Finset.mem_filter.mpr ⟨(mem_lattice_box _ _ _).mpr ((mem_residue_box P hP a u R n).mp hn),?_⟩
     funext i
+    change (a i + P*n i) % P = a i
     rw [mul_comm P, Int.add_mul_emod_self_right, Int.emod_eq_of_lt (ha i).1 (ha i).2]
   · intro n _ m _ he
     funext i
@@ -4270,7 +4327,10 @@ theorem zero_chart (lam β y : ℝ) (χ : (Fin 0 → ℝ) → ℂ) :
     quadraticChartPhase (lam*y^2+β*y) * (∑' n : Fin 0 → ℤ, horizontalTerm (fun _ _ => 0) χ 0 n) =
       χ 0 * quadraticChartPhase (lam*y^2+β*y) := by
   haveI : Unique (Fin 0 → ℤ) := ⟨⟨0⟩,fun f => Subsingleton.elim _ _⟩
+  have e : ∀ v w : Fin 0 → ℝ, χ v = χ w := fun v w => congrArg χ (Subsingleton.elim v w)
   simp [horizontalTerm,phase_zero,mul_comm]
+  rw [mul_comm]
+  exact congrArg (· * _) (e _ _)
 
 end TrilinearHilbert
 
@@ -4594,11 +4654,11 @@ horizontal frequency and the real progression coordinates. -/
 theorem lift_bound (j a : ℤ) (dj da dt : ℝ) (k : ℤ)
     (Rj Ra Rt : ℝ) (hj : |dj| ≤ Rj) (ha : |da| ≤ Ra) (ht : |dt| ≤ Rt)
     (hk : (k:ℝ)=dj-da-((j-a:ℤ):ℝ)*dt) :
-    |(k:ℝ)| ≤ Rj+Ra+|((j-a:ℤ):ℝ)|*Rt := by
+    |(k:ℝ)| ≤ Rj+Ra+|((j-a:ℤ):ℝ)| *Rt := by
   rw [hk]
   calc
     _ ≤ |dj-da|+|((j-a:ℤ):ℝ)*dt| := compat_abs_sub_le _ _
-    _ ≤ (|dj|+|da|)+|((j-a:ℤ):ℝ)|*|dt| := by rw [abs_mul]; exact add_le_add_left (compat_abs_sub_le _ _) _
+    _ ≤ (|dj|+|da|)+|((j-a:ℤ):ℝ)| *|dt| := by rw [abs_mul]; exact add_le_add_left (compat_abs_sub_le _ _) _
     _ ≤ _ := add_le_add (add_le_add hj ha) (mul_le_mul_of_nonneg_left ht (abs_nonneg _))
 
 theorem linear_phase (a b x t p q : ℝ) (hab : a ≠ b) :
@@ -4668,7 +4728,8 @@ theorem phase_restore {d P q : ℕ} (hP : 0 < P) (hq : 0 < q)
     intro n hn i
     apply hχ _ _ i
     intro hz
-    exact hn (by simp [f,hz])
+    have hz' : χ (u - fun i => (n i:ℝ)) = 0 := hz
+    exact hn (by simp [f,hz'])
   apply global_restore (P:=2*P) (by omega) hq K u R B S hR hB hS hK hs f hf outer factor F
   intro b a m
   let n : Fin d → ℤ := fun i => a i+((2*P:ℕ):ℤ)*m i
@@ -4700,6 +4761,8 @@ theorem phase_restore {d P q : ℕ} (hP : 0 < P) (hq : 0 < q)
     rw [hη', hsel',hphase]
     simp only [one_mul,mul_one]
     unfold skewBilinear
+    rw [show (fun i : Fin d => (n i:ℝ)) = nr from rfl]
+    simp only [Pi.sub_apply]
     ring
   · rw [if_neg hnb]
     have hz : E (fun i => s i - (∑ j, Ps i j*(u j-nr j)) - (b i:ℝ)/(q:ℝ)) = 0 := by
@@ -4722,7 +4785,7 @@ theorem lift_catalog {d : ℕ} (θ : Fin d → ℝ) (x t : ℝ)
     (ha : ∀ i, |θ i*(x+(a:ℝ)*t)-(ma i:ℝ)| ≤ Ra)
     (ht : ∀ i, |θ i*t-(mt i:ℝ)| ≤ Rt) :
     (fun i => ma i-mj i+(j-a)*mt i) ∈
-      latticeBox (0 : Fin d → ℝ) (Rj+Ra+|((j-a:ℤ):ℝ)|*Rt) := by
+      latticeBox (0 : Fin d → ℝ) (Rj+Ra+|((j-a:ℤ):ℝ)| *Rt) := by
   apply (mem_lattice_box _ _ _).mpr
   intro i
   simp only [Pi.zero_apply, zero_sub, abs_neg]
@@ -4762,7 +4825,7 @@ theorem three_lattice_sums {I J K : Type*}
       ∑ i ∈ s, ∑ j ∈ t, ∑ k ∈ u, A i*B j*C k := by
   rw [Finset.sum_mul,Finset.sum_mul]
   apply Finset.sum_congr rfl; intro i _
-  rw [Finset.mul_sum,Finset.sum_mul]
+  rw [Finset.mul_sum t B (A i),Finset.sum_mul]
   apply Finset.sum_congr rfl; intro j _
   rw [Finset.mul_sum]
 
@@ -4857,10 +4920,8 @@ theorem global_chart_fourier {d D P q : ℕ} (l r : Fin d → Fin (D+1))
   · intro b a; exact (hf b a).2.2.1
   · intro b a; exact (hf b a).2.2.2.1
   · intro u base hu
-    dsimp only
     rw [phase_restore hP hq C K L hL u base R0 M S hR0 (by linarith) hS
       χ η E hwsupp hE0 hEcut hPs hu (hηone _ hu) (hiso u)]
-    dsimp only
     congr 1
     apply Finset.sum_congr rfl; intro b _
     apply Finset.sum_congr rfl; intro a _

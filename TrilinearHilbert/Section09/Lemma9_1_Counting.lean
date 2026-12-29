@@ -876,7 +876,7 @@ theorem neighborhood_score {U V : Type*} [Fintype U] [Fintype V]
   have hm : (η*M^2)^2 ≤ 2*M*S :=
     he2.trans (hcs'.trans (mul_le_mul_of_nonneg_right hV hS))
   have hS' : η^2*M^3/2 ≤ S := by
-    apply (mul_le_mul_left hM).mp
+    refine le_of_mul_le_mul_left ?_ hM
     nlinarith only [hm]
   have hcard2 : (Fintype.card U : ℝ)^2 ≤ M^2 := by
     have hcard0 : 0 ≤ (Fintype.card U : ℝ) := by positivity
@@ -949,7 +949,7 @@ theorem pruned_card {U : Type*} (Y : Finset U) (c : U → U → ℝ) (t : ℝ)
       _ ≤ _ := hbad
   have hy0 : 0 < (Y.card : ℝ) := by exact_mod_cast hY
   have hrsmall : (R.card : ℝ) ≤ (Y.card : ℝ)/25 := by
-    apply (mul_le_mul_right hy0).mp
+    refine le_of_mul_le_mul_right ?_ hy0
     nlinarith only [hmass]
   have hc : R.card + B.card = Y.card := by
     dsimp [R]
@@ -3083,7 +3083,7 @@ theorem interval_split (a t x : ℤ) (ha : 0 ≤ a) (ht : 0 ≤ t)
     linarith [(abs_le.mp hx').1]
   have hk2 : k ≤ t := by
     have hh : (k:ℝ) ≤ (t:ℝ) := by
-      apply (mul_le_mul_right ha').mp
+      refine le_of_mul_le_mul_right ?_ ha'
       exact hlow.trans (abs_le.mp hx').2
     exact_mod_cast hh
   refine ⟨k,x-a*k,abs_le.mpr ⟨hk1,hk2⟩,?_,by ring⟩
@@ -3302,7 +3302,7 @@ theorem sumset_cover (X Y B U : Finset ℝ) (m : ℕ) (r M : ℝ)
     have h := mul_nonpos_of_nonneg_of_nonpos hM.le hn
     linarith
   have hbound : (P.card:ℝ) ≤ r^m*M := by
-    apply (mul_le_mul_right hYpos).mp
+    refine le_of_mul_le_mul_right ?_ hYpos
     calc
       _ ≤ r^m*(X.card:ℝ) := hp
       _ ≤ r^m*(M*(Y.card:ℝ)) := mul_le_mul_of_nonneg_left hsize (pow_nonneg hr _)
@@ -3324,7 +3324,7 @@ theorem local_third_bound (A P G : Finset ℝ) (r L ρ M c : ℝ)
   have hfac : 0 < c*ρ*M/L := by positivity
   apply (le_div_iff₀ (show 0 < c*ρ by positivity)).mpr
   have hmul := (le_div_iff₀ hL).mp (show (c*ρ*M)*(P.card:ℝ)/L ≤ r^3*M by simpa [div_mul_eq_mul_div] using hh)
-  apply (mul_le_mul_right hM).mp
+  refine le_of_mul_le_mul_right ?_ hM
   nlinarith only [hmul]
 
 end TrilinearHilbert
@@ -3863,7 +3863,7 @@ theorem anchor_count {d : ℕ} (D : ProgressionFamily d) (Cres : ℝ)
   have hM : 0 < D.M := lt_of_lt_of_le zero_lt_one H.M_ge
   have hbound := hm.trans (hmass.trans (mul_le_mul_of_nonneg_left (H.label_bound j hj) (by positivity)))
   apply (div_le_iff₀ (show 0 < 8*D.L by positivity)).mpr
-  apply (mul_le_mul_right hM).mp
+  refine le_of_mul_le_mul_right ?_ hM
   nlinarith only [hbound]
 
 end TrilinearHilbert
@@ -3988,8 +3988,8 @@ theorem sumset_covers {n : ℕ} (w : Fin n → ℤ) (lam : Fin n → ℝ)
   have heq : ((iteratedSumset X Bn).card:ℝ)=rX*(X.card:ℝ) := by
     dsimp [rX]; field_simp [hXp.ne']
   have hZp : 0 < (Z.card:ℝ) := by exact_mod_cast Finset.card_pos.mpr hZ
-  have hrle : rX ≤ r := (mul_le_mul_right hZp).mp ((hmin Z (fun _ h => h)).trans
-    (Z_growth w lam h A B P hAB hsep hcover hg r hr hP))
+  have hrle : rX ≤ r := le_of_mul_le_mul_right ((hmin Z (fun _ h => h)).trans
+    (Z_growth w lam h A B P hAB hsep hcover hg r hr hP)) hZp
   obtain ⟨a,ha,Y,hY,hYa,hsize⟩ := anchor_piece A (neighborhoodU w lam h) X hX hXZ
   have hYM : (X.card:ℝ) ≤ M*(Y.card:ℝ) := hsize.trans
     (mul_le_mul_of_nonneg_right hAM (by positivity))
@@ -4087,7 +4087,7 @@ theorem fiber_cover (F A B U X Y : Finset ℝ) (r M L ρ c : ℝ)
     have hh := mul_nonpos_of_nonneg_of_nonpos hM.le he
     linarith
   have hGc : (G.card:ℝ) ≤ r^3*M := by
-    apply (mul_le_mul_right hYpos).mp
+    refine le_of_mul_le_mul_right ?_ hYpos
     calc
       _ ≤ _ := hgrowth
       _ ≤ r^3*(M*(Y.card:ℝ)) := mul_le_mul_of_nonneg_left hYM (pow_nonneg hr _)
@@ -4817,7 +4817,7 @@ theorem real_difference_finite {d : ℕ} (ζ : Fin d → ℝ) (h B W x : ℝ)
         linarith [compat_abs_sub_le a b]
       rw [abs_mul,abs_of_pos hh] at hh'
       linarith
-    have ht' := (mul_le_mul_left hh).mp ht
+    have ht' := le_of_mul_le_mul_left ht hh
     exact_mod_cast ht'
   have hx' : x=6*progressionShift p ζ+h*(k:ℝ) := by linarith
   rw [hx']
@@ -4957,7 +4957,7 @@ theorem small_residuals (μ ν R r1 r2 r3 Γ a b c : ℝ)
     (hr1 : Γ*r1 ≤ R) (hr2 : Γ*r2 ≤ R) (hr3 : Γ*r3 ≤ R)
     (ha : |a| ≤ ν*r1) (hb : |b| ≤ ν*r2) (hc : |c| ≤ ν*r3) :
     |a|+|b|+|c| ≤ μ*R/10 := by
-  apply (mul_le_mul_right hΓ).mp
+  refine le_of_mul_le_mul_right ?_ hΓ
   have h1 := mul_le_mul_of_nonneg_left hr1 hν
   have h2 := mul_le_mul_of_nonneg_left hr2 hν
   have h3 := mul_le_mul_of_nonneg_left hr3 hν

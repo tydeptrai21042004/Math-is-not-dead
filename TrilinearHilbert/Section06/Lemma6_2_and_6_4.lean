@@ -225,7 +225,8 @@ theorem BH_one_sub {n : Type*} {H : ℕ} {P : Matrix n n ℚ} (h : ∀ i j, BH H
   · refine ⟨(q : ℤ) - p, q, h1, by omega, ?_, ?_⟩
     · push_cast
       exact abs_le.mpr ⟨by linarith [h3'.1, h3'.2], by linarith [h3'.1, h3'.2]⟩
-    · rw [e, hij, Matrix.one_apply_eq, ← hij, h4]
+    · subst hij
+      rw [e, Matrix.one_apply_eq, h4]
       push_cast
       field_simp
   · refine ⟨-p, q, h1, by omega, ?_, ?_⟩
@@ -505,8 +506,10 @@ theorem log_pathH {L N H : ℕ} (hH : 1 ≤ H) : Real.log (pathH L N H) ≤
     have hN : (0 : ℝ) ≤ N := Nat.cast_nonneg _
     have hH0 : (0 : ℝ) ≤ H := Nat.cast_nonneg _
     have h2 : (1 : ℝ) ≤ ((L : ℝ) + 2) * ((N : ℝ) + 2) * ((H : ℝ) + 2) := by
-      have a1 : (1 : ℝ) ≤ ((L : ℝ) + 2) * ((N : ℝ) + 2) := by nlinarith
-      nlinarith
+      clear h1 h0
+      have a1 : (1 : ℝ) ≤ ((L : ℝ) + 2) * ((N : ℝ) + 2) :=
+        one_le_mul_of_one_le_of_one_le (by linarith) (by linarith)
+      exact one_le_mul_of_one_le_of_one_le a1 (by linarith)
     exact mul_nonneg (by positivity) (Real.log_nonneg h2)
   · have h2 : (pathH L N H : ℝ) ≤
         (((L : ℝ) + 2) * ((N : ℝ) + 2) * ((H : ℝ) + 2)) ^ (60 * (N + 1) ^ 4) := by
@@ -549,7 +552,8 @@ theorem path_endpoints (T : ∀ i, Tag (κ i)) (r : ℝ) (L N H : ℕ) (hH : 1 �
     intro e
     have h := hedge e e.isLt
     rw [hVdef, pv_joint T r (Nat.lt_succ_of_lt e.isLt) (Nat.succ_lt_succ e.isLt)]
-    exact h
+    unfold Close Split at h
+    convert h <;> rfl
   choose P hPs hPi hPiso hPh hPh' hPV hPeff using hedge'
   have hlt : ∀ e : Fin L, (e : ℕ) < L + 1 := fun e => Nat.lt_succ_of_lt e.isLt
   have hlt' : ∀ e : Fin L, (e : ℕ) + 1 < L + 1 := fun e => Nat.succ_lt_succ e.isLt
@@ -711,7 +715,9 @@ theorem path_endpoints (T : ∀ i, Tag (κ i)) (r : ℝ) (L N H : ℕ) (hH : 1 �
   have h0L : 0 < L + 1 := Nat.succ_pos L
   have hLL : L < L + 1 := Nat.lt_succ_self L
   let S2 : Matrix (J κ L) (κ 0 ⊕ κ L) ℚ := Matrix.of fun k a => (1 - Q) (em h0L hLL a) k
-  have hS2h : ∀ k a, BH (2 * K1) (S2 k a) := fun k a => BH_one_sub hQh1 _ _
+  have hS2h : ∀ k a, BH (2 * K1) (S2 k a) := fun k a => by
+    change BH (2 * K1) ((1 - Q) (em h0L hLL a) k)
+    convert BH_one_sub hQh1 (em h0L hLL a) k
   have hS2row : ∀ k, (fun a => ((S2 k a : ℚ) : ℝ)) = pv (F (Pi.single k 1)) 0 L := by
     intro k
     funext a
@@ -1241,7 +1247,8 @@ theorem base_le_prof (x : τ) (s : ℤ) : ((G.col.g : ℝ) - 5) * p.b1 ≤ prof 
 
 theorem term_le_prof (x : τ) (s : ℤ) {w : ℕ} (hw : w ∈ G.W) (hz : w ≠ G.z) :
     p.b1 * (p.D G.col.round w : ℝ) - p.d s (p.tag w) x ≤ prof p G x s :=
-  le_max' _ _ (mem_insert_of_mem (mem_image.mpr ⟨w, mem_erase.mpr ⟨hz, hw⟩, rfl⟩))
+  le_max' (profSet p G x s) _
+    (mem_insert_of_mem (mem_image.mpr ⟨w, mem_erase.mpr ⟨hz, hw⟩, rfl⟩))
 
 /-- Profiles are nondecreasing in depth. -/
 theorem prof_mono (x : τ) {s t : ℤ} (h : s ≤ t) : prof p G x s ≤ prof p G x t :=

@@ -5491,7 +5491,7 @@ theorem nrm_two (a : ℝ) {r : ℝ} (hr : 0 < r) {f : ℝ → ℂ} (mf : Measura
       ENNReal.ofReal (Real.sqrt r⁻¹ * En (Cl a r) f) := by
   set F : ℝ → ℂ := (Cl a r).indicator f with hF
   have mF : Measurable F := mf.indicator measurableSet_Ioo
-  have hF2 : MemLp F 2 (volume : Measure ℝ) := hf.indicator measurableSet_Ioo
+  have hF2 : MemLp F 2 (volume : Measure ℝ) := hf.indicator measurableSet_Ioo.nullMeasurableSet
   have hsq : Integrable fun y => ‖F y‖ ^ 2 :=
     (memLp_two_iff_integrable_sq_norm mF.aestronglyMeasurable).1 hF2
   have hsub : Integrable fun y => ‖F (a + r * y)‖ ^ 2 := by

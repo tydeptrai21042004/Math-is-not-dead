@@ -40,7 +40,7 @@ theorem tiny_span_evaluation {I : Type*} [Fintype I]
     _ ≤ ∑ i, |c i*v i| := by
       simpa only [Real.norm_eq_abs] using
         (norm_sum_le (Finset.univ : Finset I) (fun i => c i*v i))
-    _ ≤ ∑ i, |c i|*δ := by
+    _ ≤ ∑ i, |c i| *δ := by
       apply Finset.sum_le_sum
       intro i _
       rw [abs_mul]
@@ -82,10 +82,10 @@ theorem scale_primitive_derivative (ψ ψ' : ℝ → ℝ) (t a : ℝ)
     (ht : t ≠ 0) (ha : a ≠ 0) (hψ : HasDerivAt ψ (ψ' (t/a)) (t/a)) :
     HasDerivAt (fun s : ℝ => -(ψ (t/s))/t) (ψ' (t/a)/a^2) a := by
   have hdiv : HasDerivAt (fun s : ℝ => t/s) (-(t/a^2)) a := by
-    convert (hasDerivAt_const a t).div (hasDerivAt_id a) ha using 1 <;> ring
+    exact ((hasDerivAt_const a t).div (hasDerivAt_id a) ha).congr_deriv (by simp [neg_div])
   have hc := hψ.comp a hdiv
   have hh := hc.neg.div_const t
-  convert hh using 1 <;> simp only [Function.comp_def] <;> field_simp [ht, ha] <;> ring
+  exact hh.congr_deriv (by field_simp)
 
 /-- Exact scale integral over a positive finite window. In the paper ψ is
 φ''' and ψ' = φ''''. This proves the reconstruction identity prior to
@@ -237,7 +237,7 @@ theorem predictor_increment_energy (ε : ℝ) (u v : ℂ) (hε : 0 ≤ ε) :
   have h := norm_sub_le u v
   have hsum : 0 ≤ ‖u‖+‖v‖ := by positivity
   have hsq : ‖u-v‖^2 ≤ (‖u‖+‖v‖)^2 := by
-    nlinarith [mul_nonneg (sub_nonneg.mpr h) (add_nonneg (norm_nonneg _) hsum)]
+    nlinarith [mul_nonneg (sub_nonneg.mpr h) (add_nonneg (norm_nonneg (u-v)) hsum)]
   calc
     _ ≤ ε*(‖u‖+‖v‖)^2 := mul_le_mul_of_nonneg_left hsq hε
     _ ≤ _ := by
@@ -307,7 +307,7 @@ variable {Ω H : Type*} [MeasurableSpace Ω] [NormedAddCommGroup H]
 
 noncomputable def restrictL2 (μ : Measure Ω) (s : Set Ω)
     (hs : MeasurableSet s) (f : Lp H 2 μ) : Lp H 2 μ :=
-  ((Lp.memLp f).indicator hs).toLp (s.indicator (fun x => f x))
+  ((Lp.memLp f).indicator hs.nullMeasurableSet).toLp (s.indicator (fun x => f x))
 
 theorem restrict_ae (μ : Measure Ω) (s : Set Ω)
     (hs : MeasurableSet s) (f : Lp H 2 μ) :

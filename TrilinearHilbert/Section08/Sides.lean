@@ -1011,7 +1011,7 @@ theorem sdC_ok (hP : PSide S P) (h2 : ∀ g s, ∫⁻ y, ‖P g s y‖ₑ ^ 2 �
     exact zero_le _
 
 theorem ind_ok {f : ℝ → ℂ} (hf : Ok2 f) (I : GridCell) : Ok2 ((cellInterval L I).indicator f) :=
-  ok2_of (hf.1.indicator (ShortBlock.cell_meas L I)) (hf.memLp.indicator (ShortBlock.cell_meas L I))
+  ok2_of (hf.1.indicator (ShortBlock.cell_meas L I)) (hf.memLp.indicator (ShortBlock.cell_meas L I).nullMeasurableSet)
 
 theorem coC_ok (hV : ∀ g s, Ok2 (V g s)) (hP : PSide S P) (h2 : ∀ g s, ∫⁻ y, ‖P g s y‖ₑ ^ 2 ≠ ⊤) (g : 𝒢) (I : GridCell) : Ok2 (coC L Rt V P g I) :=
   ok2_sub (ind_ok (hV g (dpt Rt I)) I) (sdC_ok hP h2 g I)
@@ -1928,7 +1928,7 @@ theorem lin_ae {𝔩 : LiftIn d' l w 𝒢} {H : 𝔦.Ok p X nB S} {j : Fin 4} {b
 
 theorem lin_mem {𝔩 : LiftIn d' l w 𝒢} {H : 𝔦.Ok p X nB S} {j : Fin 4} {b : LBud} (L : 𝔩.Ok H j b) (g : 𝒢) (i : ℕ) :
     MemLp (linF 𝔩 H j g i) 2 (volume : Measure ℝ) := by
-  refine (memLp_congr_ae (lin_ae L g i)).2 (MemLp.indicator (blkW_meas p.K 𝔦.Ac g i) ?_)
+  refine (memLp_congr_ae (lin_ae L g i)).2 (MemLp.indicator (blkW_meas p.K 𝔦.Ac g i).nullMeasurableSet ?_)
   exact ((Near.ph_ok _).memLp.sub (Near.ph_ok _).memLp).add (Near.ph_ok _).memLp
 
 /-- The energy of the function of one block. -/

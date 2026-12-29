@@ -155,6 +155,7 @@ variable {H Z : Type*} [AddCommGroup H] [Module ℝ H]
   [AddCommGroup Z] [Module ℝ Z]
 
 /-- The bilinear cocycle defines a central extension of additive groups. -/
+@[ext]
 structure TwoStepCoord (B : H →ₗ[ℝ] H →ₗ[ℝ] Z) where
   horizontal : H
   central : Z
@@ -167,13 +168,27 @@ instance : Group (TwoStepCoord B) where
   one := ⟨0, 0⟩
   inv a := ⟨-a.horizontal, -a.central + B a.horizontal a.horizontal⟩
   mul_assoc a b c := by
-    cases a; cases b; cases c
-    apply TwoStepCoord.ext <;> simp [map_add, LinearMap.add_apply] <;> abel
-  one_mul a := by cases a; apply TwoStepCoord.ext <;> simp
-  mul_one a := by cases a; apply TwoStepCoord.ext <;> simp
+    refine TwoStepCoord.ext (add_assoc _ _ _) ?_
+    change (a.central + b.central + B a.horizontal b.horizontal) + c.central +
+        B (a.horizontal + b.horizontal) c.horizontal =
+      a.central + (b.central + c.central + B b.horizontal c.horizontal) +
+        B a.horizontal (b.horizontal + c.horizontal)
+    simp only [map_add, LinearMap.add_apply]
+    abel
+  one_mul a := by
+    refine TwoStepCoord.ext (zero_add _) ?_
+    change 0 + a.central + B 0 a.horizontal = a.central
+    simp
+  mul_one a := by
+    refine TwoStepCoord.ext (add_zero _) ?_
+    change a.central + 0 + B a.horizontal 0 = a.central
+    simp
   inv_mul_cancel a := by
-    cases a
-    apply TwoStepCoord.ext <;> simp [map_neg, LinearMap.neg_apply] <;> abel
+    refine TwoStepCoord.ext (neg_add_cancel _) ?_
+    change (-a.central + B a.horizontal a.horizontal) + a.central +
+      B (-a.horizontal) a.horizontal = 0
+    simp only [map_neg, LinearMap.neg_apply]
+    abel
 
 @[simp] theorem mul_horizontal (a b : TwoStepCoord B) :
     (a*b).horizontal = a.horizontal+b.horizontal := rfl
@@ -443,7 +458,7 @@ theorem bounded_combination {V : Type*} [AddCommGroup V] [Module ℚ V]
   have hvli : LinearIndependent ℚ v := 
     hli.comp (fun j => ⟨((e.symm j : s) : V), Finset.mem_coe.mpr (e.symm j).2⟩) (by
       intro j k hjk
-      exact e.symm.injective (Subtype.ext (congrArg (fun x => (x : V)) hjk)))
+      exact e.symm.injective (Subtype.ext (congrArg Subtype.val hjk)))
   have hvS : ∀ j, v j ∈ S := fun j => hsS (Finset.mem_coe.mpr (e.symm j).2)
   have hsum : ∑ j, f (v j) • v j = a := by
     have h1 : ∑ j, f (v j) • v j = ∑ x : s, f (x : V) • (x : V) :=
@@ -523,7 +538,9 @@ theorem bounded_combination {V : Type*} [AddCommGroup V] [Module ℚ V]
       norm_num
   have hqb : ∀ j, ((Δ.natAbs * Da : ℕ) : ℚ) * f (v j) = ((σ * ((D j : ℤ) * y j) : ℤ) : ℚ) := by
     intro j
-    have h1 : ((Δ.natAbs : ℕ) : ℚ) = (σ : ℚ) * (Δ : ℚ) := by exact_mod_cast hσΔ
+    have h1 : ((Δ.natAbs : ℕ) : ℚ) = (σ : ℚ) * (Δ : ℚ) := by
+      have h := congrArg (fun z : ℤ => (z : ℚ)) hσΔ
+      simpa only [Int.cast_mul, Int.cast_natCast] using h
     have h2 : (Δ : ℚ) * ((Da : ℚ) * f (v j)) = (D j : ℚ) * (y j : ℚ) := by
       have h3 : (Δ : ℚ) * ((Da : ℚ) * f (v j) / (D j : ℚ)) = (y j : ℚ) := hΔy j
       have h4 := hD0' j
@@ -644,7 +661,7 @@ theorem span_projection (S : Matrix m I ℚ) {H : ℕ} (hH : 1 ≤ H) (hS : ∀ 
   have hvli : LinearIndependent ℚ v :=
     hli.comp (fun j => ⟨((e.symm j : t) : I → ℚ), Finset.mem_coe.mpr (e.symm j).2⟩) (by
       intro j k hjk
-      exact e.symm.injective (Subtype.ext (congrArg (fun x => (x : I → ℚ)) hjk)))
+      exact e.symm.injective (Subtype.ext (congrArg Subtype.val hjk)))
   have hvS : ∀ j, ∃ a, S a = v j := fun j => htS (Finset.mem_coe.mpr (e.symm j).2)
   choose ro hro using hvS
   have hn : t.card ≤ Fintype.card I := by
@@ -774,7 +791,7 @@ theorem span_projection (S : Matrix m I ℚ) {H : ℕ} (hH : 1 ≤ H) (hS : ∀ 
     exact Nat.mul_pos (Nat.factorial_pos n) h1
   have hsumK : (t.card : ℤ) * ((Fb : ℤ) * (H : ℤ) ^ n) ≤ (projK n H : ℤ) := by
     have h1 : t.card * (Fb * H ^ n) ≤ projK n H := by
-      rw [hK, mul_assoc]
+      rw [hK, mul_assoc (n + 1) Fb]
       exact Nat.mul_le_mul_right _ (by omega)
     exact_mod_cast h1
   let M : Matrix m I ℚ := Matrix.of fun a k =>
@@ -838,12 +855,16 @@ theorem span_projection (S : Matrix m I ℚ) {H : ℕ} (hH : 1 ≤ H) (hS : ∀ 
     rcases le_or_gt 0 Δ with h0 | h0
     · refine ⟨q i k, Δ.natAbs, Int.natAbs_pos.mpr hΔ, h2, h1, ?_⟩
       have h5 : ((Δ.natAbs : ℕ) : ℤ) = Δ := Int.natAbs_of_nonneg h0
-      have h6 : ((Δ.natAbs : ℕ) : ℚ) = (Δ : ℚ) := by exact_mod_cast h5
+      have h6 : ((Δ.natAbs : ℕ) : ℚ) = (Δ : ℚ) := by
+        have h := congrArg (fun z : ℤ => (z : ℚ)) h5
+        simpa only [Int.cast_natCast] using h
       rw [h6]
       rfl
     · refine ⟨-q i k, Δ.natAbs, Int.natAbs_pos.mpr hΔ, h2, by rwa [abs_neg], ?_⟩
       have h5 : ((Δ.natAbs : ℕ) : ℤ) = -Δ := by omega
-      have h6 : ((Δ.natAbs : ℕ) : ℚ) = -(Δ : ℚ) := by exact_mod_cast h5
+      have h6 : ((Δ.natAbs : ℕ) : ℚ) = -(Δ : ℚ) := by
+        have h := congrArg (fun z : ℤ => (z : ℚ)) h5
+        simpa only [Int.cast_natCast, Int.cast_neg] using h
       rw [h6, Int.cast_neg, neg_div_neg_eq]
       rfl
   · intro V e he hV i
@@ -1117,6 +1138,7 @@ theorem eval_scale (s : ℝ) (a : Atom ι) (y : ℝ) : (a.scale s).eval y = a.ev
     a.c * ep (a.lam * (s * y) ^ 2 + a.β * (s * y)) * _
   have e : s ^ 2 * a.lam * y ^ 2 + s * a.β * y = a.lam * (s * y) ^ 2 + a.β * (s * y) := by ring
   rw [e]
+  rfl
 
 /-! ### Translation -/
 

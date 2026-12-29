@@ -93,7 +93,7 @@ theorem grouped_zero_of_absent {X : Type*} [AddCommGroup X]
         intro h
         apply habsent
         simp [h]
-      simp [genericDyadicGroupsGrouped, hv, ih htail]
+      simpa [genericDyadicGroupsGrouped, hv] using ih htail
 
 theorem grouped_of_unique {X : Type*} [AddCommGroup X] :
     ∀ (pairs : List (ℕ × X)) (w : ℕ)
@@ -284,14 +284,13 @@ theorem normed_one_layer {X : Type*} [NormedAddCommGroup X]
     (∑ r, ‖B r (F (N r))‖^2) ≤ (k+1 : ℝ)^2*(C*E) := by
   classical
   let W := {w : ℕ // w ∈ finiteDyadicWidthSet k}
-  letI : Fintype W := Fintype.ofFinset (finiteDyadicWidthSet k).attach (by intro w; simp)
+  letI : Fintype W := inferInstanceAs (Fintype {w : ℕ // w ∈ finiteDyadicWidthSet k})
   let A : R → W → X := fun r w => genericDyadicGroupsGrouped (blockPairs F k 0 (N r)) w.val
   have hprefix (r : R) : (∑ w : W, A r w) = F (N r) := by
     have h := width_prefix F k (N r) (hN r)
     rw [hzero, sub_zero] at h
-    change (∑ w ∈ (finiteDyadicWidthSet k).attach,
-      genericDyadicGroupsGrouped (blockPairs F k 0 (N r)) w.val) = _
-    simpa only [Finset.sum_attach] using h
+    exact (Finset.sum_attach (finiteDyadicWidthSet k)
+      (fun w => genericDyadicGroupsGrouped (blockPairs F k 0 (N r)) w)).trans h
   have hlevel (w : W) : (∑ r, ‖B r (A r w)‖^2) ≤ C*E := by
     have hex (r : R) := width_choice F k (N r) w.val (hN r)
     choose active j hj using hex
@@ -300,8 +299,8 @@ theorem normed_one_layer {X : Type*} [NormedAddCommGroup X]
       have h := aligned_energy F hF w.val (2^k)
       simp [hzero] at h
       have hh := htop ((2^k)*w.val)
-      simp only [S, Fin.sum_univ_eq_sum_range]
-      exact h.le.trans hh
+      exact (Fin.sum_univ_eq_sum_range
+        (fun j => ‖F ((j+1)*w.val) - F (j*w.val)‖^2) (2^k)).le.trans (h.le.trans hh)
     have hb := masked_row_energy (fun r x => B r x) C E hC hrow
       (fun r => map_zero (B r)) S j active hS
     change (∑ r, ‖B r (genericDyadicGroupsGrouped (blockPairs F k 0 (N r)) w.val)‖^2) ≤ C*E
@@ -312,8 +311,8 @@ theorem normed_one_layer {X : Type*} [NormedAddCommGroup X]
     rw [← map_sum, hprefix]
   simp_rw [heq] at h
   have hc : Fintype.card W ≤ k+1 := by
-    change (finiteDyadicWidthSet k).attach.card ≤ k+1
-    simpa using finite_dyadic_width_set_card_le k
+    exact (Fintype.card_coe (finiteDyadicWidthSet k)).le.trans
+      (finite_dyadic_width_set_card_le k)
   have hc' : (Fintype.card W : ℝ) ≤ k+1 := by exact_mod_cast hc
   have hp : (Fintype.card W : ℝ)^2 ≤ (k+1 : ℝ)^2 := by
     exact pow_le_pow_left₀ (by positivity) hc' 2
@@ -392,7 +391,10 @@ theorem increment_rows (Q : ℕ → X →+ X)
     (fun a b hab => henergy (a+1) (b+1) (Nat.add_le_add_right hab 1) x) 1 T
   have he : (∑ n : Fin T, ‖Q (n.val+2) x-Q (n.val+1) x‖^2) =
       ‖Q (T+1) x‖^2-‖Q 1 x‖^2 := by
-    simpa [Fin.sum_univ_eq_sum_range, Nat.add_assoc] using h
+    have h' : (∑ n ∈ Finset.range T, ‖Q (n+2) x-Q (n+1) x‖^2) =
+        ‖Q (T+1) x‖^2-‖Q 1 x‖^2 := by
+      simpa [Nat.add_assoc] using h
+    exact (Fin.sum_univ_eq_sum_range (fun n => ‖Q (n+2) x-Q (n+1) x‖^2) T).trans h'
   rw [he]
   linarith [hcontract (T+1) x, sq_nonneg ‖Q 1 x‖]
 
@@ -429,7 +431,7 @@ theorem normed_product_variation
         (m+1) 1 (by norm_num) D hd x
       simpa [V,E,L] using h
     have hp : L^(2*m) ≤ L^(2*(m+1)) := by
-      have hL : 1 ≤ L := by dsimp [L]; linarith [Nat.cast_nonneg (R := ℝ) k]
+      have hL : 1 ≤ L := by dsimp [L]; linarith [Nat.cast_nonneg (α := ℝ) k]
       have hL2 : 1 ≤ L^2 := by nlinarith [sq_nonneg (L-1)]
       have he : 2*(m+1) = 2*m+2 := by omega
       rw [he,pow_add]
@@ -457,7 +459,7 @@ theorem normed_product_variation
           add_le_add (mul_le_mul_of_nonneg_left hU (by positivity))
             (mul_le_mul_of_nonneg_left hV (by positivity))
         _ = _ := by ring
-    have hf := (mul_le_mul_left ha).mp hb
+    have hf := le_of_mul_le_mul_left hb ha
     simp_rw [he]
     convert hf using 1 <;> simp [a,E,L,Nat.cast_add,Nat.cast_one] <;> ring
 
@@ -475,7 +477,7 @@ Real Hilbert-space specialization of the dimension-free prefix machinery.
 
 namespace TrilinearHilbert
 
-open scoped RealInnerProductSpace
+open scoped InnerProductSpace RealInnerProductSpace
 
 variable {X : Type*} [NormedAddCommGroup X] [InnerProductSpace ℝ X]
 
@@ -491,7 +493,7 @@ theorem real_projection_energy (Q : ℕ → X →+ X)
     rw [hsym a x (Q a x), hid a x]
   have hcross : ⟪Q a x,Q b x⟫_ℝ = ‖Q a x‖^2 := by
     rw [hsym a x (Q b x), hnest a b hab x, ← hself, real_inner_self_eq_norm_sq]
-  rw [norm_sub_sq_real, real_inner_comm (Q b x) (Q a x), hcross]
+  rw [norm_sub_sq_real, real_inner_comm (Q a x) (Q b x), hcross]
   ring
 
 /-- Orthogonal projections are contractions, directly from Pythagoras. -/
@@ -555,7 +557,7 @@ and repeat P_T beyond T.
 -/
 
 namespace TrilinearHilbert
-open scoped RealInnerProductSpace
+open scoped InnerProductSpace RealInnerProductSpace
 variable {X : Type*} [NormedAddCommGroup X] [InnerProductSpace ℝ X]
 
 /-- Finite index obtained by clamping to the final generation. -/
@@ -1103,7 +1105,7 @@ theorem l2_sum_ae (μ : Measure Ω) (φ : ι → Ω → H)
     induction s using Finset.induction_on with
     | empty =>
         simp only [Finset.sum_empty]
-        exact Lp.coeFn_zero
+        exact Lp.coeFn_zero H 2 μ
     | @insert i s hi ih =>
         simp only [Finset.sum_insert hi]
         filter_upwards [Lp.coeFn_add (c i • l2Columns μ φ hφ i)
@@ -1193,7 +1195,7 @@ theorem refit_coefficient (c D U F E : ℝ)
     have hcpos : 0 < c := lt_of_le_of_ne hc (Ne.symm h)
     have hd2 : 0 < D^2 := sq_pos_of_pos hD
     have h1 := (div_le_iff₀ hd2).mp (hlower.trans hupper)
-    apply (mul_le_mul_left hcpos).mp
+    refine le_of_mul_le_mul_left ?_ hcpos
     calc
       c*c = c^2 := by ring
       _ ≤ U*c*F*D^2 := h1
@@ -1262,6 +1264,10 @@ namespace TrilinearHilbert
 
 /-- The real-valued logarithmic envelope in Lemma 3.3. -/
 noncomputable def dyadicLength (T : ℕ) : ℝ := (Nat.clog 2 (T+1) : ℝ) + 1
+
+theorem dyadicLength_nonneg (T : ℕ) : 0 ≤ dyadicLength T := by
+  unfold dyadicLength
+  positivity
 
 theorem clog_envelope (T : ℕ) : T+1 ≤ 2^(Nat.clog 2 (T+1)) :=
   Nat.le_pow_clog (by decide : 1 < (2:ℕ)) (T+1)
@@ -1420,7 +1426,7 @@ theorem submodule_prefix {T m : ℕ} {R : Type*} [Fintype R]
   · intro i n u v
     exact starProjection_symmetric (V i n) u v
   · intro i n z
-    exact (V i n).starProjection_mem_subspace_eq_self ((V i n).starProjection_apply_mem z)
+    exact Submodule.starProjection_eq_self_iff.mpr ((V i n).starProjection_apply_mem z)
   · intro i a b hab z
     exact starProjection_nested (V i a) (V i b) (hn i a b hab) z
 
@@ -1436,7 +1442,7 @@ theorem submodule_variation {T : ℕ} (m : ℕ)
   · intro i n u v
     exact starProjection_symmetric (V i n) u v
   · intro i n z
-    exact (V i n).starProjection_mem_subspace_eq_self ((V i n).starProjection_apply_mem z)
+    exact Submodule.starProjection_eq_self_iff.mpr ((V i n).starProjection_apply_mem z)
   · intro i a b hab z
     exact starProjection_nested (V i a) (V i b) (hn i a b hab) z
 
@@ -1558,8 +1564,8 @@ theorem nested_refit {X ι κ : Type*} [NormedAddCommGroup X]
   apply Submodule.eq_starProjection_of_mem_of_inner_eq_zero
     ((columnSpan Φ).starProjection_apply_mem z)
   intro w hw
-  rw [inner_sub_left, projection_moment Ψ z w (h hw),
-    projection_moment Φ z w hw, sub_self]
+  rw [inner_sub_left, projection_moment Ψ z w (h hw)]
+  exact sub_eq_zero.mpr (projection_moment Φ z w hw).symm
 
 end TrilinearHilbert
 
@@ -1632,7 +1638,7 @@ theorem anchor_restart_budgets (mass parentMass energy childEnergy a G cost V : 
   constructor
   · have h1 : a^2*(cost*mass) ≤ a^2*(V*G^2*parentMass) := by
       convert hmass using 1 <;> ring
-    have h2 := (mul_le_mul_left (sq_pos_of_pos ha)).mp h1
+    have h2 := le_of_mul_le_mul_left h1 (sq_pos_of_pos ha)
     calc
       mass ≤ V*G^2*parentMass/cost := (le_div_iff₀ hc).2 (by simpa [mul_comm] using h2)
       _ = (V*G^2/cost)*parentMass := by ring
@@ -1671,9 +1677,12 @@ theorem normalized_leaf_jensen {Ω : Type*} [MeasurableSpace Ω]
   have hnon : 0 ≤ ∫ x, (f x)^2-2*a*f x+a^2 ∂μ := by
     apply integral_nonneg
     intro x
+    change 0 ≤ (f x)^2-2*a*f x+a^2
     nlinarith [sq_nonneg (f x-a)]
-  rw [integral_add (hs.sub (hi.const_mul (2*a))) (integrable_const (a^2)),
-      integral_sub hs (hi.const_mul (2*a)), integral_const_mul] at hnon
+  have h1 : Integrable (fun x => 2*a*f x) μ := hi.const_mul (2*a)
+  have h2 : Integrable (fun x => (f x)^2-2*a*f x) μ := hs.sub h1
+  rw [integral_add h2 (integrable_const (a^2)),
+      integral_sub hs h1, integral_const_mul] at hnon
   simp only [integral_const, Measure.real, measure_univ, ENNReal.toReal_one, one_smul] at hnon
   change 0 ≤ (∫ x, (f x)^2 ∂μ)-2*a*a+a^2 at hnon
   change a^2 ≤ _
@@ -1847,7 +1856,9 @@ theorem integrated_representative_energy {Ω K : Type*} [MeasurableSpace Ω]
       (∑ k, (g k x)^2)/2+L/2*(f x)^2) μ := by
     have h := (((hfi.const_mul c).add (hMi.const_mul (c/4))).add
       (hsumg.const_mul (1/2:ℝ))).add (hfi.const_mul (L/2))
-    convert h using 1 <;> ext x <;> ring
+    refine h.congr (Filter.Eventually.of_forall fun x => ?_)
+    simp only [Pi.add_apply]
+    ring
   have hi := integral_mono hsump hir hpoint
   have hleft : (∫ x, ∑ k, p k x ∂μ) = S := by
     rw [integral_finsetSum _ (fun k _ => hpi k)]
@@ -1856,9 +1867,13 @@ theorem integrated_representative_energy {Ω K : Type*} [MeasurableSpace Ω]
       (∑ k, (g k x)^2)/2+L/2*(f x)^2 ∂μ) = c*F+c/4*A+S/2+L/2*F := by
     have hd : Integrable (fun x => (∑ k, (g k x)^2)/2) μ := by
       convert hsumg.const_mul (1/2:ℝ) using 1 <;> ext x <;> ring
-    rw [integral_add (((hfi.const_mul c).add (hMi.const_mul (c/4))).add hd) (hfi.const_mul (L/2)),
-      integral_add ((hfi.const_mul c).add (hMi.const_mul (c/4))) hd,
-      integral_add (hfi.const_mul c) (hMi.const_mul (c/4)),
+    have i1 : Integrable (fun x => c*(f x)^2) μ := hfi.const_mul c
+    have i2 : Integrable (fun x => c/4*(M x)^2) μ := hMi.const_mul (c/4)
+    have i3 : Integrable (fun x => L/2*(f x)^2) μ := hfi.const_mul (L/2)
+    have i12 : Integrable (fun x => c*(f x)^2+c/4*(M x)^2) μ := i1.add i2
+    have i123 : Integrable (fun x => c*(f x)^2+c/4*(M x)^2+(∑ k, (g k x)^2)/2) μ :=
+      i12.add hd
+    rw [integral_add i123 i3, integral_add i12 hd, integral_add i1 i2,
       integral_const_mul, integral_const_mul, integral_const_mul,
       integral_div, integral_finsetSum _ (fun k _ => hgi k)] <;> rfl
   rw [hleft, hright] at hi
@@ -1910,7 +1925,7 @@ theorem doubling_member_le (l : List ℝ) (h : CompressionEnergySplitDoubling l)
     simp only [List.mem_cons] at hx
     rcases hx with rfl | hx
     · exact le_rfl
-    · exact (ih x hx).trans (by simp only [List.headD_cons]; linarith)
+    · exact (ih x (List.mem_cons.mpr hx)).trans (by simp only [List.headD_cons]; linarith)
 
 /-- Sum only the entries strictly below a threshold. -/
 noncomputable def lowSum (t : ℝ) : List ℝ → ℝ
@@ -2022,8 +2037,8 @@ theorem stopping_energy_path_split (l : List ℝ) (h : CompressionEnergySplitDou
   have hden : 0 < G*D^2 := by positivity
   have hden1 : 1 ≤ G*D^2 := by
     have hd1 : 1 ≤ D := by linarith
-    have hd5 : 1 ≤ D^5 := one_le_pow₀ hd1 _
-    have hd2 : 1 ≤ D^2 := one_le_pow₀ hd1 _
+    have hd5 : 1 ≤ D^5 := one_le_pow₀ hd1
+    have hd2 : 1 ≤ D^2 := one_le_pow₀ hd1
     rw [hG]
     nlinarith [mul_le_mul hd5 hd2 (by norm_num : (0:ℝ) ≤ 1) (by positivity : 0 ≤ D^5)]
   let t := M/(G*D^2)

@@ -129,7 +129,7 @@ theorem corrected_packet_count {I : Type*} (P : Finset I)
       have h := real_interval_integer_count (a i) (b i) (hab i hi)
       dsimp [F]
       linarith [hw i hi]
-    _ = _ := by simp
+    _ = _ := by rw [Finset.sum_const, nsmul_eq_mul]
 
 end TrilinearHilbert
 
@@ -314,7 +314,8 @@ theorem tiny_of_mem {V : Type*} [AddCommGroup V] [Module ℚ V] (φ : V →ₗ[�
   have hrv0 : 0 < rv := hrt.trans_le hrv
   have ht0 : 0 < T⁻¹ / rv := div_pos (inv_pos.mpr hT0) hrv0
   obtain ⟨n, w, b, q, c, hn, hw, hsum, _, _, _, hb⟩ :=
-    bounded_combination φ hφ hH _ (fun v hv => hv.1) ha hmem
+    bounded_combination φ hφ hH {v | VH H (φ v) ∧ |ev Θ (φ v)| ≤ T⁻¹ / rv}
+      (fun v hv => hv.1) ha hmem
   have hb' : ∀ j, |(b j : ℝ)| ≤ (cst (Fintype.card I) H : ℝ) := by
     intro j
     exact_mod_cast hb j
@@ -836,7 +837,7 @@ theorem bad_density_chains (N J D : ℕ) (M δ β A B : ℝ)
     rw [hH, Nat.add_comm H D, sum_range_add]
     have := sum_le_card_nsmul (range D)
       (fun h => if BadHeight P C Y X D β i h then (1 : ℝ) else 0) 1
-      (fun h _ => by dsimp only; split_ifs <;> norm_num)
+      (fun h _ => by split_ifs <;> norm_num)
     refine add_le_add ?_ (le_of_eq (sum_congr rfl fun h _ => ?_))
     · simpa using this
     · show (if BadHeight P C Y X D β i (D + h) then (1 : ℝ) else 0) =
@@ -1059,9 +1060,9 @@ theorem bad_density_chains (N J D : ℕ) (M δ β A B : ℝ)
         _ ≤ _ := by
             refine add_le_add ?_ ?_
             · have := sum_le_card_nsmul (range n) _ _ (fun i hi => hrow i (mem_range.mp hi))
-              simpa using this
+              simpa only [card_range, nsmul_eq_mul] using this
             · have := sum_le_card_nsmul (range H) _ _ (fun h hh => hcol h (mem_range.mp hh))
-              simpa using this
+              simpa only [card_range, nsmul_eq_mul] using this
     -- the last position is charged one per height
     have hlast : ∑ h ∈ range H, bd n h ≤ H := by
       have := sum_le_card_nsmul (range H) (bd n) 1
@@ -1757,12 +1758,12 @@ theorem rep_separated {j h : ℕ} {a a' : Mode} {Xi r lenI lenI' : ℝ} (hXi : 0
   have h3 : |Φ.omega a y - Φ.omega a' y + Φ.shift h n| ≤
       |(Φ.omega a y - Φ.omega a' y) - (Φ.omega a x - Φ.omega a' x)| +
         |Φ.omega a x - Φ.omega a' x + Φ.shift h n| := by
-    have h := abs_add_le ((Φ.omega a y - Φ.omega a' y) - (Φ.omega a x - Φ.omega a' x))
+    have habs := abs_add_le ((Φ.omega a y - Φ.omega a' y) - (Φ.omega a x - Φ.omega a' x))
       (Φ.omega a x - Φ.omega a' x + Φ.shift h n)
     have e : (Φ.omega a y - Φ.omega a' y) - (Φ.omega a x - Φ.omega a' x) +
         (Φ.omega a x - Φ.omega a' x + Φ.shift h n) =
         Φ.omega a y - Φ.omega a' y + Φ.shift h n := by ring
-    rwa [e] at h
+    rwa [e] at habs
   have h4 : max lenI⁻¹ lenI'⁻¹ ≤ r⁻¹ :=
     max_le (inv_anti₀ hr hI) (inv_anti₀ hr hI')
   have h5 : Xi / 2 * max lenI⁻¹ lenI'⁻¹ ≤ Xi / 2 * r⁻¹ :=

@@ -123,7 +123,7 @@ theorem raw_cube_energy (L : ℕ) [NeZero (16*L)]
       push_cast
       apply Finset.sum_congr rfl; intro a _
       apply Finset.sum_congr rfl; intro b _
-      exact energy_correlation_energy (energyFace f a b)
+      exact (energy_correlation_energy (energyFace f a b)).trans (Complex.ofReal_pow _ _)
 
 theorem raw_cube_nonnegative (L : ℕ) [NeZero (16*L)] (f : ZMod (16*L) → ℂ) :
     0 ≤ (rawCube L f).re := by
@@ -175,8 +175,10 @@ theorem indicator_cube_positive (L : ℕ) [NeZero (16*L)] (hL : 0 < L) :
     calc
       1 ≤ E 0 0 := hE0
       _ ≤ ∑ b : ZMod (16*L), E 0 b :=
-        Finset.single_le_sum (fun b _ => by dsimp [E]; positivity) (Finset.mem_univ 0)
-      _ ≤ _ := Finset.single_le_sum (fun a _ => Finset.sum_nonneg (fun b _ => by dsimp [E]; positivity))
+        Finset.single_le_sum (f := fun b => E 0 b) (fun b _ => by dsimp [E]; positivity)
+          (Finset.mem_univ 0)
+      _ ≤ _ := Finset.single_le_sum (f := fun a => ∑ b : ZMod (16*L), E a b)
+        (fun a _ => Finset.sum_nonneg (fun b _ => by dsimp [E]; positivity))
         (Finset.mem_univ 0)
   change 0 < (rawCube L f).re
   rw [raw_cube_energy, Complex.ofReal_re]
@@ -312,6 +314,11 @@ variable (μ : Measure G) [SFinite μ] [μ.IsAddLeftInvariant]
 
 noncomputable def cubeMeasure : Measure (G × G × G × G) := μ.prod (μ.prod (μ.prod μ))
 
+instance cubeMeasure_probability {G' : Type*} [MeasurableSpace G'] (ν : Measure G')
+    [IsProbabilityMeasure ν] : IsProbabilityMeasure (cubeMeasure ν) := by
+  unfold cubeMeasure
+  infer_instance
+
 /-- The low tetrahedron is a skew product of translations. -/
 theorem low_measure : MeasurePreserving (cubeLow (G:=G))
     (cubeMeasure μ) (cubeMeasure μ) := by
@@ -324,8 +331,8 @@ theorem low_measure : MeasurePreserving (cubeLow (G:=G))
     filter_upwards [] with x
     have hx := measurePreserving_add_left μ x
     have hp := hx.prod (hx.prod hx)
-    simpa [g, Prod.map] using hp.map_eq
-  simpa [cubeMeasure,cubeLow,g] using (MeasurePreserving.id μ).skew_product hg hm
+    exact hp.map_eq
+  exact (MeasurePreserving.id μ).skew_product hg hm
 
 /-- Move the base to the opposite corner while retaining the increments. -/
 theorem opposite_base_measure : MeasurePreserving
@@ -373,16 +380,19 @@ theorem high_measure : MeasurePreserving (cubeHigh (G:=G))
     (try constructor) <;> (try constructor) <;> (try constructor) <;> abel
   rwa [he] at h
 
+open scoped ENNReal
+
 /-- Tensor-product integral of four nonnegative factors. -/
 theorem tensor_integral (f₀ f₁ f₂ f₃ : G → ℝ≥0∞)
     (h₀ : Measurable f₀) (h₁ : Measurable f₁) (h₂ : Measurable f₂) (h₃ : Measurable f₃) :
     (∫⁻ z : G × G × G × G, f₀ z.1 * (f₁ z.2.1 * (f₂ z.2.2.1 * f₃ z.2.2.2)) ∂cubeMeasure μ) =
       (∫⁻ x, f₀ x ∂μ) * ((∫⁻ x, f₁ x ∂μ) * ((∫⁻ x, f₂ x ∂μ) * (∫⁻ x, f₃ x ∂μ))) := by
   unfold cubeMeasure
-  rw [lintegral_prod_mul h₀.aemeasurable
+  rw [lintegral_prod_mul (f := f₀)
+    (g := fun z : G × G × G => f₁ z.1 * (f₂ z.2.1 * f₃ z.2.2)) h₀.aemeasurable
     (((h₁.comp measurable_fst).mul (((h₂.comp (measurable_fst.comp measurable_snd))).mul
       (h₃.comp (measurable_snd.comp measurable_snd)))).aemeasurable)]
-  rw [lintegral_prod_mul h₁.aemeasurable
+  rw [lintegral_prod_mul (f := f₁) (g := fun z : G × G => f₂ z.1 * f₃ z.2) h₁.aemeasurable
     (((h₂.comp measurable_fst).mul (h₃.comp measurable_snd)).aemeasurable),
     lintegral_prod_mul h₂.aemeasurable h₃.aemeasurable]
 
@@ -428,7 +438,8 @@ theorem positive_cube_L2 (f g : Fin 4 → G → ℝ≥0∞)
     exact Real.HolderConjugate.two_two
   have h := ENNReal.lintegral_mul_le_Lp_mul_Lq (cubeMeasure μ) hp hA.aemeasurable hB.aemeasurable
   rw [← hs f hf, ← hs g hg, ← hAsq, ← hBsq]
-  simpa [A,B,T,Function.comp_def,Pi.mul_apply,← ENNReal.rpow_natCast] using h
+  simp only [ENNReal.rpow_two] at h
+  exact h
 
 end HaarCube
 end TrilinearHilbert
@@ -488,12 +499,16 @@ theorem product_L1 {X I : Type*} [MeasurableSpace X]
     _ ≤ ∫⁻ z, ∑ i ∈ s, ENNReal.ofReal ‖f i (v i z)-g i (v i z)‖ ∂ν := by
       apply lintegral_mono
       intro z
+      change ENNReal.ofReal _ ≤ ∑ i ∈ s, ENNReal.ofReal ‖f i (v i z)-g i (v i z)‖
       rw [← ENNReal.ofReal_sum_of_nonneg (fun _ _ => norm_nonneg _)]
       exact ENNReal.ofReal_le_ofReal (bounded_product_diff s
         (fun i => f i (v i z)) (fun i => g i (v i z))
         (fun i hi => hf1 i hi _) (fun i hi => hg1 i hi _))
     _ = ∑ i ∈ s, ∫⁻ z, ENNReal.ofReal ‖f i (v i z)-g i (v i z)‖ ∂ν := by
-      rw [lintegral_finsetSum' _ (fun i hi => ((hd i hi).comp (hv i hi).measurable).aemeasurable)]
+      have hm : ∀ i ∈ s, AEMeasurable
+          (fun z => ENNReal.ofReal ‖f i (v i z)-g i (v i z)‖) ν :=
+        fun i hi => ((hd i hi).comp (hv i hi).measurable).aemeasurable
+      rw [lintegral_finsetSum' _ hm]
     _ = _ := by
       apply Finset.sum_congr rfl
       intro i hi
@@ -540,10 +555,14 @@ theorem raw_cube_L1 {G : Type*} [AddCommGroup G] [MeasurableSpace G]
     intro i x; unfold G'; split_ifs <;> simpa using hg1 x
   have hdiff (i : Fin 3 → Fin 2) (x : G) : ‖F i x-G' i x‖ = ‖f x-g x‖ := by
     unfold F G'
-    split_ifs <;> simp [← star_sub]
+    split_ifs
+    · rfl
+    · rw [← star_sub, norm_star]
   have h := cube_L1 μ F G' hF hG hF1 hG1
+  have hc : Fintype.card (Fin 3 → Fin 2) = 8 := by simp
   simp only [hdiff] at h
-  simpa [Fintype.card_fun, nsmul_eq_mul] using h
+  rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, hc, Nat.cast_ofNat] at h
+  exact h
 
 end TrilinearHilbert
 
@@ -646,9 +665,13 @@ theorem real_integral_cs (ν : Measure X) (u v : X → ℝ)
   apply cube_discriminant _ _ _ (integral_nonneg (fun x => sq_nonneg (u x)))
   intro t
   have hi : 0 ≤ ∫ x, t^2*u x^2-(2*t)*(u x*v x)+v x^2 ∂ν :=
-    integral_nonneg (fun x => by nlinarith [sq_nonneg (t*u x-v x)])
-  rw [integral_add ((hu.const_mul (t^2)).sub (huv.const_mul (2*t))) hv,
-      integral_sub (hu.const_mul (t^2)) (huv.const_mul (2*t)),
+    integral_nonneg (fun x => by
+      change 0 ≤ t^2*u x^2-(2*t)*(u x*v x)+v x^2
+      nlinarith [sq_nonneg (t*u x-v x)])
+  have i1 : Integrable (fun x => t^2*u x^2) ν := hu.const_mul (t^2)
+  have i2 : Integrable (fun x => (2*t)*(u x*v x)) ν := huv.const_mul (2*t)
+  have i3 : Integrable (fun x => t^2*u x^2-(2*t)*(u x*v x)) ν := i1.sub i2
+  rw [integral_add i3 hv, integral_sub i1 i2,
       integral_const_mul, integral_const_mul] at hi
   convert hi using 1 <;> ring
 
@@ -675,7 +698,8 @@ theorem section_reflection (ν : Measure X) (ρ : Measure Y) (F H : X → Y → 
     (hFH : Integrable (fun x => ‖∫ y, F x y ∂ρ‖*‖∫ y, H x y ∂ρ‖) ν) :
     ‖∫ x, ∫ y, ∫ z, F x y*star (H x z) ∂ρ ∂ρ ∂ν‖^2 ≤
       (∫ x, ‖∫ y, F x y ∂ρ‖^2 ∂ν)*(∫ x, ‖∫ y, H x y ∂ρ‖^2 ∂ν) := by
-  simp_rw [integral_const_mul,integral_conj,integral_mul_const]
+  have hst (x : X) : (∫ z, star (H x z) ∂ρ) = star (∫ z, H x z ∂ρ) := integral_conj
+  simp_rw [integral_const_mul,hst,integral_mul_const]
   exact complex_integral_cs ν (fun x => ∫ y, F x y ∂ρ)
     (fun x => ∫ y, H x y ∂ρ) hF hH hFH
 end Reflection
@@ -732,7 +756,7 @@ norm form, without an extra strict positivity assumption. -/
 theorem gcs_root {I : Type*} [Fintype I] (x : ℝ) (u : I → ℝ)
     (hx : 0 ≤ x) (hu : ∀ i, 0 ≤ u i)
     (h : x^8 ≤ ∏ i, (u i)^8) : x ≤ ∏ i, u i := by
-  rw [← Finset.prod_pow] at h
+  rw [Finset.prod_pow] at h
   by_contra! hbad
   have hprod : 0 ≤ ∏ i, u i := Finset.prod_nonneg (fun i _ => hu i)
   have hstrict : (∏ i, u i)^8 < x^8 := by
@@ -1056,7 +1080,8 @@ theorem bounded_integrable {X : Type*} [MeasurableSpace X]
 theorem section_bound {X Y : Type*} [MeasurableSpace Y]
     (ν : Measure Y) [IsProbabilityMeasure ν] (f : X → Y → ℂ)
     (hb : ∀ x y, ‖f x y‖ ≤ 1) (x : X) : ‖∫ y, f x y ∂ν‖ ≤ 1 := by
-  exact norm_integral_le_of_norm_le_const (μ:=ν) (Filter.Eventually.of_forall (hb x))
+  exact (norm_integral_le_of_norm_le_const (μ:=ν)
+    (Filter.Eventually.of_forall (hb x))).trans (by simp)
 
 /-- Fubini for a jointly measurable bounded kernel. -/
 theorem cube_fubini {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
@@ -1079,19 +1104,8 @@ def cubeProduct (F : CubeVertex → G → ℂ) : ℂ :=
 
 theorem raw_measurable (F : CubeVertex → G → ℂ)
     (hf : ∀ i, Measurable (F i)) : Measurable (cubeRaw F) := by
-  have h0 := half_measurable F 0 hf
-  have h1 := half_measurable F 1 hf
-  have h : cubeRaw F = fun z : G × G × G × G =>
-      cubeHalf F 0 (z.2.1,z.2.2.1) z.1 *
-        star (cubeHalf F 1 (z.2.1,z.2.2.1) (z.1+z.2.2.2)) := by
-    funext z
-    rcases z with ⟨x,a,b,c⟩
-    exact mixed_face F x a b c
-  rw [h]
-  exact (h0.comp (by fun_prop : Measurable (fun z : G × G × G × G =>
-    ((z.2.1,z.2.2.1),z.1)))).mul
-    ((h1.comp (by fun_prop : Measurable (fun z : G × G × G × G =>
-      ((z.2.1,z.2.2.1),z.1+z.2.2.2)))).star)
+  unfold cubeRaw cubeVertexMap
+  fun_prop
 
 theorem raw_bound (F : CubeVertex → G → ℂ)
     (hb : ∀ i x, ‖F i x‖ ≤ 1) (z : G × G × G × G) : ‖cubeRaw F z‖ ≤ 1 := by
@@ -1107,18 +1121,23 @@ theorem product_eq_mixed (F : CubeVertex → G → ℂ)
     cubeProduct μ F = cubeMixed μ F := by
   let H : G × (G × G) → G → ℂ := fun p c => cubeRaw F (p.1,p.2.1,p.2.2,c)
   have hH : Measurable (Function.uncurry H) :=
-    (raw_measurable F hf).comp (by unfold H Function.uncurry; fun_prop)
+    (raw_measurable F hf).comp (by fun_prop :
+      Measurable (fun q : (G × (G × G)) × G => (q.1.1,q.1.2.1,q.1.2.2,q.2)))
   let K : G × (G × G) → ℂ := fun p => ∫ c, H p c ∂μ
   have hK : Measurable K := hH.stronglyMeasurable.integral_prod_right'.measurable
   have hk (p : G × (G × G)) : ‖K p‖ ≤ 1 :=
     section_bound μ H (fun p c => raw_bound F hb (p.1,p.2.1,p.2.2,c)) p
   have hx (x : G) : (∫ z : G × G × G, cubeRaw F (x,z.1,z.2.1,z.2.2)
       ∂(μ.prod (μ.prod μ))) = ∫ a, ∫ b, K (x,a,b) ∂μ ∂μ := by
-    rw [cube_fubini μ (μ.prod μ) _
-      ((raw_measurable F hf).comp (by fun_prop)) (fun z => raw_bound F hb _)]
+    rw [cube_fubini μ (μ.prod μ) (fun z : G × G × G => cubeRaw F (x,z.1,z.2.1,z.2.2))
+      ((raw_measurable F hf).comp
+        (by fun_prop : Measurable (fun z : G × G × G => (x,z.1,z.2.1,z.2.2))))
+      (fun z => raw_bound F hb _)]
     apply integral_congr_ae
     filter_upwards [] with a
-    exact cube_fubini μ μ _ ((raw_measurable F hf).comp (by fun_prop))
+    exact cube_fubini μ μ (fun q : G × G => cubeRaw F (x,a,q.1,q.2))
+      ((raw_measurable F hf).comp
+        (by fun_prop : Measurable (fun q : G × G => (x,a,q.1,q.2))))
       (fun z => raw_bound F hb _)
   unfold cubeProduct cubeMeasure
   rw [cube_fubini μ (μ.prod (μ.prod μ)) _ (raw_measurable F hf) (raw_bound F hb)]
@@ -1139,8 +1158,7 @@ theorem rotation_measure : MeasurePreserving (cubeRotate (X:=G))
     (cubeMeasure μ) (cubeMeasure μ) := by
   have h := (measurePreserving_prodAssoc μ μ μ).comp
     (Measure.measurePreserving_swap (μ:=μ) (ν:=μ.prod μ))
-  simpa [cubeRotate,cubeMeasure,Prod.map,Function.comp_def] using
-    (MeasurePreserving.id μ).prod h
+  exact (MeasurePreserving.id μ).prod h
 
 /-- The cyclic relabeling preserves parity and the full eight-factor product. -/
 theorem raw_rotate (F : CubeVertex → G → ℂ) (z : G × G × G × G) :
@@ -1152,7 +1170,8 @@ theorem raw_rotate (F : CubeVertex → G → ℂ) (z : G × G × G × G) :
   unfold cubeRaw
   rw [hu]
   simp (disch := decide) [Finset.prod_insert, Fin.sum_univ_three, cubeVertexMap,
-    rotateFamily, cubeRotate, add_assoc, add_comm, add_left_comm] <;> ring
+    rotateFamily, cubeRotate, add_assoc, add_comm, add_left_comm] <;>
+      first | ring1 | (left; ring1)
 
 theorem mixed_rotate (F : CubeVertex → G → ℂ)
     (hf : ∀ i, Measurable (F i)) (hb : ∀ i x, ‖F i x‖ ≤ 1) :
@@ -1161,7 +1180,8 @@ theorem mixed_rotate (F : CubeVertex → G → ℂ)
     ← product_eq_mixed μ (rotateFamily F) (fun i => hf _) (fun i x => hb _ x)]
   unfold cubeProduct
   simp_rw [raw_rotate]
-  have h := integral_map_of_stronglyMeasurable (rotation_measure μ).measurable
+  have h := integral_map_of_stronglyMeasurable (μ := cubeMeasure μ)
+    (rotation_measure μ).measurable
     (raw_measurable F hf).stronglyMeasurable
   rw [(rotation_measure μ).map_eq] at h
   exact h.symm
@@ -1362,7 +1382,6 @@ theorem raw_add (f g : G → ℂ) (z : G × G × G × G) :
       (if (∑ k : Fin 3, (i k).val) % 2 = 0 then f (cubeVertexMap i z) + g (cubeVertexMap i z)
         else star (f (cubeVertexMap i z) + g (cubeVertexMap i z))) = ∑ j : Fin 2, A i j := by
     simp [A, Fin.sum_univ_two, star_add]
-    split_ifs <;> rfl
   unfold cubeRaw
   simp_rw [h]
   rw [Fintype.prod_sum A]
@@ -1462,11 +1481,14 @@ theorem raw_tetrahedra (F : CubeVertex → G → ℂ) (z : G × G × G × G) :
   have hu : (Finset.univ : Finset CubeVertex) =
       {![0,0,0], ![0,0,1], ![0,1,0], ![0,1,1],
        ![1,0,0], ![1,0,1], ![1,1,0], ![1,1,1]} := by decide
+  have hs (w : ℂ) : ‖star w‖ₑ = ‖w‖ₑ := by rw [← ofReal_norm, norm_star, ofReal_norm]
+  have hs' (w : ℂ) : ‖(starRingEnd ℂ) w‖ₑ = ‖w‖ₑ := hs w
   unfold cubeRaw
   rw [hu]
   simp (disch := decide) [Finset.prod_insert, Fin.sum_univ_three, cubeVertexMap,
-    cubeLow, cubeHigh, enorm_mul, ← ofReal_norm, norm_star,
-    add_assoc, add_comm, add_left_comm] <;> ac_rfl
+    cubeLow, cubeHigh, enorm_mul, hs, hs',
+    add_assoc, add_comm, add_left_comm]
+  ring
 
 theorem raw_L2 (F : CubeVertex → G → ℂ) (hf : ∀ i, Measurable (F i)) :
     (∫⁻ z, ‖cubeRaw F z‖ₑ ∂cubeMeasure μ) ≤ cubeBudget μ F := by
@@ -1474,7 +1496,7 @@ theorem raw_L2 (F : CubeVertex → G → ℂ) (hf : ∀ i, Measurable (F i)) :
   let B : Fin 4 → G → ℝ≥0∞ := fun i x => ‖F (cubeHighAux i) x‖ₑ
   have h := positive_cube_L2 μ A B (fun i => (hf _).enorm) (fun i => (hf _).enorm)
   simp [A, B, cubeLowAux, cubeHighAux] at h
-  simp only [cubeBudget, cubeMass]
+  simp only [cubeBudget, cubeMass, one_div]
   simp_rw [raw_tetrahedra]
   exact h
 
@@ -1663,9 +1685,13 @@ theorem cube_power_bounded (f : G → ℂ) (M : ℝ) (hM : 0 < M)
     cubeProduct μ (fun _ => f) = ((M:ℂ)^4 * (star (M:ℂ))^4) * cubeProduct μ (fun _ => g) := by
       rw [he, product_scale μ]
     _ = (((cubeU μ f)^8 : ℝ) : ℂ) := by
-      rw [h, he, U_scale μ, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hM]
+      have h2 : cubeU μ f = M * cubeU μ g := by
+        have h3 := (congrArg (cubeU μ) he).trans (U_scale μ (M:ℂ) g)
+        rwa [Complex.norm_real, Real.norm_eq_abs, abs_of_pos hM] at h3
+      have hst : star (M:ℂ) = (M:ℂ) := Complex.conj_ofReal M
+      rw [h, h2, hst]
       push_cast
-      simp [mul_pow] <;> ring
+      ring
 
 /-- Preserve the real nonnegative diagonal identity in the L2 limit. -/
 theorem cube_power_L2 (f : G → ℂ) (hf : Measurable f) (hfin : cubeMass μ f < ⊤) :
@@ -1788,7 +1814,7 @@ theorem U_triangle_memLp (f g : G → ℂ) (hf : MemLp f 2 μ) (hg : MemLp g 2 �
   rw [U_ae μ _ _ hsum, U_ae μ f f' he, U_ae μ g g' he']
   exact U_triangle_L2 μ f' g' hf.aestronglyMeasurable.stronglyMeasurable_mk.measurable
     hg.aestronglyMeasurable.stronglyMeasurable_mk.measurable
-    (mass_finite μ _ (hf.congr he)) (mass_finite μ _ (hg.congr he'))
+    (mass_finite μ _ (hf.ae_eq he)) (mass_finite μ _ (hg.ae_eq he'))
 
 theorem U_le_L2 (f : G → ℂ) (hf : MemLp f 2 μ) : cubeU μ f ≤ cubeL2 μ f := by
   have h := real_mixed_L2 μ (fun _ => f) (fun _ => hf)
@@ -1812,7 +1838,8 @@ theorem U_sub_le (f g : G → ℂ) (hf : MemLp f 2 μ) (hg : MemLp g 2 μ) :
   have hneg : (fun x => g x - f x) = (fun x => (-1:ℂ) * (f x - g x)) := by funext x; ring
   rw [hneg, U_scale μ] at h2
   simp at h2
-  have h := U_le_L2 μ _ (hf.sub hg)
+  have h : cubeU μ (fun x => f x - g x) ≤ cubeL2 μ (fun x => f x - g x) :=
+    U_le_L2 μ _ (hf.sub hg)
   exact abs_le.mpr ⟨by linarith, by linarith⟩
 
 /-- Replace precisely the vertices in s. -/
@@ -1857,7 +1884,7 @@ theorem integrable_memLp (F : CubeVertex → G → ℂ) (hf : ∀ i, MemLp (F i)
   have hm (i : CubeVertex) : Measurable (H i) :=
     (hf i).aestronglyMeasurable.stronglyMeasurable_mk.measurable
   have he (i : CubeVertex) : F i =ᵐ[μ] H i := (hf i).aestronglyMeasurable.ae_eq_mk
-  exact (raw_integrable μ H hm (fun i => mass_finite μ _ ((hf i).congr (he i)))).congr
+  exact (raw_integrable μ H hm (fun i => mass_finite μ _ ((hf i).ae_eq (he i)))).congr
     (raw_ae μ F H he).symm
 
 theorem product_slot (s : Finset CubeVertex) (j : CubeVertex) (hj : j ∉ s)
@@ -1905,7 +1932,9 @@ theorem mixed_difference (F H : CubeVertex → G → ℂ)
   have all (s : Finset CubeVertex) :
       ‖cubeProduct μ (cubeHybrid s F H) - cubeProduct μ H‖ ≤ (s.card:ℝ) * (ε * M^7) := by
     induction s using Finset.induction_on with
-    | empty => simp [cubeHybrid]
+    | empty =>
+      have h0 : cubeHybrid ∅ F H = H := by funext i; simp [cubeHybrid]
+      simp [h0]
     | @insert j s hj ih =>
       let A := cubeProduct μ (cubeHybrid (insert j s) F H)
       let B := cubeProduct μ (cubeHybrid s F H)
@@ -1916,7 +1945,13 @@ theorem mixed_difference (F H : CubeVertex → G → ℂ)
         _ ≤ ‖A-B‖+‖B-C‖ := norm_add_le _ _
         _ ≤ ε*M^7 + (s.card:ℝ)*(ε*M^7) := add_le_add (step s j hj) ih
         _ = _ := by rw [Finset.card_insert_of_notMem hj]; push_cast; ring
-  simpa [cubeHybrid, Finset.card_univ, Fintype.card_fun, mul_assoc] using all Finset.univ
+  have h1 : cubeHybrid Finset.univ F H = F := by funext i; simp [cubeHybrid]
+  have hc : Fintype.card CubeVertex = 8 := by simp [CubeVertex]
+  have h := all Finset.univ
+  rw [h1, Finset.card_univ, hc] at h
+  refine h.trans (le_of_eq ?_)
+  push_cast
+  ring
 
 end CubeContinuity
 end
@@ -1939,7 +1974,7 @@ def cubeExtend (f : ℝ → ℂ) (x : CubeCircle) : ℂ :=
 
 theorem cube_rep_coe (x : ℝ) (hx : x ∈ Set.Ioc (-1:ℝ) 15) :
     cubeRepresentative (x : CubeCircle) = x := by
-  have hx' : x ∈ Set.Ioc (-1:ℝ) (-1+16) := by simpa using hx
+  have hx' : x ∈ Set.Ioc (-1:ℝ) (-1+16) := ⟨hx.1, by linarith [hx.2]⟩
   change ((AddCircle.equivIoc (16:ℝ) (-1:ℝ)) (x : CubeCircle)).val = x
   rw [AddCircle.equivIoc_coe_eq hx']
 
@@ -1960,16 +1995,16 @@ theorem extend_mass (f : ℝ → ℂ) (hf : Measurable f) :
   have hv : (volume : Measure CubeCircle) = (16:ℝ≥0∞) • cubeHaar := by
     simpa [cubeHaar] using (AddCircle.volume_eq_smul_haarAddCircle (T:=(16:ℝ)))
   have hhaar : cubeHaar = (1/16:ℝ≥0∞) • (volume : Measure CubeCircle) := by
-    rw [hv, smul_smul]; norm_num
+    rw [hv, smul_smul, ENNReal.div_mul_cancel (by norm_num) (by norm_num), one_smul]
   unfold cubeMass
   rw [hhaar, lintegral_smul_measure, smul_eq_mul]
   congr 1
   rw [← AddCircle.lintegral_preimage (16:ℝ) (-1:ℝ)]
-  have he : ∀ᵐ x ∂(volume.restrict (Set.Ioc (-1:ℝ) (-1+16))),
+  have he : ∀ᵐ x : ℝ ∂(volume.restrict (Set.Ioc (-1:ℝ) (-1+16))),
       ‖cubeExtend f (x : CubeCircle)‖ₑ^2 =
         (Set.Ico (0:ℝ) 1).indicator (fun x => ‖f x‖ₑ^2) x := by
     filter_upwards [ae_restrict_mem measurableSet_Ioc] with x hx
-    have hx' : x ∈ Set.Ioc (-1:ℝ) 15 := by simpa using hx
+    have hx' : x ∈ Set.Ioc (-1:ℝ) 15 := ⟨hx.1, by linarith [hx.2]⟩
     rw [cube_extend_coe f x hx']
     by_cases h : x ∈ Set.Ico (0:ℝ) 1 <;> simp [h]
   rw [lintegral_congr_ae he, lintegral_indicator measurableSet_Ico, Measure.restrict_restrict measurableSet_Ico]
@@ -1987,9 +2022,10 @@ theorem interval_U (f : ℝ → ℂ) (hf : Measurable f)
   have hm : AEStronglyMeasurable (cubeExtend f) cubeHaar := (extend_measurable f hf).aestronglyMeasurable
   have hnorm := mass_norm cubeHaar (cubeExtend f) hm
   have hmem : MemLp (cubeExtend f) 2 cubeHaar := by
-    refine ⟨hm, ?_⟩
+    change eLpNorm (cubeExtend f) 2 cubeHaar < ⊤
     rw [hnorm, extend_mass f hf]
-    finiteness
+    exact ENNReal.rpow_lt_top_of_nonneg (by norm_num)
+      (ENNReal.mul_ne_top (ENNReal.div_ne_top (by norm_num) (by norm_num)) hfin.ne)
   have h := U_le_L2 cubeHaar _ hmem
   simpa [cubeL2, hnorm, extend_mass f hf] using h
 
@@ -2018,14 +2054,14 @@ theorem arc_mass (r : ℝ) (hr : 0 ≤ r) (hr' : r ≤ 1) :
   have hv : (volume : Measure CubeCircle) = (16:ℝ≥0∞) • cubeHaar := by
     simpa [cubeHaar] using (AddCircle.volume_eq_smul_haarAddCircle (T:=(16:ℝ)))
   have hhaar : cubeHaar = (1/16:ℝ≥0∞) • (volume : Measure CubeCircle) := by
-    rw [hv, smul_smul]; norm_num
+    rw [hv, smul_smul, ENNReal.div_mul_cancel (by norm_num) (by norm_num), one_smul]
   rw [hhaar, Measure.smul_apply, smul_eq_mul,
     AddCircle.add_projection_respects_measure (16:ℝ) (-1:ℝ) (arc_measurable r)]
   have he : (QuotientAddGroup.mk : ℝ → CubeCircle) ⁻¹' cubeArc r ∩ Set.Ioc (-1:ℝ) (-1+16) = Set.Icc 0 r := by
     ext x
     constructor
     · rintro ⟨hx, hx'⟩
-      have hwin : x ∈ Set.Ioc (-1:ℝ) 15 := by simpa using hx'
+      have hwin : x ∈ Set.Ioc (-1:ℝ) 15 := ⟨hx'.1, by linarith [hx'.2]⟩
       change cubeRepresentative (x : CubeCircle) ∈ Set.Icc 0 r at hx
       rwa [cube_rep_coe x hwin] at hx
     · intro hx
@@ -2033,7 +2069,7 @@ theorem arc_mass (r : ℝ) (hr : 0 ≤ r) (hr' : r ≤ 1) :
       constructor
       · change cubeRepresentative (x : CubeCircle) ∈ Set.Icc 0 r
         rwa [cube_rep_coe x hwin]
-      · simpa using hwin
+      · exact ⟨hwin.1, by linarith [hwin.2]⟩
   rw [he, Real.volume_Icc, sub_zero]
 
 def cubeGood : Set (CubeCircle × CubeCircle × CubeCircle × CubeCircle) :=
@@ -2048,7 +2084,7 @@ theorem good_measurable : MeasurableSet cubeGood := by
   exact MeasurableSet.iInter (fun i => measurableSet_Ico.preimage (hr.comp (binary_vertex cubeHaar i).measurable))
 
 def cubeBox : Set (CubeCircle × CubeCircle × CubeCircle × CubeCircle) :=
-  (cubeArc (1/4)).prod ((cubeArc (1/8)).prod ((cubeArc (1/8)).prod (cubeArc (1/8))))
+  cubeArc (1/4) ×ˢ (cubeArc (1/8) ×ˢ (cubeArc (1/8) ×ˢ cubeArc (1/8)))
 
 theorem box_subset : cubeBox ⊆ cubeGood := by
   rintro ⟨x,a,b,c⟩ hz i
@@ -2071,8 +2107,16 @@ theorem box_subset : cubeBox ⊆ cubeGood := by
 
 theorem box_mass : cubeMeasure cubeHaar cubeBox = (1/134217728:ℝ≥0∞) := by
   unfold cubeMeasure cubeBox
-  rw [Measure.prod_prod, Measure.prod_prod, Measure.prod_prod]
-  norm_num [arc_mass]
+  rw [Measure.prod_prod, Measure.prod_prod, Measure.prod_prod,
+    arc_mass (1/4) (by norm_num) (by norm_num), arc_mass (1/8) (by norm_num) (by norm_num)]
+  have h16 : (1/16:ℝ≥0∞) = ENNReal.ofReal (1/16) := by
+    rw [ENNReal.ofReal_div_of_pos (by norm_num)]; simp
+  have hbig : (1/134217728:ℝ≥0∞) = ENNReal.ofReal (1/134217728) := by
+    rw [ENNReal.ofReal_div_of_pos (by norm_num)]; simp
+  rw [h16, hbig]
+  simp (disch := norm_num) only [← ENNReal.ofReal_mul]
+  congr 1
+  norm_num
 
 /-- Exact positive lower bound for the interval-indicator denominator of
 Lemma 4.9, on the probability circle of length 16. -/
@@ -2148,7 +2192,7 @@ theorem cell_mean_bound (L j : ℕ) (hL : 0 < L) (f : ℝ → ℂ)
   have hlen : (((j+1:ℕ):ℝ)/L) - (j:ℝ)/L = 1/(L:ℝ) := by push_cast; ring
   have hab : (j:ℝ)/L ≤ ((j+1:ℕ):ℝ)/L := by linarith [show 0 < 1/(L:ℝ) by positivity]
   have hi := intervalIntegral.norm_integral_le_of_norm_le_const
-    (f:=f) (a:=(j:ℝ)/L) (b:=((j+1:ℕ):ℝ)/L) (C:=M) (by simpa [Set.uIoc_of_le hab] using h)
+    (f:=f) (a:=(j:ℝ)/L) (b:=((j+1:ℕ):ℝ)/L) (C:=M) (by rw [Set.uIoc_of_le hab]; exact h)
   rw [hlen, abs_of_pos (by positivity : 0 < 1/(L:ℝ))] at hi
   rw [cellMean, norm_smul, Real.norm_eq_abs, abs_of_pos hL']
   calc
@@ -2225,7 +2269,7 @@ theorem haar_quadrature (L : ℕ) (hL : 0 < L) (f : CubeCircle → ℂ) (ε : �
         intro j hj
         rw [grid_nat]
         exact cell_sample_error L j hL _ ε (hf _ _) (h j (Finset.mem_range.mp hj))
-      _ = _ := by simp [Finset.sum_const]; push_cast; ring
+      _ = _ := by simp [Finset.sum_const]
   calc
     _ ≤ (16*(L:ℝ))⁻¹ * ((16*(L:ℝ))*ε) := mul_le_mul_of_nonneg_left hs (inv_nonneg.mpr hp.le)
     _ = ε := by field_simp
@@ -2247,7 +2291,7 @@ theorem grid_raw (L : ℕ) (hL : 0 < L) (F : CubeVertex → CubeCircle → ℂ)
   unfold cubeRaw
   apply Finset.prod_congr rfl
   intro i hi
-  rw [grid_vertex]
+  simp only [grid_vertex]
 
 /-- Cube sampling error, uniform in the four mesh coordinates. -/
 theorem raw_sample_error {G : Type*} [AddCommGroup G]
@@ -2261,7 +2305,10 @@ theorem raw_sample_error {G : Type*} [AddCommGroup G]
     _ ≤ ∑ _i : CubeVertex, ε := by
       apply Finset.sum_le_sum
       intro i hi
-      split_ifs <;> simpa [← star_sub] using hd i
+      split_ifs
+      · exact hd i
+      · rw [← star_sub, norm_star]
+        exact hd i
     _ = 8*ε := by norm_num [Finset.sum_const, Fintype.card_fun, CubeVertex]
 
 /-- Any four lifted sample displacements at most 1/L give a vertex
@@ -2295,11 +2342,11 @@ def vertexEquiv {G : Type*} [AddCommGroup G] (ω : CubeVertex) :
   left_inv z := by
     rcases z with ⟨x,a,b,c⟩
     simp only [cubeVertexMap, Prod.mk.injEq]
-    (try constructor) <;> split_ifs <;> abel
+    (try constructor) <;> first | trivial | (split_ifs <;> abel)
   right_inv z := by
     rcases z with ⟨x,a,b,c⟩
     simp only [cubeVertexMap, Prod.mk.injEq]
-    (try constructor) <;> split_ifs <;> abel
+    (try constructor) <;> first | trivial | (split_ifs <;> abel)
 
 theorem vertex_sum {G : Type*} [AddCommGroup G] [Fintype G]
     (ω : CubeVertex) (p : G → ℝ) :
@@ -2307,7 +2354,11 @@ theorem vertex_sum {G : Type*} [AddCommGroup G] [Fintype G]
   have h := Equiv.sum_comp (vertexEquiv (G:=G) ω) (fun z : G × G × G × G => p z.1)
   change (∑ z : G × G × G × G, p (cubeVertexMap ω z)) = _ at h
   rw [h]
-  simp [Fintype.sum_prod_type, Finset.sum_const, nsmul_eq_mul, ← Finset.mul_sum]
+  change (∑ z : G × G × G × G, p z.1) = _
+  rw [Fintype.sum_prod_type]
+  simp only [Finset.sum_const, Finset.card_univ, Fintype.card_prod, nsmul_eq_mul]
+  rw [← Finset.mul_sum]
+  push_cast
   ring
 
 /-- The cyclic perturbation bound holds for every finite additive group. The raw cube sum is unnormalized here so
@@ -2327,10 +2378,13 @@ theorem finite_cube_diff {G : Type*} [AddCommGroup G] [Fintype G]
       apply (bounded_product_diff Finset.univ _ _ (by intro i hi; split_ifs <;> simpa using hf _) (by intro i hi; split_ifs <;> simpa using hg _)).trans
       apply Finset.sum_le_sum
       intro i hi
-      split_ifs <;> simp [← star_sub]
+      split_ifs
+      · exact le_rfl
+      · rw [← star_sub, norm_star]
     _ = _ := by
       rw [Finset.sum_comm]
-      simp_rw [vertex_sum]
+      refine (Finset.sum_congr rfl
+        (fun ω _ => vertex_sum ω (fun y => ‖f y-g y‖))).trans ?_
       norm_num [Finset.sum_const, Fintype.card_fun, CubeVertex]
       ring
 
@@ -2403,7 +2457,9 @@ theorem replace_inner {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
   rw [cube_fubini μ ν F hF hB, cube_fubini μ ρ F hF hB]
   change ‖(∫ x, U x ∂μ)-(∫ x, V x ∂μ)‖ ≤ ε
   rw [← integral_sub hiU hiV]
-  exact norm_integral_le_of_norm_le_const (μ:=μ) (Filter.Eventually.of_forall h)
+  have h' : ∀ x, ‖U x - V x‖ ≤ ε := h
+  exact (norm_integral_le_of_norm_le_const (μ:=μ)
+    (Filter.Eventually.of_forall h')).trans (by simp)
 
 /-- Four uniform coordinate replacement bounds sum without a mesh-size
 factor. This statement is deliberately separated from construction of the
@@ -2434,7 +2490,8 @@ def gridMeasure (L : ℕ) (hL : 0 < L) : Measure CubeCircle :=
 theorem grid_probability (L : ℕ) (hL : 0 < L) :
     IsProbabilityMeasure (gridMeasure L hL) := by
   have h0 : (16*(L:ℝ≥0∞)) ≠ 0 := by positivity
-  have ht : (16*(L:ℝ≥0∞)) ≠ ⊤ := by simp
+  have ht : (16*(L:ℝ≥0∞)) ≠ ⊤ :=
+    ENNReal.mul_ne_top (by norm_num) (ENNReal.natCast_ne_top L)
   constructor
   simp [gridMeasure, Measure.smul_apply, Measure.finsetSum_apply,
     Finset.sum_const, nsmul_eq_mul, ENNReal.inv_mul_cancel h0 ht]
@@ -2635,7 +2692,7 @@ theorem vertex_formula (L : ℕ) (ω : CubeVertex)
 theorem range_sum {A : Type*} [AddCommMonoid A] (L : ℕ) [NeZero (16*L)] (f : ZMod (16*L) → A) :
     (∑ j ∈ Finset.range (16*L), f (j:ZMod (16*L))) = ∑ j, f j := by
   classical
-  apply Finset.sum_bij (fun j _ => (j:ZMod (16*L)))
+  refine Finset.sum_bij (fun j _ => (j:ZMod (16*L))) ?_ ?_ ?_ ?_
   · intro j hj; exact Finset.mem_univ _
   · intro j hj k hk h
     have hj' := ZMod.val_natCast_of_lt (Finset.mem_range.mp hj)
@@ -2675,13 +2732,13 @@ theorem normalized_diff (L : ℕ) [NeZero (16*L)] (hL : 0 < L)
   have hp : 0 < (16:ℝ)*(L:ℝ) := by positivity
   have hh := finite_cube_diff f g hf hg
   rw [raw_reindex, raw_reindex, ← sub_div, norm_div, norm_pow]
-  simp only [Complex.norm_natCast, Nat.cast_mul, Nat.cast_ofNat] at *
+  rw [Complex.norm_natCast]
   rw [ZMod.card] at hh
-  push_cast at hh
+  push_cast at hh ⊢
   apply (div_le_iff₀ (pow_pos hp 4)).mpr
   calc
     _ ≤ 8*(16*(L:ℝ))^3 * ∑ x, ‖f x-g x‖ := hh
-    _ = _ := by field_simp; ring
+    _ = _ := by first | (field_simp; done) | (field_simp; ring)
 
 /-- One product-coordinate integration against the atomic grid, with its
 normalization and arbitrary probability measure on the other factor. -/
@@ -2693,7 +2750,8 @@ theorem grid_outer {Y : Type*} [MeasurableSpace Y]
       (((16*L:ℕ):ℂ)⁻¹) * ∑ j : ZMod (16*L), ∫ y, F (cubeGrid L hL j,y) ∂ρ := by
   letI : IsProbabilityMeasure (gridMeasure L hL) := grid_probability L hL
   rw [cube_fubini _ ρ F hF hB, grid_integral L hL _
-    hF.stronglyMeasurable.integral_prod_right'.measurable, range_sum]
+    hF.stronglyMeasurable.integral_prod_right'.measurable,
+    range_sum L (fun j => ∫ y, F (cubeGrid L hL j,y) ∂ρ)]
   simp [Complex.real_smul, Nat.cast_mul]
 
 /-- The corresponding one-coordinate atomic integral. -/
@@ -2701,7 +2759,7 @@ theorem grid_single (L : ℕ) [NeZero (16*L)] (hL : 0 < L)
     (F : CubeCircle → ℂ) (hF : Measurable F) :
     (∫ z, F z ∂gridMeasure L hL) =
       (((16*L:ℕ):ℂ)⁻¹) * ∑ j : ZMod (16*L), F (cubeGrid L hL j) := by
-  rw [grid_integral L hL F hF, range_sum]
+  rw [grid_integral L hL F hF, range_sum L (fun j => F (cubeGrid L hL j))]
   simp [Complex.real_smul, Nat.cast_mul]
 
 /-- Tensor integration is exactly the normalized four-fold cyclic sum. -/
@@ -2718,15 +2776,17 @@ theorem grid_four (L : ℕ) [NeZero (16*L)] (hL : 0 < L)
   have h3 (a b c : CubeCircle) : (∫ d, F (a,b,c,d) ∂ν) = k * ∑ j, F (a,b,c,e j) :=
     grid_single L hL _ (hF.comp (by fun_prop))
   have h2 (a b : CubeCircle) : (∫ z : CubeCircle × CubeCircle, F (a,b,z.1,z.2) ∂(ν.prod ν)) =
-      k * ∑ j, k * ∑ l, F (a,b,e j,e l) := by
-    rw [grid_outer L hL ν _ (hF.comp (by fun_prop)) (fun z => hB (a,b,z.1,z.2))]
-    simp_rw [h3]
-    try rfl
+      k * ∑ j, k * ∑ l, F (a,b,e j,e l) :=
+    (grid_outer L hL ν (fun z : CubeCircle × CubeCircle => F (a,b,z.1,z.2))
+      (hF.comp (by fun_prop : Measurable (fun z : CubeCircle × CubeCircle => (a,b,z.1,z.2))))
+      (fun z => hB (a,b,z.1,z.2))).trans
+      (congrArg (fun s => k * s) (Finset.sum_congr rfl (fun j _ => h3 a b (e j))))
   have h1 (a : CubeCircle) : (∫ z : CubeCircle × CubeCircle × CubeCircle, F (a,z) ∂(ν.prod (ν.prod ν))) =
-      k * ∑ i, k * ∑ j, k * ∑ l, F (a,e i,e j,e l) := by
-    rw [grid_outer L hL (ν.prod ν) _ (hF.comp (by fun_prop)) (fun z => hB (a,z))]
-    simp_rw [h2]
-    try rfl
+      k * ∑ i, k * ∑ j, k * ∑ l, F (a,e i,e j,e l) :=
+    (grid_outer L hL (ν.prod ν)
+      (fun z : CubeCircle × CubeCircle × CubeCircle => F (a,z))
+      (hF.comp (measurable_const.prodMk measurable_id)) (fun z => hB (a,z))).trans
+      (congrArg (fun s => k * s) (Finset.sum_congr rfl (fun i _ => h2 a (e i))))
   change (∫ z, F z ∂(ν.prod (ν.prod (ν.prod ν)))) = _
   rw [grid_outer L hL (ν.prod (ν.prod ν)) F hF hB]
   simp_rw [h1, Fintype.sum_prod_type, ← Finset.mul_sum]
@@ -2784,8 +2844,8 @@ theorem section_modulus (F : MeshLimitFour CubeCircle → ℂ)
   intro x y z hx hy hxy
   have hd : dist (x,z) (y,z) < δ := by
     simp [Prod.dist_eq, Real.dist_eq, abs_nonneg, hxy]
-  have hh := h (show (x,z) ∈ K from ⟨hx,Set.mem_univ _⟩)
-    (show (y,z) ∈ K from ⟨hy,Set.mem_univ _⟩) hd
+  have hh := h (x,z) (show (x,z) ∈ K from ⟨hx,Set.mem_univ _⟩)
+    (y,z) (show (y,z) ∈ K from ⟨hy,Set.mem_univ _⟩) hd
   simpa [H, dist_eq_norm] using hh
 
 /-- Uniform mesh oscillation follows from compactness. -/
@@ -2826,10 +2886,13 @@ theorem continuous_grid_limit (F : MeshLimitFour CubeCircle → ℂ)
     (hF : Continuous F) (hB : ∀ z, ‖F z‖ ≤ 1) :
     Tendsto (fun n : ℕ => ∫ z, F z ∂cubeMeasure (gridMeasure (n+1) (by omega)))
       atTop (𝓝 (∫ z, F z ∂cubeMeasure cubeHaar)) := by
+  haveI : SecondCountableTopology CubeCircle :=
+    inferInstanceAs (SecondCountableTopology (ℝ ⧸ AddSubgroup.zmultiples (16:ℝ)))
   apply circle_limit F hF.measurable hB
   · intro i z a b
     have hc : Continuous (fun x : ℝ => cubeSection F i z (x:CubeCircle)) :=
-      (section_continuous F hF i).comp (by fun_prop)
+      (section_continuous F hF i).comp (continuous_id.prodMk continuous_const :
+        Continuous (fun x : ℝ => (x, z)))
     exact hc.intervalIntegrable a b
   · exact eventual_mesh F hF
 
@@ -2882,7 +2945,7 @@ theorem normalized_uniform (L : ℕ) [NeZero (16*L)] (hL : 0 < L)
       _ ≤ ∑ _x : ZMod (16*L), ε := Finset.sum_le_sum (fun x _ => h x)
       _ = _ := by simp [ZMod.card, Finset.sum_const, nsmul_eq_mul, Nat.cast_mul]
   gcongr
-  exact (div_le_iff₀ hp).mpr hs
+  exact (div_le_iff₀ hp).mpr (hs.trans_eq (mul_comm _ _))
 
 /-- The desired Riemann-sum convergence for cell averages of continuous input. -/
 theorem continuous_cell_limit (f : CubeCircle → ℂ) (hf : Continuous f)
@@ -3104,7 +3167,7 @@ theorem bounded_density (f : CubeCircle → ℂ) (hf : Measurable f)
         eLpNorm_const_smul _ _ _ _
       _ ≤ ‖(2:ℝ)‖ₑ * ENNReal.ofReal (ε/2) := _root_.mul_le_mul_right hbapprox _
       _ = ENNReal.ofReal ε := by
-        rw [show ‖(2:ℝ)‖ₑ = ENNReal.ofReal 2 by norm_num,
+        rw [show ‖(2:ℝ)‖ₑ = ENNReal.ofReal 2 by rw [← ofReal_norm]; norm_num,
           ← ENNReal.ofReal_mul (by norm_num : (0:ℝ) ≤ 2)]
         congr 1 <;> ring
   have hd2 : cubeL2 cubeHaar (fun x => f x-g x) ≤ ε := by
@@ -3114,7 +3177,8 @@ theorem bounded_density (f : CubeCircle → ℂ) (hf : Measurable f)
   · intro a b'
     apply interval_of_bound _ (hdm.norm.comp (AddCircle.continuous_mk' (16:ℝ)).measurable) 2
     intro x
-    rw [Real.norm_eq_abs, abs_of_nonneg (norm_nonneg _)]
+    change ‖‖f (x:CubeCircle)-g (x:CubeCircle)‖‖ ≤ 2
+    rw [norm_norm]
     exact (norm_sub_le _ _).trans (by linarith [hb (x:CubeCircle),hg1 (x:CubeCircle)])
   · rw [← L1_period (fun x => f x-g x) hdm]
     have h1 : eLpNorm (fun x => f x-g x) 1 cubeHaar ≤ ENNReal.ofReal ε :=
@@ -3169,6 +3233,7 @@ theorem interval_cells (L : ℕ) [NeZero (16*L)] (hL : 0 < L) (f : ℝ → ℂ) 
     congr 1
     apply intervalIntegral.integral_congr_Ioo_of_le hab
     intro x hx
+    change cubeExtend f (x:CubeCircle) = f x
     rw [extend_period f x (hbounds x hx)]
     have hu : ((j.val+1:ℕ):ℝ)/L ≤ 1 := (div_le_iff₀ hp).mpr (by simpa using (show (j.val+1:ℝ) ≤ L by exact_mod_cast (show j.val+1 ≤ L by omega)))
     simp [show x ∈ Set.Ico (0:ℝ) 1 from ⟨(hbounds x hx).1.le,hx.2.trans_le hu⟩]
@@ -3178,6 +3243,7 @@ theorem interval_cells (L : ℕ) [NeZero (16*L)] (hL : 0 < L) (f : ℝ → ℂ) 
         _ = ∫ x in (j.val:ℝ)/L..((j.val+1:ℕ):ℝ)/L, (0:ℂ) := by
           apply intervalIntegral.integral_congr_Ioo_of_le hab
           intro x hx
+          change cubeExtend f (x:CubeCircle) = 0
           rw [extend_period f x (hbounds x hx)]
           have hl : 1 ≤ (j.val:ℝ)/L := (le_div_iff₀ hp).mpr
             (by simpa using (show (L:ℝ) ≤ j.val by exact_mod_cast (Nat.le_of_not_gt h)))

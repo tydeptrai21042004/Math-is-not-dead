@@ -126,7 +126,7 @@ theorem finite_row_cauchy_schwarz {ι : Type*} [Fintype ι]
   have hsum :
       (∑ i : ι, ∑ j : ι, 2 * (a i * b i) * (a j * b j)) ≤
         (∑ i : ι, ∑ j : ι,
-          (a i) ^ 2 * (b j) ^ 2 + (a j) ^ 2 * (b i) ^ 2) := by
+          ((a i) ^ 2 * (b j) ^ 2 + (a j) ^ 2 * (b i) ^ 2)) := by
     apply Finset.sum_le_sum
     intro i _
     apply Finset.sum_le_sum
@@ -148,11 +148,11 @@ theorem finite_row_cauchy_schwarz {ι : Type*} [Fintype ι]
     rw [Finset.sum_comm]
   have hright :
       (∑ i : ι, ∑ j : ι,
-        (a i) ^ 2 * (b j) ^ 2 + (a j) ^ 2 * (b i) ^ 2) =
+        ((a i) ^ 2 * (b j) ^ 2 + (a j) ^ 2 * (b i) ^ 2)) =
           2 * ((∑ i : ι, (a i) ^ 2) * (∑ i : ι, (b i) ^ 2)) := by
     calc
       (∑ i : ι, ∑ j : ι,
-        (a i) ^ 2 * (b j) ^ 2 + (a j) ^ 2 * (b i) ^ 2) =
+        ((a i) ^ 2 * (b j) ^ 2 + (a j) ^ 2 * (b i) ^ 2)) =
           (∑ i : ι, ∑ j : ι, (a i) ^ 2 * (b j) ^ 2) +
           (∑ i : ι, ∑ j : ι, (a j) ^ 2 * (b i) ^ 2) := by
             simp only [Finset.sum_add_distrib]
@@ -983,7 +983,7 @@ theorem finite_dyadic_aligned_block_index_lt (k length : ℕ)
     finite_dyadic_width_is_power_two k 0 length hlen b hb
   have hone : 1 ≤ b.2 := by
     rw [hwidth]
-    positivity
+    exact Nat.one_le_two_pow
   have hle : index ≤ index * b.2 := by
     calc
       index = index * 1 := by omega
@@ -1235,7 +1235,7 @@ theorem grouped_linear_list_zero_of_absent {d : ℕ}
         intro h
         apply habsent
         simp [h]
-      simp [groupedLinearList, hv, ih htail]
+      simpa [groupedLinearList, hv] using ih htail
 
 /-- At base `0`, every block has an aligned integer-grid
 position. This is the second hypothesis needed for the projection
@@ -1661,8 +1661,8 @@ theorem private_energy_finite_upper {n : ℕ}
   classical
   have hsingle (i : Fin n) :
       (ε i) ^ 2 ≤ ∑ j : Fin n, (ε j) ^ 2 := by
-    exact Finset.single_le_sum
-      (fun j _ _ => sq_nonneg (ε j)) (Finset.mem_univ i)
+    exact Finset.single_le_sum (f := fun j : Fin n => (ε j) ^ 2)
+      (fun j _ => sq_nonneg (ε j)) (Finset.mem_univ i)
   calc
     (∑ i : Fin n, (ε i * c i) ^ 2) =
         ∑ i : Fin n, (c i) ^ 2 * (ε i) ^ 2 := by

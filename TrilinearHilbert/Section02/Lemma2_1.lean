@@ -51,14 +51,14 @@ theorem slope_pair_integral (a b : ℝ) (hab : a ≠ b) (F G : ℝ → ℝ≥0�
         congr 1
         dsimp [d]
         ring
-      _ = _ := lintegral_add_right_eq_self _ _
+      _ = _ := lintegral_add_right_eq_self (μ := (volume : Measure ℝ))
+        (fun u => F u*G (u+d*t)) (a*t)
   have ht (u : ℝ) : (∫⁻ t, G (u+d*t)) = ENNReal.ofReal |d⁻¹| * ∫⁻ v, G v := by
     let H : ℝ → ℝ≥0∞ := fun x => G (u+x)
     have hH : Measurable H := hG.comp (by fun_prop)
     calc
       _ = ∫⁻ x, H x ∂Measure.map (fun t : ℝ => d*t) volume := by
         rw [lintegral_map hH (by fun_prop : Measurable (fun t : ℝ => d*t))]
-        rfl
       _ = ENNReal.ofReal |d⁻¹| * ∫⁻ x, H x := by
         rw [Real.map_volume_mul_left hd, lintegral_smul_measure, smul_eq_mul]
       _ = _ := by
@@ -72,7 +72,7 @@ theorem slope_pair_integral (a b : ℝ) (hab : a ≠ b) (F G : ℝ → ℝ≥0�
     _ = ∫⁻ u, F u*(ENNReal.ofReal |d⁻¹| * ∫⁻ v, G v) := by
       apply lintegral_congr
       intro u
-      rw [lintegral_const_mul _ (hG.comp (by fun_prop)), ht]
+      rw [lintegral_const_mul (f := fun t : ℝ => G (u+d*t)) _ (hG.comp (by fun_prop)), ht]
     _ = _ := by rw [lintegral_mul_const _ hF]; ac_rfl
 
 /-- Integer progression slopes give a contraction at all six pair endpoints. -/
@@ -172,9 +172,7 @@ theorem local_mixed_density (L : GridLattice) (I : GridCell)
     ((hG ij.1).comp (by unfold progressionCoordinate; fun_prop)).mul
       ((hG ij.2).comp (by unfold progressionCoordinate; fun_prop))
   have hmass' (j : Fin 4) : (∫⁻ x, G j x) ≤ 2*r := by
-    unfold G
-    rw [lintegral_indicator measurableSet_Ico]
-    exact hmass j
+    exact (lintegral_indicator (s := cellInterval L I) measurableSet_Ico _).trans_le (hmass j)
   have hpair (ij : Fin 4 × Fin 4) (hij : ij ∈ P) :
       (∫⁻ z : ℝ × ℝ, B ij z) ≤ (2*r)^2 := by
     have hne : ij.1 ≠ ij.2 := (Finset.mem_filter.mp hij).2
@@ -215,7 +213,8 @@ theorem local_mixed_density (L : GridLattice) (I : GridCell)
           rw [ENNReal.ofReal_mul hD0, ENNReal.ofReal_mul hM0, hterm]
           dsimp [D,M]
           ac_rfl
-        _ ≤ _ := _root_.mul_le_mul_right (Finset.single_le_sum (fun k _ => zero_le) hp) _
+        _ ≤ _ := _root_.mul_le_mul_right (Finset.single_le_sum
+          (f := fun ij => B ij z) (fun k _ => zero_le) hp) _
   have hcount : P.card = 12 := by
     dsimp [P]
     decide
@@ -266,7 +265,7 @@ theorem local_mixed_moments (L : GridLattice) (I : GridCell)
     by_cases h : a j = 0
     · simp [g,h]
     · have hq : Measurable (fun x => (‖f j x‖ / A j)^((a j)⁻¹)) :=
-        ((hf j).norm.div_const (A j)).rpow measurable_const
+        Measurable.pow ((hf j).norm.div_const (A j)) measurable_const
       simpa only [g,h,if_false] using measurable_const.max hq
   · intro j x
     by_cases h : a j = 0 <;> simp [g,h]
@@ -347,7 +346,7 @@ theorem cell_norm_eq_average (L : GridLattice) (I : GridCell) (p : ℝ) (hp : 0 
     ENNReal.ofReal_ne_top hf]
   simp only [ENNReal.toReal_ofReal hp.le, lintegral_smul_measure, smul_eq_mul, one_div]
   have he (x : ℝ) : ‖f x‖ₑ ^ p = outerDensity p f x := by
-    unfold outerDensity
+    change ‖f x‖ₑ ^ p = ENNReal.ofReal (‖f x‖ ^ p)
     rw [← ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) hp.le, ofReal_norm]
   simp_rw [he] <;> rfl
 
@@ -385,7 +384,7 @@ theorem moment_of_cell_norm_le (L : GridLattice) (I : GridCell)
     ac_rfl
   have hm : Measurable (outerDensity p f) := by
     unfold outerDensity
-    fun_prop
+    exact ENNReal.measurable_ofReal.comp (hf.norm.pow_const p)
   simp_rw [hpoint]
   rw [lintegral_const_mul _ hm, outer_average_mass]
   change (B ^ p)⁻¹ * (Q*r) ≤ r
@@ -574,10 +573,8 @@ theorem lemma_2_1_scalar (c0 C0 : ℝ) (hc : 0 < c0) : Lemma2_1Scalar c0 C0 := b
   have hh := local_mixed_upper L I c0 C0 hc w hw f p A hp hs hA hf
     (fun j => le_of_eq (hAn j).symm)
   have hprod : ENNReal.ofReal (∏ j, A j) = ∏ j, N j := by
-    simp only [Fin.prod_univ_succ, Fin.prod_univ_zero, mul_one]
-    rw [ENNReal.ofReal_mul (hA 0).le, ENNReal.ofReal_mul (hA 1).le,
-      ENNReal.ofReal_mul (hA 2).le]
-    simp only [hAn]
+    rw [ENNReal.ofReal_prod_of_nonneg (fun j _ => (hA j).le)]
+    exact Finset.prod_congr rfl (fun j _ => hAn j)
   rw [hprod] at hh
   exact hh.trans (_root_.mul_le_mul_left (le_max_right _ _) _)
 

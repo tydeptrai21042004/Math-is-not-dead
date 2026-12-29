@@ -108,13 +108,17 @@ theorem restart_factor_lt_half
     (hL0 : 0 ≤ L) (hL : L ≤ b^4)
     (hT : b^(restartExponent m) ≤ (T:ℝ)) :
     restartFactor D L m T < 1/2 := by
-  have hb8 : 8 ≤ b := by rw [hb]; nlinarith
+  have hb8 : 8 ≤ b := by
+    have hm1 : (1:ℝ) ≤ (m:ℝ) := by exact_mod_cast hm
+    have h := mul_nonneg (sub_nonneg.mpr hD) (show (0:ℝ) ≤ (m:ℝ)+1 by linarith)
+    rw [hb]
+    nlinarith
   have hb1 : 1 ≤ b := by linarith
   have hDb : D ≤ b/2 := by rw [hb]; nlinarith
   have hmcast : (1:ℝ) ≤ (m:ℝ) := by exact_mod_cast hm
   have hmb : (m:ℝ) ≤ b/4 := by rw [hb]; nlinarith
   have hD32 : D^32 ≤ b^32 :=
-    pow_le_pow_left₀ (by linarith : 0 ≤ D) hDb 32
+    pow_le_pow_left₀ (by linarith : 0 ≤ D) (hDb.trans (by linarith)) 32
   have hm2 : (m:ℝ)^2 ≤ b^2 :=
     pow_le_pow_left₀ (by positivity : 0 ≤ (m:ℝ)) (hmb.trans (by linarith)) 2
   have hLpow : L^(2*m) ≤ b^(8*m) := by
@@ -130,7 +134,6 @@ theorem restart_factor_lt_half
           hLpow (by positivity) (by positivity)
       _ = b^(34+8*m) := by
         rw [← pow_add, ← pow_add]
-        congr 1 <;> omega
   have hexpR : (34:ℝ)+8*(m:ℝ)+470 ≤ 128*((m:ℝ)+1)^2 := by
     nlinarith [sq_nonneg ((m:ℝ)-1)]
   have hexp : 34+8*m+470 ≤ restartExponent m := by
@@ -162,22 +165,31 @@ theorem restart_factor_lt_half
     calc
       _ ≤ 16*b^(34+8*m)/(T:ℝ) := by
         apply div_le_div_of_nonneg_right _ hTpos.le
-        exact mul_le_mul_of_nonneg_left hprod (by norm_num)
-      _ ≤ 16*(1/b^470) := by nlinarith [hratio, htail]
-      _ = 16/b^470 := by ring
+        calc
+          16*D^32*(m:ℝ)^2*L^(2*m) = 16*(D^32*(m:ℝ)^2*L^(2*m)) := by ring
+          _ ≤ 16*b^(34+8*m) := mul_le_mul_of_nonneg_left hprod (by norm_num)
+      _ = 16*(b^(34+8*m)/(T:ℝ)) := mul_div_assoc _ _ _
+      _ ≤ 16*(1/b^470) :=
+        mul_le_mul_of_nonneg_left (hratio.trans htail) (by norm_num)
+      _ = 16/b^470 := mul_one_div _ _
   have hpow64 : (64:ℝ) ≤ b^470 := by
-    have hb2 : (64:ℝ) ≤ b^2 := by nlinarith
+    have hb2 : (64:ℝ) ≤ b^2 := by
+      calc
+        (64:ℝ) = 8^2 := by norm_num
+        _ ≤ b^2 := pow_le_pow_left₀ (by norm_num) hb8 2
     have hone : 1 ≤ b^468 := one_le_pow₀ hb1
     calc
       _ ≤ b^2 := hb2
-      _ = b^2*1 := by ring
+      _ = b^2*1 := (mul_one _).symm
       _ ≤ b^2*b^468 := by
         exact mul_le_mul_of_nonneg_left hone (sq_nonneg b)
-      _ = b^470 := by rw [← pow_add]; norm_num
+      _ = b^470 := by rw [← pow_add]
   have hquarter : 16/b^470 ≤ 1/4 := by
     apply (div_le_iff₀ (by positivity : 0 < b^470)).2
-    nlinarith
-  linarith
+    calc
+      (16:ℝ) = 1/4*64 := by norm_num
+      _ ≤ 1/4*b^470 := mul_le_mul_of_nonneg_left hpow64 (by norm_num)
+  exact lt_of_le_of_lt (hmain.trans hquarter) (by norm_num)
 
 /-- Exact exponent algebra: the nested-prefix variation factor combined
 with G=4D^5, tau=D^-10, and the private-coordinate D^-1 loss has the
@@ -190,12 +202,9 @@ theorem restart_factor_from_variation
       16*D^32*(m:ℝ)^2*L^(2*(m-1))/(T:ℝ) := by
   have hD0 : D ≠ 0 := ne_of_gt hD
   have hTm : (T:ℝ) ≠ 0 := by exact_mod_cast (Nat.ne_of_gt hT)
-  have hinv : D⁻¹*(D⁻¹)^10 = (D⁻¹)^11 := by
-    rw [← pow_succ]
-    ring
+  have hinv : D⁻¹*(D⁻¹)^10 = (D⁻¹)^11 := (pow_succ' D⁻¹ 10).symm
   rw [hinv]
   field_simp [hD0,hTm]
-  ring
 
 end TrilinearHilbert
 
@@ -246,7 +255,6 @@ theorem choose_parameter_order
       rw [← mul_div_assoc, mul_one]
       apply (div_lt_iff₀ (by positivity : 0 < 16*(C19*C5+1))).2
       nlinarith
-    dsimp
     nlinarith
   · linarith
 
@@ -293,15 +301,17 @@ theorem quality_power_from_ceiling_power
   have hηpow : 0 ≤ Real.rpow η ε := Real.rpow_nonneg hη.le _
   have hexp : ε/2 ≤ ε-α*C4 := by linarith
   have hcompare : Real.rpow η (ε-α*C4) ≤ Real.rpow η (ε/2) := by
+    change η^(ε-α*C4) ≤ η^(ε/2)
     rw [Real.rpow_def_of_pos hη, Real.rpow_def_of_pos hη]
     apply Real.exp_le_exp.mpr
-    exact mul_le_mul_of_nonpos_right hexp (Real.log_neg hη hη1).le
+    exact mul_le_mul_of_nonpos_left hexp (Real.log_neg hη hη1).le
   calc
     _ ≤ Real.rpow η ε * (2^C4 * Real.rpow η (-α*C4)) :=
       mul_le_mul_of_nonneg_left hPpower hηpow
     _ = 2^C4 * (Real.rpow η ε * Real.rpow η (-α*C4)) := by ring
     _ = 2^C4 * Real.rpow η (ε-α*C4) := by
       congr 1
+      change η^ε * η^(-α*C4) = η^(ε-α*C4)
       rw [← Real.rpow_add hη]
       congr 1
       ring
@@ -328,7 +338,7 @@ theorem small_base_power (x a b : ℝ) (hx : 0 < x) (hx1 : x ≤ 1)
   simp only [Real.rpow_def_of_pos hx]
   apply Real.exp_le_exp.mpr
   have hl : Real.log x ≤ 0 := Real.log_nonpos hx.le hx1
-  exact mul_le_mul_of_nonpos_right hab hl
+  exact mul_le_mul_of_nonpos_left hab hl
 
 /-- The exact ceiling P from the paper lies between eta^(-alpha) and
 2 eta^(-alpha). No ceiling-power hypothesis is needed. -/

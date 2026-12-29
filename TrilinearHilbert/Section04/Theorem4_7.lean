@@ -360,11 +360,11 @@ theorem kappa_identity (i j a b : Fin 4) (hij : i ≠ j) (hia : i ≠ a) (hib : 
     refine eq_univ_of_card _ ?_
     rw [Fintype.card_fin, card_insert_of_notMem, card_insert_of_notMem, card_insert_of_notMem,
       card_singleton]
-    · simp only [mem_insert, mem_singleton, not_or]
-      exact ⟨hij, hia, hib⟩
+    · simpa using hab
     · simp only [mem_insert, mem_singleton, not_or]
       exact ⟨hja, hjb⟩
-    · simpa using hab
+    · simp only [mem_insert, mem_singleton, not_or]
+      exact ⟨hij, hia, hib⟩
   have hsum := moment_sum ((a : ℕ) : ℝ) ((b : ℕ) : ℝ)
   rw [huniv, sum_insert, sum_insert, sum_insert, sum_singleton] at hsum
   · have hba : ((b : ℕ) : ℝ) - ((a : ℕ) : ℝ) ≠ 0 := sub_ne_zero.mpr (cast_ne (Ne.symm hab))
@@ -383,11 +383,11 @@ theorem kappa_identity (i j a b : Fin 4) (hij : i ≠ j) (hia : i ≠ a) (hib : 
       rw [sub_self, mul_zero, zero_mul]
     rw [ha0, hb0, add_zero, add_zero] at hsum
     rw [hsum, zero_div]
-  · simp only [mem_insert, mem_singleton, not_or]
-    exact ⟨hij, hia, hib⟩
+  · simpa using hab
   · simp only [mem_insert, mem_singleton, not_or]
     exact ⟨hja, hjb⟩
-  · simpa using hab
+  · simp only [mem_insert, mem_singleton, not_or]
+    exact ⟨hij, hia, hib⟩
 
 theorem cc_ne_zero (l : Fin 4) : cc l ≠ 0 := by
   fin_cases l <;> simp [cc]
@@ -925,6 +925,7 @@ theorem rho_lat {n : ι → ℤ} (hn : n ≠ 0) : rho (lat n) = 0 := by
 
 /-- **The partition of unity** by lattice translates of `ρ`. -/
 theorem rho_sum (u : ι → ℝ) {R : ℝ} (hR : 1 ≤ R) : ∑ n ∈ box u R, rho (u - lat n) = 1 := by
+  classical
   have h := prod_univ_sum (fun i => Icc ⌈u i - R⌉ ⌊u i + R⌋) fun i n => rho0 (u i - (n : ℝ))
   have h1 : ∏ i, ∑ n ∈ Icc ⌈u i - R⌉ ⌊u i + R⌋, rho0 (u i - (n : ℝ)) = 1 := by
     refine prod_eq_one fun i _ => rho0_sum (u i) _ fun n hn => ?_
@@ -1155,6 +1156,7 @@ theorem translate_exists {g H : ℕ} (hg : 1 ≤ g) {a : Atom ι} (ha : Cx g H a
 
 /-- At most `(2R+1)^d` lattice points are within distance `R` of a point. -/
 theorem box_card (u : ι → ℝ) (R : ℕ) : (box u R).card ≤ (2 * R + 1) ^ Fintype.card ι := by
+  classical
   unfold box
   rw [Fintype.card_piFinset]
   refine (prod_le_prod₀ (fun _ _ => Nat.zero_le _) fun i _ => ?_).trans_eq (by rw [prod_const, card_univ])
@@ -1279,7 +1281,7 @@ theorem energy_good_count {I : Type*} [Fintype I] (u : I → ℝ)
       ((Finset.univ.filter (fun i => η/2 ≤ u i)).card : ℝ) := by
   classical
   let good := Finset.univ.filter (fun i : I => η/2 ≤ u i)
-  have hs : (∑ i : I, u i) ≤ (∑ i : I, (if η/2 ≤ u i then (1 : ℝ) else 0) + η/2) := by
+  have hs : (∑ i : I, u i) ≤ (∑ i : I, ((if η/2 ≤ u i then (1 : ℝ) else 0) + η/2)) := by
     apply Finset.sum_le_sum
     intro i _
     split_ifs with hi
@@ -1492,6 +1494,15 @@ theorem consecutive_cube (L n : ℕ) (hn : n+3 < L) (f : Fin L → ℂ) :
   rw [hu]
   simp (disch := first | decide | omega) [Finset.prod_insert, cubeFactor, consecutive_vertex,
     Fin.sum_univ_three, interval_cast, hn] <;> ring
+  have c (k : ℕ) (hk : k + n < L) :
+      intervalExtend L f ((k : ZMod (16*L)) + (n : ZMod (16*L))) = f ⟨k + n, hk⟩ := by
+    rw [← Nat.cast_add]
+    exact interval_cast L f (k + n) hk
+  have c1 := c 1 (by omega)
+  have c2 := c 2 (by omega)
+  have c3 := c 3 (by omega)
+  push_cast at c1 c2 c3
+  rw [c1, c2, c3]
 
 /-- Cancellation of unit-modulus factors converts the saturated cube to
 an ordinary polynomial recurrence; no division by a possibly zero input. -/
@@ -1573,11 +1584,11 @@ theorem extremal_interval_quadratic (L : ℕ) [NeZero (16*L)] (hL : 3 ≤ L)
     · dsimp [g,quadraticPhase,extremalTri,A,B,C]
       calc
         F 1 = F 1*(F 0*star (F 0)) := by rw [h0,mul_one]
-        _ = _ := by ring
+        _ = _ := by simp only [Complex.star_def]; ring
     · dsimp [g,quadraticPhase,extremalTri,A,B,C]
       calc
         F 2 = F 2*(F 0*star (F 0))^2*(F 1*star (F 1))^2 := by rw [h0,h1]; simp
-        _ = _ := by ring
+        _ = _ := by simp only [Complex.star_def]; ring
   have hrec (n : ℕ) (hn : n+3 < L) : F (n+3)*F (n+1)^3 = F n*F (n+2)^3 := by
     have hs : ∀ ω : Fin 3 → Fin 2,
         (extremalVertex L (n : ZMod (16*L)) (fun _ => 1) ω).val < L := by
@@ -1689,7 +1700,7 @@ theorem indicator_mask_sum (L : ℕ) [NeZero (16*L)] :
     push_cast
     change (∑ x : ZMod (16*L), ∑ h : Fin 3 → ZMod (16*L),
       extremalCubeTerm L (fun _ => 1) x h) / _ = _
-    simp only [indicator_term]
+    simp only [indicator_term, Nat.cast_mul, Nat.cast_ofNat]
   rw [hc, Complex.ofReal_re]
 
 /-- Uniform lower bound independent of interval length, for the actual

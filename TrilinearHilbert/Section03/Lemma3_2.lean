@@ -214,8 +214,9 @@ theorem private_pointwise_injective {Ω : Type*} {n : ℕ}
     (φ : Ω → Fin n → ℂ) (a : Fin n → ℝ) (ha : ∀ i, a i ≠ 0) (x : Ω) :
     Function.Injective (fun c : Fin n → ℂ => ∑ i, c i • privateColumn φ a i x) := by
   intro c d h
+  have h' : (∑ i, c i • privateColumn φ a i x) = ∑ i, d i • privateColumn φ a i x := h
   apply synthesis_injective (φ x) a ha
-  rw [← private_synthesis_coords φ a c x, ← private_synthesis_coords φ a d x, h]
+  rw [← private_synthesis_coords φ a c x, ← private_synthesis_coords φ a d x, h']
 
 /-- A pointwise injective synthesis remains injective in L² on a
 probability space. No bound on the size of the original label set is used. -/
@@ -230,7 +231,8 @@ theorem l2_synthesis_injective {Ω H ι : Type*} [MeasurableSpace Ω]
     filter_upwards [l2_sum_ae μ φ hφ c, l2_sum_ae μ φ hφ d] with x hc hd
     change (∑ i, c i • l2Columns μ φ hφ i) x = _ at hc
     change (∑ i, d i • l2Columns μ φ hφ i) x = _ at hd
-    rw [h] at hc
+    have h' : (∑ i, c i • l2Columns μ φ hφ i) = ∑ i, d i • l2Columns μ φ hφ i := h
+    rw [h'] at hc
     exact hc.symm.trans hd
   have hcd : ∀ᵐ x ∂μ, c = d := he.mono (fun x hx => hinj x hx)
   simpa only [Filter.eventually_const] using hcd
@@ -293,7 +295,7 @@ theorem private_projection_bound {Ω : Type*} [MeasurableSpace Ω] {n : ℕ}
     rw [hx]
     exact private_norm_bounds φ a c D hD hn ha x hy
   have hgi : Integrable (fun x => ‖g x‖^2) μ :=
-    (memLp_two_iff_integrable_sq_norm (Lp.memLp g).1).mp (Lp.memLp g)
+    (memLp_two_iff_integrable_sq_norm (Lp.memLp g).aestronglyMeasurable).mp (Lp.memLp g)
   have hgg : Integrable (fun x => inner ℂ (g x) (g x)) μ := by
     exact L2.integrable_inner g g
   have hzg : Integrable (fun x => inner ℂ (z x) (g x)) μ := by
@@ -304,7 +306,8 @@ theorem private_projection_bound {Ω : Type*} [MeasurableSpace Ω] {n : ℕ}
     calc
       E = ∫ x, (inner ℂ (g x) (g x)).re ∂μ := by
         apply integral_congr_ae
-        exact Filter.Eventually.of_forall (fun x => by simp [inner_self_eq_norm_sq_to_K])
+        exact Filter.Eventually.of_forall
+          (fun x => (inner_self_eq_norm_sq (𝕜 := ℂ) (g x)).symm)
       _ = (∫ x, inner ℂ (g x) (g x) ∂μ).re := integral_re hgg
       _ = (∫ x, inner ℂ (z x) (g x) ∂μ).re := congrArg Complex.re hm
       _ = _ := (integral_re hzg).symm
@@ -694,6 +697,9 @@ def sizeStop (a : ℕ → ℝ) : ℕ → Prop
   | 0 => True
   | n+1 => 2*a (rootDepth a n) < a (n+1)
 
+noncomputable instance (a : ℕ → ℝ) (n : ℕ) : Decidable (sizeStop a n) :=
+  Classical.propDecidable _
+
 /-- The stopping-list energy is exactly the sum over selected depths;
 this identity prevents double-counting a retained root at later depths. -/
 theorem stopping_cost_identity (a : ℕ → ℝ) (n : ℕ) :
@@ -704,8 +710,11 @@ theorem stopping_cost_identity (a : ℕ → ℝ) (n : ℕ) :
   | zero => simp [pathAverages,sizeStop]
   | succ n ih =>
     rw [Finset.sum_range_succ, pathAverages]
-    simp only [sizeStop]
-    split_ifs <;> simp [ih,add_comm]
+    by_cases h : 2*a (rootDepth a n) < a (n+1)
+    · rw [if_pos h, if_pos (show sizeStop a (n+1) from h)]
+      simp [ih,add_comm]
+    · rw [if_neg h, if_neg (show ¬ sizeStop a (n+1) from h)]
+      simp [ih]
 
 /-- Measured stopping-root budget. The integral of the path list energy
 is at most 16/3 of the input squared integral. The root tree must be
@@ -797,7 +806,7 @@ theorem path_split (a : ℕ → ℝ) (ha : ∀ n, 0 ≤ a n)
     (4*D^5)*(∑ j ∈ Finset.range (N+1),
       if sizeStop a j ∧ a j < M/((4*D^5)*D^2) then a j else 0) ≤ 2*M/D^2 ∧
     ((∑ j ∈ Finset.range (N+1),
-      if sizeStop a j ∧ M/((4*D^5)*D^2) ≤ a j then (1:ℕ) else 0):ℝ) ≤
+      if sizeStop a j ∧ M/((4*D^5)*D^2) ≤ a j then (1:ℕ) else 0 : ℕ) : ℝ) ≤
         3+7*Real.log D/Real.log 2 := by
   have hh : (pathAverages a N).headD 0 ≤ M := by
     rw [path_head]
@@ -818,7 +827,8 @@ theorem low_representative_sum (a g : ℕ → ℝ) (ha : ∀ n, 0 ≤ a n)
     (∑ j ∈ Finset.range (N+1),
       if sizeStop a j ∧ M/((4*D^5)*D^2) ≤ a j then 0 else g j) ≤ 2*M/D^2 := by
   classical
-  let t := M/((4*D^5)*D^2)
+  have hsplit := (path_split a ha N M D hM hD hmax).1
+  generalize M/((4*D^5)*D^2) = t at hsplit ⊢
   calc
     _ ≤ ∑ j ∈ Finset.range (N+1), (4*D^5)*
       (if sizeStop a j ∧ a j < t then a j else 0) := by
@@ -827,13 +837,13 @@ theorem low_representative_sum (a g : ℕ → ℝ) (ha : ∀ n, 0 ≤ a n)
       have hj' : j ≤ N := by have := Finset.mem_range.mp hj; omega
       by_cases hs : sizeStop a j
       · by_cases ht : t ≤ a j
-        · simp [t,hs,ht,not_lt.mpr ht]
+        · simp [hs,ht,not_lt.mpr ht]
         · have ht' : a j < t := lt_of_not_ge ht
-          simpa [t,hs,ht,ht'] using hcap j hj'
-      · simp [t,hs,hzero j hj' hs]
+          simpa [hs,ht,ht'] using hcap j hj'
+      · simp [hs,hzero j hj' hs]
     _ = (4*D^5)*(∑ j ∈ Finset.range (N+1),
       if sizeStop a j ∧ a j < t then a j else 0) := by rw [Finset.mul_sum]
-    _ ≤ _ := (path_split a ha N M D hM hD hmax).1
+    _ ≤ _ := hsplit
 
 end TrilinearHilbert
 
@@ -878,10 +888,10 @@ theorem representative_energy_from_depths {Ω : Type*} [MeasurableSpace Ω]
       let G : ℕ → ℝ := fun j => if hj : j < N+1 then g ⟨j,hj⟩ x else 0
       have hG (j : ℕ) (hj : j ≤ N) : G j ≤ 4*D^5*a x j := by
         have hj' : j < N+1 := by omega
-        simpa [G,hj'] using hcap x ⟨j,hj'⟩
+        simpa [G,hj,hj'] using hcap x ⟨j,hj'⟩
       have hGz (j : ℕ) (hj : j ≤ N) (hs : ¬ sizeStop (a x) j) : G j = 0 := by
         have hj' : j < N+1 := by omega
-        simpa [G,hj'] using hzero x ⟨j,hj'⟩ hs
+        simpa [G,hj,hj'] using hzero x ⟨j,hj'⟩ hs
       have hl := low_representative_sum (a x) G (ha x) N (M x) D hm hD
         (hmaxa x) hG hGz
       have he : (∑ j ∈ Finset.univ \ H x, g j x) =
@@ -891,9 +901,11 @@ theorem representative_energy_from_depths {Ω : Type*} [MeasurableSpace Ω]
         apply Finset.sum_congr rfl
         intro j _
         have hj := j.isLt
+        have hj' : j.val ≤ N := by omega
         by_cases hs : sizeStop (a x) j.val ∧ t ≤ a x j.val <;>
-          simp [H,hm,t,hs,G,hj]
-      rw [he,Fin.sum_univ_eq_sum_range]
+          simp [H,hm,t,hs,G,hj,hj']
+      rw [he,Fin.sum_univ_eq_sum_range
+        (fun j => if sizeStop (a x) j ∧ t ≤ a x j then 0 else G j) (N+1)]
       calc
         _ ≤ 2*M x/D^2 := hl
         _ = _ := by field_simp [hDp.ne'] <;> ring
@@ -911,7 +923,8 @@ theorem representative_energy_from_depths {Ω : Type*} [MeasurableSpace Ω]
         calc
           _ = ∑ _j ∈ H x, (1:ℕ) := by simp
           _ = _ := by simp [H,hm,Finset.sum_filter]
-      rw [he,Fin.sum_univ_eq_sum_range]
+      rw [he,Fin.sum_univ_eq_sum_range
+        (fun j => if sizeStop (a x) j ∧ M x/((4*D^5)*D^2) ≤ a x j then (1:ℕ) else 0) (N+1)]
       exact (path_split (a x) (ha x) N (M x) D hm hD (hmaxa x)).2
     · simpa [H,hm] using hL
   exact integrated_representative_energy μ f M g p H D L hDp hf hM hp

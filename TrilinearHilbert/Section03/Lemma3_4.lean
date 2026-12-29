@@ -49,10 +49,11 @@ theorem L2_norm_sq_integral {Ω H : Type*} [MeasurableSpace Ω]
   have hi : Integrable (fun x => inner ℂ (z x) (z x)) μ := by
     exact L2.integrable_inner z z
   calc
-    ‖z‖^2 = (inner ℂ z z).re := by simp [inner_self_eq_norm_sq_to_K]
+    ‖z‖^2 = (inner ℂ z z).re := (inner_self_eq_norm_sq (𝕜 := ℂ) z).symm
     _ = (∫ x, inner ℂ (z x) (z x) ∂μ).re := by rw [MeasureTheory.L2.inner_def]
     _ = ∫ x, (inner ℂ (z x) (z x)).re ∂μ := (integral_re hi).symm
-    _ = _ := by apply integral_congr_ae; filter_upwards [] with x; simp [inner_self_eq_norm_sq_to_K]
+    _ = _ := integral_congr_ae (Filter.Eventually.of_forall
+      (fun x => inner_self_eq_norm_sq (𝕜 := ℂ) (z x)))
 
 /-- The pointwise budget permits an arbitrary number of labels off the
 current path. Only the cardinality of labels born at this point appears. -/
@@ -95,7 +96,7 @@ theorem restricted_column_energy {Ω H Label : Type*} [MeasurableSpace Ω]
   have hg (l : Label) : (fun x => g l x) =ᵐ[μ] R.indicator (fun x => φ l x) :=
     restrict_ae μ R hR (φ l)
   have hi (l : Label) : Integrable (fun x => ‖g l x‖^2) μ :=
-    (memLp_two_iff_integrable_sq_norm (Lp.memLp (g l)).1).mp (Lp.memLp (g l))
+    (memLp_two_iff_integrable_sq_norm (Lp.memLp (g l)).aestronglyMeasurable).mp (Lp.memLp (g l))
   have hp : ∀ᵐ x ∂μ, (∑ l, ‖g l x‖^2) ≤ R.indicator (fun _ => D^3) x := by
     filter_upwards [hcard, ae_all_iff.mpr hcap, ae_all_iff.mpr hzero, ae_all_iff.mpr hg] with x hc hb hz he
     by_cases hx : x ∈ R
@@ -115,7 +116,7 @@ theorem restricted_column_energy {Ω H Label : Type*} [MeasurableSpace Ω]
   have hconst : Integrable (R.indicator (fun _ : Ω => D^3)) μ := (integrable_const _).indicator hR
   have hh := integral_mono_ae hsum hconst hp
   rw [integral_finsetSum _ (fun l _ => hi l), integral_indicator hR, integral_const] at hh
-  simp only [Measure.real, smul_eq_mul, mul_comm] at hh
+  simp only [Measure.real, Measure.restrict_apply_univ, smul_eq_mul, mul_comm] at hh
   change (∑ l, ‖g l‖^2) ≤ D^3*(μ R).toReal
   simp_rw [L2_norm_sq_integral μ]
   exact hh
@@ -191,8 +192,8 @@ theorem row_decomposition {Ω H Label Y : Type*} [MeasurableSpace Ω]
     rw [← hlocal anchor, hd, map_sum]
     simp only [map_smul, hlocal]
   rw [h1,h2,map_sum]
-  simp only [map_smul, row_root_locality μ u R hu hR hsub B hlocal, sub_smul,
-    Finset.sum_sub_distrib]
+  simp only [map_smul, row_root_locality μ u R hu hR hsub B hlocal]
+  simp only [sub_smul, Finset.sum_sub_distrib]
   abel
 
 end TrilinearHilbert
@@ -347,7 +348,7 @@ theorem attempt_owner_sum {Row Attempt : Type*} [Fintype Row] [Fintype Attempt]
     _ ≤ 2*U*(2*E)+2*(D⁻¹)^20*D^3*(2*M) := add_le_add
       (mul_le_mul_of_nonneg_left hE (by positivity))
       (mul_le_mul_of_nonneg_left hM (by positivity))
-    _ = _ := by ring
+    _ = 4*U*E+4*(D⁻¹)^20*D^3*M := by ring
 
 /-- Assemble the two levels of row ownership. No bound on the
 number of segments, attempts or rows occurs in the conclusion. -/
@@ -420,7 +421,7 @@ theorem ambient_refit_bound (μ : Measure Ω) [IsFiniteMeasure μ]
     rw [hx]
     exact Finset.sum_eq_zero (fun i _ => by rw [hs i x hnot, smul_zero])
   have hgi : Integrable (fun x => ‖g x‖^2) μ :=
-    (memLp_two_iff_integrable_sq_norm (Lp.memLp g).1).mp (Lp.memLp g)
+    (memLp_two_iff_integrable_sq_norm (Lp.memLp g).aestronglyMeasurable).mp (Lp.memLp g)
   have hzi : Integrable (fun x => ‖z x‖) μ :=
     ((Lp.memLp z).integrable (by norm_num)).norm
   have hzg : Integrable (fun x => inner ℂ (z x) (g x)) μ := by
@@ -431,7 +432,8 @@ theorem ambient_refit_bound (μ : Measure Ω) [IsFiniteMeasure μ]
     calc
       E = ∫ x, (inner ℂ (g x) (g x)).re ∂μ := by
         apply integral_congr_ae
-        exact Filter.Eventually.of_forall (fun x => by simp [inner_self_eq_norm_sq_to_K])
+        exact Filter.Eventually.of_forall
+          (fun x => (inner_self_eq_norm_sq (𝕜 := ℂ) (g x)).symm)
       _ = (∫ x, inner ℂ (g x) (g x) ∂μ).re := integral_re hgg
       _ = (∫ x, inner ℂ (z x) (g x) ∂μ).re :=
         congrArg Complex.re (L2_energy μ φ hφ z)
@@ -509,7 +511,7 @@ theorem stage_masked_memLp (μ : Measure Ω) (A : Q → Set Ω)
   intro q i
   unfold maskedColumn
   split_ifs
-  · exact (hφ i).indicator (hA q)
+  · exact (hφ i).indicator (hA q).nullMeasurableSet
   · exact MemLp.zero
 
 theorem masked_support (A : Q → Set Ω) (u : R → Set Ω)
@@ -576,7 +578,7 @@ theorem segment_refit (μ : Measure Ω) (A : Q → Set Ω) (K : Set Ω)
     let hψ : ∀ i, MemLp (ψ i) 2 μ := fun i => by
       classical
       dsimp [ψ]; split_ifs
-      · exact (hφ i).indicator (humeas r)
+      · exact (hφ i).indicator (humeas r).nullMeasurableSet
       · exact MemLp.zero
     columnProjection (l2Columns μ ψ hψ) (stageRepresentative μ A u mask φ hA hφ z) =
       columnProjection (l2Columns μ ψ hψ) z := by
@@ -667,9 +669,9 @@ theorem L2_stopping_energy {Ω H : Type*} [MeasurableSpace Ω]
   have hG2 (j : Fin (N+1)) : (fun x => (G j x)^2) =ᵐ[μ] fun x => ‖g j x‖^2 :=
     (hG j).mono (fun _ hx => congrArg (fun r : ℝ => r^2) hx)
   have hgi (j : Fin (N+1)) : Integrable (fun x => ‖g j x‖^2) μ :=
-    (memLp_two_iff_integrable_sq_norm (Lp.memLp (g j)).1).mp (Lp.memLp (g j))
+    (memLp_two_iff_integrable_sq_norm (Lp.memLp (g j)).aestronglyMeasurable).mp (Lp.memLp (g j))
   have hzi : Integrable (fun x => ‖z x‖^2) μ :=
-    (memLp_two_iff_integrable_sq_norm (Lp.memLp z).1).mp (Lp.memLp z)
+    (memLp_two_iff_integrable_sq_norm (Lp.memLp z).aestronglyMeasurable).mp (Lp.memLp z)
   have hinner (j : Fin (N+1)) : Integrable (fun x => inner ℂ (z x) (g j x)) μ := by
     exact L2.integrable_inner z (g j)
   have hmoment (j : Fin (N+1)) : (∫ x, P j x ∂μ) = ∫ x, (G j x)^2 ∂μ := by
@@ -678,7 +680,7 @@ theorem L2_stopping_energy {Ω H : Type*} [MeasurableSpace Ω]
       _ = (∫ x, inner ℂ (z x) (g j x) ∂μ).re := integral_re (hinner j)
       _ = (inner ℂ z (g j)).re := by rw [L2.inner_def]
       _ = (inner ℂ (g j) (g j)).re := congrArg Complex.re (henergy j).symm
-      _ = _ := by simp [inner_self_eq_norm_sq_to_K]
+      _ = _ := inner_self_eq_norm_sq (𝕜 := ℂ) (g j)
   have hGcap (x : Ω) (j : Fin (N+1)) : G j x ≤ 4*D^5*a x j.val := by
     by_cases hx : good x
     · simpa [G,hx] using (hx j).1
@@ -874,7 +876,7 @@ theorem measured_stopping_energy {Ω H Q C : Type*} [MeasurableSpace Ω]
   let M : Ω → ℝ := fun x => runningMax a (N+1) (cell x)
   have hf : Integrable f μ := ((Lp.memLp z).integrable (by norm_num)).norm
   have hs : Integrable (fun x => (f x)^2) μ :=
-    (memLp_two_iff_integrable_sq_norm (Lp.memLp z).1).mp (Lp.memLp z)
+    (memLp_two_iff_integrable_sq_norm (Lp.memLp z).aestronglyMeasurable).mp (Lp.memLp z)
   have hb (q : Q) : 0 ≤ b q := div_nonneg (integral_nonneg (fun _ => norm_nonneg _)) ENNReal.toReal_nonneg
   have ha (j : ℕ) (q : Q) : 0 ≤ a j q := by
     dsimp [a,cellAverage]
@@ -907,7 +909,8 @@ theorem stop_prefix_congr (a b : ℕ → ℝ) (n : ℕ)
   | succ n =>
     have hr := (path_prefix_congr a b n (fun j hj => h j (by omega))).1
     have ha := h (rootDepth a n) (by have := root_depth_le a n; omega)
-    simp only [sizeStop, h (n+1) (le_refl _), ha, hr]
+    rw [hr] at ha
+    simp only [sizeStop, h (n+1) (le_refl _), hr, ha]
 
 /-- Being a selected root at depth n is equivalent to the last-root
 index being n, including the initial root at depth zero. -/
@@ -1076,8 +1079,11 @@ theorem level_norm_sq (μ : Measure Ω) (cell : Ω → C)
       · exact hs d
       · exact hs c
     · simp
-  have hr := congrArg Complex.re h
-  simpa [inner_self_eq_norm_sq_to_K] using hr
+  have hr : (inner ℂ (∑ c, g c) (∑ c, g c)).re = (∑ c, inner ℂ (g c) (g c)).re :=
+    congrArg Complex.re h
+  rw [Complex.re_sum] at hr
+  have hn (w : Lp H 2 μ) : (inner ℂ w w).re = ‖w‖^2 := inner_self_eq_norm_sq (𝕜 := ℂ) w
+  simpa only [hn] using hr
 
 /-- Non-stopping cells contribute the zero L² element. Selection
 uses the recursive size rule on the measured paths. -/
@@ -1123,7 +1129,7 @@ theorem measured_root_energy {Q : Type*} [Fintype Q] [DecidableEq Q]
     dsimp [p,selectedPiece]
     split_ifs
     · exact hs j c
-    · have hz : (fun x => (0 : Lp H 2 μ) x) =ᵐ[μ] (fun _ => (0:H)) := Lp.coeFn_zero
+    · have hz : (fun x => (0 : Lp H 2 μ) x) =ᵐ[μ] (fun _ => (0:H)) := Lp.coeFn_zero _ _ _
       filter_upwards [hz] with x hx _
       exact hx
   have hpe (j : Fin (N+1)) (c : C) : inner ℂ (p j c) (p j c) = inner ℂ z (p j c) := by
@@ -1136,7 +1142,7 @@ theorem measured_root_energy {Q : Type*} [Fintype Q] [DecidableEq Q]
     dsimp [p,selectedPiece]
     split_ifs
     · exact hc j c
-    · have hz : (fun x => (0 : Lp H 2 μ) x) =ᵐ[μ] (fun _ => (0:H)) := Lp.coeFn_zero
+    · have hz : (fun x => (0 : Lp H 2 μ) x) =ᵐ[μ] (fun _ => (0:H)) := Lp.coeFn_zero _ _ _
       filter_upwards [hz] with x hx _
       rw [hx,norm_zero]
       exact mul_nonneg (mul_nonneg (by norm_num) (pow_nonneg (by linarith : 0 ≤ D) _)) (ha _ _)
@@ -1158,8 +1164,8 @@ theorem measured_root_energy {Q : Type*} [Fintype Q] [DecidableEq Q]
         apply hn
         apply (stop_prefix_congr (fun n => a n (cell n y)) (fun n => a n (cell n x)) j.val ?_).mp hstop
         intro n hn'
-        rw [href n j.val hn' (leaf y) (leaf x) (hy.trans hx.symm)]
-      · have hz : (fun x => (0 : Lp H 2 μ) x) =ᵐ[μ] (fun _ => (0:H)) := Lp.coeFn_zero
+        exact congrArg (a n) (href n j.val hn' (leaf y) (leaf x) (hy.trans hx.symm))
+      · have hz : (fun x => (0 : Lp H 2 μ) x) =ᵐ[μ] (fun _ => (0:H)) := Lp.coeFn_zero _ _ _
         filter_upwards [hz] with x hx _ _
         exact hx
     have hall := ae_all_iff.mpr hlocal
@@ -1407,8 +1413,7 @@ theorem row_geometry (cell : ℕ → Ω → C) (avg : ℕ → C → ℝ)
   constructor
   · intro r x hx
     obtain ⟨y,hy,hcell,ho⟩ := r.property
-    have hj : j ≤ r.val.1.val := by
-      rw [← ho]; exact root_depth_le _ _
+    have hj : j ≤ r.val.1.val := ho.symm.le.trans (root_depth_le _ _)
     exact (href j _ hj x y (hx.trans hcell.symm)).trans hy
   · intro p r
     obtain ⟨x,hx,hk,hxc⟩ := p.property
@@ -1509,7 +1514,7 @@ theorem root_representative {n : ℕ} (μ : Measure Ω) [IsFiniteMeasure μ]
       let hψ : ∀ i, MemLp (ψ i) 2 μ := fun i => by
         classical
         dsimp [ψ]; split_ifs
-        · exact (hφ i).indicator (cell_measurable leaf hm ancestor _ _)
+        · exact (hφ i).indicator (cell_measurable leaf hm ancestor _ _).nullMeasurableSet
         · exact MemLp.zero
       columnProjection (l2Columns μ ψ hψ) g = columnProjection (l2Columns μ ψ hψ) z) := by
   classical
@@ -1525,6 +1530,7 @@ theorem root_representative {n : ℕ} (μ : Measure Ω) [IsFiniteMeasure μ]
   obtain ⟨hpart,hsub,hd⟩ := cut_partition cell a j T c hrf
   obtain ⟨hu,halign⟩ := row_geometry cell a j T c hrf
   have ha (k : ℕ) (d : C) : 0 ≤ a k d := by
+    change 0 ≤ stageMean μ leaf ancestor z k d
     rw [mean_eq μ leaf hm hpos ancestor z k d]
     exact div_nonneg (integral_nonneg (fun _ => norm_nonneg _)) ENNReal.toReal_nonneg
   have hmass (p : CutIndex cell a j T c) : 0 < (μ (A p)).toReal := by
@@ -1554,8 +1560,7 @@ theorem root_representative {n : ℕ} (μ : Measure Ω) [IsFiniteMeasure μ]
     rw [hr] at hb
     change a (j+k+1) (cell (j+k+1) x) ≤ 4*a j (cell j x) at hb
     rw [show j+k+1 = j+1+k by omega, show k = p.val.1.val from hk, hxc, hx] at hb
-    rw [← mean_eq μ leaf hm hpos ancestor z (j+1+p.val.1.val) p.val.2]
-    exact hb
+    exact (mean_eq μ leaf hm hpos ancestor z (j+1+p.val.1.val) p.val.2).symm.le.trans hb
   have hbm (r : RowIndex cell a j T c) (i : Fin n) (hi : i ∈ m r) : u r ⊆ birth i :=
     hbirth _ _ i hi
   have hactive (p : CutIndex cell a j T c) (x : Ω) (hx : x ∈ A p) (i : Fin n)
@@ -1641,6 +1646,7 @@ theorem root_energy {n : ℕ} (μ : Measure Ω) [IsFiniteMeasure μ] (N : ℕ)
   let a := stageMean μ leaf ancestor z
   let g := rootPiece μ N leaf hm ancestor z mask φ ε hφ
   have ha (k : ℕ) (c : C) : 0 ≤ a k c := by
+    change 0 ≤ stageMean μ leaf ancestor z k c
     rw [mean_eq μ leaf hm hpos ancestor z k c]
     exact div_nonneg (integral_nonneg (fun _ => norm_nonneg _)) ENNReal.toReal_nonneg
   have hlocal (j : Fin (N+1)) (c : C) :
@@ -1662,7 +1668,7 @@ theorem root_energy {n : ℕ} (μ : Measure Ω) [IsFiniteMeasure μ] (N : ℕ)
         dsimp [g,rootPiece]
         rw [if_neg hs]
       rw [hg]
-      have hz : (fun x => (0 : Lp (ColumnValue n) 2 μ) x) =ᵐ[μ] (fun _ => (0:ColumnValue n)) := Lp.coeFn_zero
+      have hz : (fun x => (0 : Lp (ColumnValue n) 2 μ) x) =ᵐ[μ] (fun _ => (0:ColumnValue n)) := Lp.coeFn_zero _ _ _
       refine ⟨?_,by simp,?_⟩
       · filter_upwards [hz] with x hx _
         exact hx
@@ -1759,7 +1765,7 @@ theorem restricted_energy_cap {Ω H : Type*} [MeasurableSpace Ω]
     ‖restrictL2 μ R hR g‖^2 ≤ B^2*(μ R).toReal := by
   let z := restrictL2 μ R hR g
   have hi : Integrable (fun x => ‖z x‖^2) μ :=
-    (memLp_two_iff_integrable_sq_norm (Lp.memLp z).1).mp (Lp.memLp z)
+    (memLp_two_iff_integrable_sq_norm (Lp.memLp z).aestronglyMeasurable).mp (Lp.memLp z)
   have h := integral_mono_ae hi ((integrable_const (B^2)).indicator hR) (by
     filter_upwards [restrict_ae μ R hR g,hcap] with x hx hbound
     change ‖z x‖^2 ≤ R.indicator (fun _ => B^2) x
@@ -1782,7 +1788,7 @@ theorem increment_cost {Ω H : Type*} [MeasurableSpace Ω]
     (T:ℝ)*B^2*(μ R).toReal ≤ ∑ k, ‖δ k‖^2 := by
   have hstep (k : Fin T) : B^2*(μ R).toReal ≤ ‖δ k‖^2 := by
     have hi : Integrable (fun x => ‖δ k x‖^2) μ :=
-      (memLp_two_iff_integrable_sq_norm (Lp.memLp (δ k)).1).mp (Lp.memLp (δ k))
+      (memLp_two_iff_integrable_sq_norm (Lp.memLp (δ k)).aestronglyMeasurable).mp (Lp.memLp (δ k))
     have h := integral_mono_ae ((integrable_const (B^2)).indicator hR) hi (by
       filter_upwards [hlarge k] with x hx
       by_cases hmem : x ∈ R
@@ -1836,7 +1842,7 @@ theorem restart_budgets {Ω : Type*} [MeasurableSpace Ω] {n : ℕ}
     have ht : 0 < (T:ℝ) := by exact_mod_cast hT
     positivity
   exact anchor_restart_budgets (μ S).toReal (μ R).toReal
-    ‖restrictL2 μ R hR g‖^2 ‖restrictL2 μ S hS g‖^2 a (4*D^5)
+    (‖restrictL2 μ R hR g‖^2) (‖restrictL2 μ S hS g‖^2) a (4*D^5)
     ((T:ℝ)*(D⁻¹*τ)^2) V hcostpos ha hV hstep hcapR hcapS
 
 end TrilinearHilbert
@@ -2036,7 +2042,11 @@ theorem real_leaf_measurable (l r : ℝ) (hr : 0 < r) (L : ℕ) (p : Fin L → B
       split_ifs <;> simp [hx]
     · have hn : x ∉ pathInterval l r (wordPath p) L :=
         fun h => hx (path_interval_subset_root l r hr _ L h)
-      by_cases hz : (fun _ : Fin L => false) = p <;> simp [realLeaf,hx,hn,hz]
+      have hx' : ¬(l ≤ x ∧ x < l+r) := hx
+      by_cases hz : (fun _ : Fin L => false) = p
+      · simp [realLeaf,hx',hn,hz]
+        exact fun h1 h2 => absurd ⟨h1,h2⟩ hx'
+      · simp [realLeaf,hx',hn,hz]
   rw [hset]
   apply MeasurableSet.union measurableSet_Ico
   split_ifs
@@ -2125,7 +2135,7 @@ theorem real_root_energy {n : ℕ} (l r : ℝ) (hr : 0 < r) (N : ℕ)
     (fun q => by rw [hμ]; exact real_leaf_mass l r hr (N+1) q)
     wordAncestor word_refines z
     (fun k hk x => by rw [hμ]; exact real_half_mass l r hr N k hk x)
-    mask B φ ε hφ D hD hε hB hpathB hcolB
+    mask B φ ε hφ D hD hε hB (by convert hpathB) hcolB
 
 end TrilinearHilbert
 
@@ -2185,7 +2195,7 @@ theorem next_constant (cell : ℕ → Ω → C) (coeff : ℕ → C → X)
       simp [nextDepth,h,k,shifted,stop]
     have hny : nextDepth cell coeff terminal b L d y =
         d+1+firstStop shifted stop (L-(d+1)) y := by
-      simp [nextDepth,hy,hd,shifted,stop]
+      simp [nextDepth,h,hd,shifted,stop]
     have hconst := first_stop_constant_on_cut shifted stop (L-(d+1))
       (fun i j hij a z heq => href _ _ (by omega) a z heq) x y
       (by rw [hnx] at he; exact he.symm)
@@ -2402,7 +2412,7 @@ theorem stage_column_refinement (μ : Measure Ω) (cell : ℕ → Ω → C)
   · intro k layer a i
     unfold maskedColumns
     split_ifs
-    · exact (hΦ i).indicator (hmeas k a)
+    · exact (hΦ i).indicator (hmeas k a).nullMeasurableSet
     · exact MemLp.zero
   · exact masked_column_refinement μ A M Φ parent hpart hp hmask
 
@@ -2462,7 +2472,7 @@ theorem masked_memLp (μ : Measure Ω) (A : Set Ω) (hA : MeasurableSet A)
     MemLp (stageMasked A M Φ i) 2 μ := by
   unfold stageMasked
   split_ifs
-  · exact (hΦ i).indicator hA
+  · exact (hΦ i).indicator hA.nullMeasurableSet
   · exact MemLp.zero
 
 noncomputable def localColumns (μ : Measure Ω) (A : Set Ω) (hA : MeasurableSet A)
@@ -2595,7 +2605,8 @@ theorem stage_product_ae (μ : Measure Ω) (label : Ω → Atom)
       apply local_refit_congr μ {x | label x = a} (F k a) (hF k a) (hs k a)
       filter_upwards [ih] with x hx hmem
       change label x = a at hmem
-      simpa only [G,Z,hmem] using hx
+      subst hmem
+      exact hx
     filter_upwards [stage_projection_ae μ label (F k) (hF k) (hs k) G] with x hx
     change columnProjection (l2Columns μ (fun p : Atom × I => F k p.1 p.2)
       (fun p => hF k p.1 p.2)) G x =
@@ -2686,8 +2697,15 @@ theorem stage_actual_synthesis (μ : Measure Ω) (cell : ℕ → Ω → C)
         have hf : F t j a = stageMasked {x | cell a.1.val x = a.2}
             (mask a.1.val j a.2) (privateColumn φ ε) := by
           have hex : ∃ y, label t y = a := ⟨y,hy⟩
-          funext i
-          simp [F,maskedColumns,stageMask,hex,hA,stageMasked]
+          have hM : stageMask label mask t j a = mask a.1.val j a.2 := by
+            unfold stageMask
+            exact if_pos hex
+          funext i x
+          change (if i ∈ stageMask label mask t j a then
+            (A t a).indicator (privateColumn φ ε i) x else 0) = _
+          rw [hM,hA]
+          unfold stageMasked
+          split_ifs <;> rfl
         funext i
         apply Lp.ext
         filter_upwards [MemLp.coeFn_toLp (hc t j a i),
@@ -2696,7 +2714,8 @@ theorem stage_actual_synthesis (μ : Measure Ω) (cell : ℕ → Ω → C)
         change ((hc t j a i).toLp (F t j a i)) x =
           ((masked_memLp μ {x | cell a.1.val x = a.2}
             (hm _ _) (mask a.1.val j a.2) (privateColumn φ ε) hΦ i).toLp _) x
-        rw [hx,hy',hf]
+        rw [hx,hy']
+        exact congrFun (congrFun hf i) x
       have hfun : (fun j => l2Columns μ (F t j a) (hc t j a)) =
           localColumns μ {x | cell a.1.val x = a.2} (hm _ _)
             (fun j => mask a.1.val j a.2) (privateColumn φ ε) hΦ := funext hcols
@@ -2896,7 +2915,9 @@ theorem restart_budget {Ω C : Type*} [MeasurableSpace Ω]
         (∑ i, d j x i • privateColumn φ ε i x) := by
     filter_upwards [Lp.coeFn_sub (P j.succ) (P j.castSucc),hsynP j.succ,hsynP j.castSucc] with x hx hy hz _
     change (P j.succ - P j.castSucc) x = _
-    rw [hx,hy,hz] <;> rfl
+    rw [hx]
+    change P j.succ x - P j.castSucc x = _
+    rw [hy,hz] <;> rfl
   have hmove (j : Fin T) : ∀ᵐ x ∂μ, x ∈ S → τ*a ≤ l2Norm (c j x-d j x) := by
     apply Filter.Eventually.of_forall
     intro x hx
@@ -2914,6 +2935,7 @@ theorem restart_budget {Ω C : Type*} [MeasurableSpace Ω]
       (anchor_stage_family_nested μ F hc hr) z
     simpa only [δ,P,anchorOrderedProduct,Nat.add_sub_cancel] using h
   refine ⟨hS,?_⟩
+  have hdy := dyadicLength_nonneg T
   exact restart_budgets μ R S hR hS T hT g δ φ ε c d D a τ
     (((k+1:ℕ):ℝ)^2*(dyadicLength T)^(2*k)) hD ha hτ (by positivity) hε hcap hmove hδ hv
 
@@ -3523,7 +3545,8 @@ theorem piece_contract {n : ℕ}
   constructor
   · rw [hS_eq]
     exact hM.trans (mul_le_mul_of_nonneg_right hρ ENNReal.toReal_nonneg)
-  · rw [hS_eq,← restrict_energy μ _ hS g,← restrict_energy μ R hR g]
+  · change (∫ x in S, ‖g x‖^2 ∂μ) ≤ ρ*(∫ x in R, ‖g x‖^2 ∂μ)
+    rw [hS_eq,← restrict_energy μ _ hS g,← restrict_energy μ R hR g]
     exact hE.trans (mul_le_mul_of_nonneg_right hρ (sq_nonneg _))
 
 /-- Both budgets on a size segment, over all finitely many
@@ -3555,12 +3578,15 @@ theorem segment_packing {n : ℕ}
   have hc (j : ℕ) (p : Fin (L+1) × C) := piece_contract μ K hK cell hm mask φ ε hΦ g k terminal
     D a τ hD ha hτ hε hcap L s T hs hT href hinherit hKcell hpos (1/2) hhalf j p
   have hi : Integrable (fun x => ‖g x‖^2) μ :=
-    (memLp_two_iff_integrable_sq_norm (Lp.memLp g).1).mp (Lp.memLp g)
+    (memLp_two_iff_integrable_sq_norm (Lp.memLp g).aestronglyMeasurable).mp (Lp.memLp g)
   constructor
   · have h := attempt_integral_packing μ K hK cell coeff terminal (τ*a) L s T hs href hm
       (fun _ => (1:ℝ)) (integrable_const _) (fun _ => by norm_num) (1/2) (by norm_num) (by norm_num)
       (fun j p => by simpa [integral_const,Measure.real,smul_eq_mul] using (hc j p).1) (L+1)
-    simpa [integral_const,Measure.real,smul_eq_mul,div_eq_mul_inv,mul_comm] using h
+    have hone (X : Set Ω) : (∫ _x in X, (1:ℝ) ∂μ) = (μ X).toReal := by
+      simp [Measure.real]
+    simp only [hone] at h
+    exact h.trans (le_of_eq (by ring))
   · have h := attempt_integral_packing μ K hK cell coeff terminal (τ*a) L s T hs href hm
       (fun x => ‖g x‖^2) hi (fun x => sq_nonneg _) (1/2) (by norm_num) (by norm_num)
       (fun j p => (hc j p).2) (L+1)
@@ -3571,7 +3597,8 @@ theorem segment_packing {n : ℕ}
       by_cases hx : x ∈ K <;> simp [hx,sq_nonneg]
     calc
       _ ≤ (∫ x in K, ‖g x‖^2 ∂μ)/(1-1/2) := h
-      _ ≤ 2*‖g‖^2 := by linarith
+      _ = 2*(∫ x in K, ‖g x‖^2 ∂μ) := by ring
+      _ ≤ 2*‖g‖^2 := mul_le_mul_of_nonneg_left hKle (by norm_num)
 
 end StagePacking
 end TrilinearHilbert
@@ -3646,9 +3673,8 @@ theorem subfamily_bessel {Row X' : Type*} [Fintype Row]
     (∑ r : {r // p r}, ‖B r.val z‖^2) ≤ ‖z‖^2 := by
   classical
   have h : (∑ r : {r // p r}, ‖B r.val z‖^2) =
-      ∑ r ∈ Finset.univ.filter p, ‖B r z‖^2 := by
-    rw [← Finset.sum_subtype]
-    simp
+      ∑ r ∈ Finset.univ.filter p, ‖B r z‖^2 :=
+    (Finset.sum_subtype (Finset.univ.filter p) (by simp) (fun r => ‖B r z‖^2)).symm
   rw [h]
   exact (Finset.sum_le_sum_of_subset_of_nonneg (Finset.filter_subset _ _)
     (fun r _ _ => sq_nonneg _)).trans (hB z)
@@ -3694,7 +3720,10 @@ theorem segment_rows_of_packing {Ω C X Row H : Type*}
       _ ≤ a^2*(2*(μ K).toReal) := mul_le_mul_of_nonneg_left hh (sq_nonneg a)
       _ = _ := by ring
   exact attempt_owner_sum owner cost energy mass U D (‖g‖^2) (a^2*(μ K).toReal)
-    hU hD he hm hrow
+    hU hD he hm (fun i => by
+      have h := hrow i
+      change _ ≤ 2*U*energy i+2*(D⁻¹)^20*D^3*mass i at h
+      convert h)
 
 /-- The scalar logarithmic estimate obtained by summing segment
 row bounds. Unlike the full paper target, this still takes the local
@@ -3730,7 +3759,9 @@ theorem restrict_synthesis {Ω H I : Type*} [MeasurableSpace Ω]
       c i • u.indicator (fun y => Φ i y) x := by
     filter_upwards [Lp.coeFn_smul (c i) (restrictL2 μ u hu (Φ i)),
       restrict_ae μ u hu (Φ i)] with x h1 h2
-    rw [h1,h2]
+    rw [h1]
+    change c i • (restrictL2 μ u hu (Φ i)) x = _
+    rw [h2]
   filter_upwards [restrict_ae μ u hu w,
     lp_sum_ae μ (fun i => c i • restrictL2 μ u hu (Φ i)),ae_all_iff.mpr hs,h] with x hw hsum hc hx
   rw [hw,hsum]
@@ -3759,19 +3790,20 @@ theorem birth_synthesis {Ω H I : Type*} [MeasurableSpace Ω]
     (hs : ∀ i, c i ≠ 0 → u ⊆ birth i) :
     restrictL2 μ u hu w = ∑ i, c i • restrictL2 μ u hu
       (l2Columns μ (fun i => (birth i).indicator (Φ i))
-        (fun i => (hΦ i).indicator (hb i)) i) := by
+        (fun i => (hΦ i).indicator (hb i).nullMeasurableSet) i) := by
   classical
   apply restrict_synthesis
-  have he (i : I) := MemLp.coeFn_toLp ((hΦ i).indicator (hb i))
+  have he (i : I) := MemLp.coeFn_toLp ((hΦ i).indicator (hb i).nullMeasurableSet)
   filter_upwards [ae_all_iff.mpr he,h] with x hx hw hm
   rw [hw hm]
   apply Finset.sum_congr rfl
   intro i _
   by_cases hc : c i = 0
   · simp [hc]
-  · change c i • Φ i x = c i • (((hΦ i).indicator (hb i)).toLp ((birth i).indicator (Φ i))) x
+  · change c i • Φ i x = c i • (((hΦ i).indicator (hb i).nullMeasurableSet).toLp ((birth i).indicator (Φ i))) x
     rw [hx i,Set.indicator_of_mem (hs i hc hm)]
 
+open Classical in
 /-- The local estimate for one attempt with the stage index constructed
 from its last anchor. The row cells and the fact that their T-th stage
 lies below them are the ownership input, now furnished by
@@ -3824,21 +3856,22 @@ theorem attempt_rows {Ω C Row : Type*} [MeasurableSpace Ω]
     (hdepth r) hT hb0 (hafter r)
   let j := fun r : Row => Classical.choose (hex r)
   have hj (r : Row) := Classical.choose_spec (hex r)
-  let N : Row → Fin (T+1) := fun r => ⟨j r,by have h := (hj r).1; omega⟩
+  let N : Row → Fin (T+1) := fun r => ⟨j r,by have h : j r < T := (hj r).1; omega⟩
   let d := fun r : Row => stageDepth cell coeff terminal (τ*a) L s (point r) (j r)
   let c := fun r : Row => (coeff (rdepth r) (cell (rdepth r) (point r))).ofLp
   let e := fun r : Row => (coeff (d r) (cell (d r) (point r))).ofLp
   let Ψ := l2Columns μ (fun i => (birth i).indicator (privateColumn φ ε i))
-    (fun i => (hΦ i).indicator (hb i))
+    (fun i => (hΦ i).indicator (hb i).nullMeasurableSet)
   have hsmall (r : Row) : (∑ i, ‖c r i-e r i‖^2) ≤ (τ*a)^2 := by
     have h := (hj r).2.2.2
     have heq : ‖coeff (rdepth r) (cell (rdepth r) (point r)) -
         coeff (d r) (cell (d r) (point r))‖^2 = ∑ i, ‖c r i-e r i‖^2 := by
-      simp [EuclideanSpace.norm_eq,c,e,Real.sq_sqrt,Finset.sum_nonneg]
+      rw [EuclideanSpace.norm_sq_eq]
+      rfl
     rw [← heq]
     exact pow_le_pow_left₀ (norm_nonneg _) h 2
   have hraw (i : Fin n) : ∀ᵐ x ∂μ, Ψ i x = (birth i).indicator (privateColumn φ ε i) x :=
-    MemLp.coeFn_toLp ((hΦ i).indicator (hb i))
+    MemLp.coeFn_toLp ((hΦ i).indicator (hb i).nullMeasurableSet)
   have hcap' (i : Fin n) : ∀ᵐ x ∂μ, ‖Ψ i x‖ ≤ D := by
     filter_upwards [hraw i,hcap i] with x hx hbound
     by_cases h : x ∈ birth i
@@ -3876,7 +3909,10 @@ theorem attempt_rows {Ω C Row : Type*} [MeasurableSpace Ω]
       have hlabel : label (j r) x = label (j r) (point r) :=
         (stage_fiber cell coeff terminal (τ*a) L s hs href (j r) (point r) x).mpr
           (href (d r) (rdepth r) (hj r).2.1 x (point r) hmem)
-      rw [hx,hlabel]
+      refine hx.trans ?_
+      change (∑ i, (coeff (label (j r) x).1.val (label (j r) x).2).ofLp i •
+        privateColumn φ ε i x) = _
+      rw [hlabel]
       rfl
     · intro i hi x hx
       have hmask : i ∈ mask (d r) k (cell (d r) (point r)) := by
@@ -3952,13 +3988,16 @@ theorem first_layer_product {Ω H I : Type*} [MeasurableSpace Ω]
     localProduct F g (k+1) = localProduct F z (k+1) := by
   induction k with
   | zero => simpa [localProduct] using h
-  | succ k ih => simp only [localProduct,ih]
+  | succ k ih =>
+    change columnProjection (F (k+1)) (localProduct F g (k+1)) =
+      columnProjection (F (k+1)) (localProduct F z (k+1))
+    rw [ih]
 
 theorem zero_cap {Ω H : Type*} [MeasurableSpace Ω]
     [NormedAddCommGroup H] [InnerProductSpace ℂ H] (μ : Measure Ω)
     (g : Lp H 2 μ) (h : ∀ᵐ x ∂μ, ‖g x‖ ≤ 0) : g = 0 := by
   apply Lp.ext
-  have he : (fun x => (0 : Lp H 2 μ) x) =ᵐ[μ] (fun _ => (0 : H)) := Lp.coeFn_zero
+  have he : (fun x => (0 : Lp H 2 μ) x) =ᵐ[μ] (fun _ => (0 : H)) := Lp.coeFn_zero _ _ _
   filter_upwards [h,he] with x hx hz
   rw [hz]
   exact norm_eq_zero.mp (le_antisymm hx (norm_nonneg _))
@@ -3982,6 +4021,7 @@ theorem owned_stage_after {Ω C X : Type*} [MeasurableSpace Ω]
     exact stage_ge cell coeff terminal b L p.1.val x k
   exact ⟨(j,p),hp,hd,hhi.trans_le (hmono (by omega : i.val+1 ≤ T))⟩
 
+open Classical in
 /-- Positive-average segment: use deepest owners to partition the
 rows, derive both packing budgets from the same coefficient field, and
 apply the per-attempt bound on each owner subtype. No local row-energy
@@ -4039,12 +4079,12 @@ theorem segment_rows {Ω C Row : Type*} [MeasurableSpace Ω]
     D a τ hDp ha hτ hε hgcap L s T hs hT href hinherit hKcell hpos hhalf
   have hmass : (∑ j : Fin (L+1), ∑ p : Fin (L+1) × C,
       (μ (attemptPiece K cell coeff terminal (τ*a) L s T j.val p)).toReal) ≤ 2*(μ K).toReal := by
-    rw [Fin.sum_univ_eq_sum_range]
-    exact hM
+    exact (Fin.sum_univ_eq_sum_range (fun j => ∑ p : Fin (L+1) × C,
+      (μ (attemptPiece K cell coeff terminal (τ*a) L s T j p)).toReal) (L+1)).le.trans hM
   have henergy : (∑ j : Fin (L+1), ∑ p : Fin (L+1) × C,
       ∫ x in attemptPiece K cell coeff terminal (τ*a) L s T j.val p, ‖g x‖^2 ∂μ) ≤ 2*‖g‖^2 := by
-    rw [Fin.sum_univ_eq_sum_range]
-    exact hE
+    exact (Fin.sum_univ_eq_sum_range (fun j => ∑ p : Fin (L+1) × C,
+      ∫ x in attemptPiece K cell coeff terminal (τ*a) L s T j p, ‖g x‖^2 ∂μ) (L+1)).le.trans hE
   have hrows (i : I) : (∑ r ∈ Finset.univ.filter (fun r => owner r = i), cost r) ≤
       2*(dyadicLength T)^(2*(k+1))*(∫ x in R i, ‖g x‖^2 ∂μ)+
       2*(D⁻¹)^20*D^3*(a^2*(μ (R i)).toReal) := by
@@ -4083,13 +4123,13 @@ theorem segment_rows {Ω C Row : Type*} [MeasurableSpace Ω]
       (fun r : S => B r.val) hB (fun r z => hlocal r.val z) hcard hcap hafter
     change (∑ r : S, cost r.val) ≤ _ at h
     rw [restrict_energy μ (R i) hRi g] at h
-    have hsum : (∑ r : S, cost r.val) = ∑ r ∈ Finset.univ.filter (fun r => owner r = i), cost r := by
-      rw [← Finset.sum_subtype]
-      simp
+    have hsum : (∑ r : S, cost r.val) = ∑ r ∈ Finset.univ.filter (fun r => owner r = i), cost r :=
+      (Finset.sum_subtype (Finset.univ.filter (fun r => owner r = i)) (by simp) cost).symm
     rw [← hsum]
     calc
       _ ≤ 2*(dyadicLength T)^(2*(k+1))*(∫ x in R i, ‖g x‖^2 ∂μ)+2*τ^2*a^2*D^3*(μ (R i)).toReal := h
       _ = _ := by dsimp [τ]; ring
+  have hdy := dyadicLength_nonneg T
   exact segment_rows_of_packing μ K cell coeff terminal (τ*a) L s T g owner cost D a
     ((dyadicLength T)^(2*(k+1))) hD (by positivity) hmass henergy hrows
 
@@ -4145,11 +4185,12 @@ theorem selected_average_budget {Ω Q C H : Type*} [MeasurableSpace Ω]
   have hpoint (x : Ω) : (∑ j : Fin (N+1), f j (cell j.val x)) =
       ((pathAverages (fun k => a k (cell k x)) N).map (fun t => t^2)).sum := by
     simp only [he]
-    rw [Fin.sum_univ_eq_sum_range]
+    rw [Fin.sum_univ_eq_sum_range (fun j => if sizeStop (fun k => a k (cell k x)) j then
+      (a j (cell j x))^2 else 0) (N+1)]
     exact (stopping_cost_identity (fun k => a k (cell k x)) N).symm
   have h := measured_stopping_budget μ leaf hm ancestor href (fun x => ‖z x‖)
     ((Lp.memLp z).integrable (by norm_num)).norm
-    ((memLp_two_iff_integrable_sq_norm (Lp.memLp z).1).mp (Lp.memLp z)) (fun _ => norm_nonneg _) N
+    ((memLp_two_iff_integrable_sq_norm (Lp.memLp z).aestronglyMeasurable).mp (Lp.memLp z)) (fun _ => norm_nonneg _) N
   change (∫ x, ((pathAverages (fun k => a k (cell k x)) N).map (fun t => t^2)).sum ∂μ) ≤ _ at h
   simp_rw [← hpoint] at h
   rw [integral_finsetSum _ (fun j _ => hfi j), ← L2_norm_sq_integral μ z] at h
@@ -4160,7 +4201,11 @@ theorem selected_average_budget {Ω Q C H : Type*} [MeasurableSpace Ω]
     _ = ∑ j : Fin (N+1), ∑ c : C, (μ {x | cell j.val x = c}).toReal*f j c := by
       apply Finset.sum_congr rfl; intro j _
       apply Finset.sum_congr rfl; intro c _
-      dsimp [f]; split_ifs <;> simp [mul_comm]
+      change (if ∃ x, cell j.val x = c ∧ sizeStop (fun k => a k (cell k x)) j.val then
+          (a j.val c)^2*(μ {x | cell j.val x = c}).toReal else 0) =
+        (μ {x | cell j.val x = c}).toReal*(if ∃ x, cell j.val x = c ∧
+          sizeStop (fun k => a k (cell k x)) j.val then (a j.val c)^2 else 0)
+      split_ifs <;> ring
     _ ≤ _ := h
 
 /-- Connect a selected size root and its cut refits to the
@@ -4221,9 +4266,9 @@ theorem selected_segment_rows {Ω Q C Row : Type*} [MeasurableSpace Ω]
       (privateColumn φ ε) (fun p => meas _ _) hφ z := by
     dsimp [g,rootPiece]; rw [if_pos hroot]
   have hcap : ∀ᵐ x ∂μ, ‖g x‖ ≤ 4*D^5*avg s.val c := by rw [hg]; exact hh.2.2.1
-  have hfirst (r : Row) : let F := localColumns μ
+  have hfirst (r : Row) : let F := (localColumns μ
       {x | cell (rdepth r).val x = cell (rdepth r).val (point r)} (meas _ _)
-      (fun l => mask (rdepth r).val l (cell (rdepth r).val (point r))) (privateColumn φ ε) hφ
+      (fun l => mask (rdepth r).val l (cell (rdepth r).val (point r))) (privateColumn φ ε) hφ);
       localProduct F g (k+1) = localProduct F z (k+1) := by
     dsimp only
     apply first_layer_product μ _ g z
@@ -4232,8 +4277,11 @@ theorem selected_segment_rows {Ω Q C Row : Type*} [MeasurableSpace Ω]
         cell (rdepth r).val (point r)), ⟨point r,(howner r).1,rfl,(howner r).2⟩⟩
     rw [hg]
     exact hh.2.2.2 rr
-  simp_rw [← hfirst]
+  refine (Finset.sum_congr rfl (fun r _ =>
+    congrArg (fun w => ‖B r w‖^2) (hfirst r).symm)).le.trans ?_
+  beta_reduce
   have ha : 0 ≤ avg s.val c := by
+    change 0 ≤ stageMean μ leaf ancestor z s.val c
     rw [mean_eq μ leaf hm hpos ancestor z]
     exact div_nonneg (integral_nonneg (fun _ => norm_nonneg _)) ENNReal.toReal_nonneg
   by_cases hzero : avg s.val c = 0
@@ -4243,11 +4291,15 @@ theorem selected_segment_rows {Ω Q C Row : Type*} [MeasurableSpace Ω]
       | zero => rfl
       | succ j ih => simp [localProduct,ih]
     simp [hz, hp, hzero]
+    have hdy := dyadicLength_nonneg T
+    have hD0 : 0 ≤ D := by linarith
+    positivity
   · have hpositive : 0 < avg s.val c := lt_of_le_of_ne ha (Ne.symm hzero)
     exact segment_rows μ K (meas _ _) cell meas mask φ ε hφ birth hb hbirth g k
       (stageTerminal cell avg s.val) D (avg s.val c) hD hpositive hε hcap (N+1) s.val T (by omega) hT
       rf hinherit (fun x hx d hd y hy => (rf s.val d hd y x hy).trans hx)
-      (fun x _ d => by intro he; have hh := cell_mass_pos μ leaf hpos ancestor d x; simp [he] at hh)
+      (fun x _ d he => (cell_mass_pos μ leaf hpos ancestor d x).ne'
+        ((congrArg ENNReal.toReal he).trans ENNReal.toReal_zero))
       (fun r => (rdepth r).val) point
       (fun r => ⟨by rw [← (howner r).2]; exact root_depth_le _ _,(rdepth r).isLt⟩)
       (fun r => (howner r).1) (fun r => retained_nonterminal cell avg s.val _ (point r) rf (howner r).2)
@@ -4316,6 +4368,7 @@ theorem measured_compression {Ω Q C Row : Type*} [MeasurableSpace Ω]
     refine ⟨point r,rfl,?_⟩
     apply (stop_iff_root _ _).mpr
     exact root_idempotent _ _
+  have hdy := dyadicLength_nonneg T
   have hrep : (∑ i : I, rep i) ≤ (8*D⁻¹^2+(3+7*Real.log D/Real.log 2))*‖z‖^2 := by
     simpa only [Fintype.sum_prod_type,rep,I] using root_energy μ N leaf hm hpos ancestor href z hhalf
       (fun d c => mask d 0 c) birth φ ε hφ D hD hε (fun d c i hi => hbirth d 0 c i hi) hpath hcol
@@ -4338,7 +4391,7 @@ theorem measured_compression {Ω Q C Row : Type*} [MeasurableSpace Ω]
         (fun r w => hlocal r.val w)
       change (∑ r : S, cost r.val) ≤ _ at hh
       have he : (∑ r : S, cost r.val) = rows i := by
-        dsimp [rows]; rw [← Finset.sum_subtype]; simp
+        exact (Finset.sum_subtype (Finset.univ.filter (fun r => owner r = i)) (by simp) cost).symm
       rw [he] at hh
       simpa only [rep,mass,if_pos hs] using hh
     · have he : Finset.univ.filter (fun r : Row => owner r = i) = ∅ := by
@@ -4422,7 +4475,10 @@ theorem exists_cutoff (D : ℝ) (m : ℕ) (hD : 2 ≤ D) (hm : 1 ≤ m) :
   have hcut : b^e ≤ (T:ℝ) := by
     calc
       _ ≤ ((2:ℝ)^q)^e := pow_le_pow_left₀ hb0.le hbpow e
-      _ = (T:ℝ) := by simp [T,p,pow_mul,Nat.mul_comm]
+      _ = (T:ℝ) := by
+        rw [← pow_mul]
+        change (2:ℝ)^(q*e) = ((2^(e*q) : ℕ) : ℝ)
+        rw [Nat.mul_comm q e, Nat.cast_pow, Nat.cast_ofNat]
   have he : (e:ℝ) = 128*((m:ℝ)+1)^2 := by simp [e,restartExponent]
   have hmB : (m:ℝ)+1 ≤ b/4 := by dsimp [b]; nlinarith
   have heB : (e:ℝ) ≤ 8*b^2 := by
@@ -4581,7 +4637,7 @@ theorem real_log_compression {Row : Type*} [Fintype Row] {n : ℕ}
     (fun q => by rw [hμ]; exact real_leaf_mass l w hw (N+1) q)
     wordAncestor word_refines z
     (fun d hd x => by rw [hμ]; exact real_half_mass l w hw N d hd x)
-    mask birth' hb' φ ε hφ D hD hε hbsub hinherit hpath' hcol' k rdepth point B hB hlocal
+    mask birth' hb' φ ε hφ D hD hε hbsub hinherit (by convert hpath') hcol' k rdepth point B hB hlocal
 
 /-- Empty products require no stopping argument. -/
 theorem stage_empty_product {Ω H I Row : Type*} [MeasurableSpace Ω]
@@ -4719,6 +4775,8 @@ theorem square_nonneg (D : ℝ) (hD : 2 ≤ D) (m : ℕ) : 0 ≤ stageSquare D m
   have hlog : 0 ≤ Real.log D := Real.log_nonneg (by linarith)
   have hlog2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
   have hD0 : 0 < D := by linarith
+  have hl : 0 ≤ Real.log (2*D*((m:ℝ)+1)) := Real.log_nonneg (by
+    nlinarith [mul_nonneg hD0.le (Nat.cast_nonneg (α := ℝ) m)])
   unfold stageSquare
   positivity
 
@@ -4801,8 +4859,9 @@ theorem real_mixed_compression {Row : Type*} [Fintype Row] {n : ℕ}
         us.length rdepth point B hB hlocal
       have h' : (∑ r, ‖B r (pureWord (P r) z (j::us))‖^2) ≤
           stageSquare D (us.length+1)*‖z‖^2 := by
-        simpa only [P,pure_local,List.length_cons,F,mask',idx,stageSquare,Nat.cast_add,Nat.cast_one,
-          show (us.length:ℝ)+1+1 = (us.length:ℝ)+2 by ring] using h
+        have h2 : (∑ r, ‖B r (localProduct (fun k => F r (idx k)) z (us.length+1))‖^2) ≤ _ := h
+        simpa only [P,pure_local,List.length_cons,idx,stageSquare,Nat.cast_add,Nat.cast_one,
+          show (us.length:ℝ)+1+1 = (us.length:ℝ)+2 by ring] using h2
       exact h'.trans (mul_le_mul_of_nonneg_right
         (square_le_uniform D hD word.length us.length (by simp at hu; omega)) (sq_nonneg _))
   have h := mixed_of_pure P z B word K hK hpure
@@ -4909,8 +4968,8 @@ theorem base_bounds (D : ℝ) (hD : 2 ≤ D) (m k : ℕ) (hk : k ≤ m) :
   let y : ℝ := (m:ℝ)+1
   let L := Real.log (2*D)
   have hD0 : 0 < D := by linarith
-  have hx : 1 ≤ x := by dsimp [x]; positivity
-  have hy : 1 ≤ y := by dsimp [y]; positivity
+  have hx : 1 ≤ x := by dsimp [x]; linarith [Nat.cast_nonneg (α := ℝ) k]
+  have hy : 1 ≤ y := by dsimp [y]; linarith [Nat.cast_nonneg (α := ℝ) m]
   have hxy : x ≤ y := by dsimp [x,y]; exact add_le_add_left (by exact_mod_cast hk) 1
   have h2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
   have h2lo : (1/2:ℝ) ≤ Real.log 2 := by
@@ -4928,7 +4987,7 @@ theorem base_bounds (D : ℝ) (hD : 2 ≤ D) (m k : ℕ) (hk : k ≤ m) :
     linarith
   have hlogx : Real.log x ≤ x-1 := Real.log_le_sub_one_of_pos (by linarith)
   have hlog : Real.log (2*D*x) = L+Real.log x := by
-    rw [Real.log_mul (by positivity : (2*D:ℝ) ≠ 0) (by linarith : x ≠ 0)]; rfl
+    rw [Real.log_mul (by positivity : (2*D:ℝ) ≠ 0) (by linarith : x ≠ 0)]
   have hratio : Real.log (2*D*x)/Real.log 2 + 1 ≤ 4*x*L := by
     have hs : L+Real.log x ≤ 2*x*L-1 := by
       nlinarith [mul_nonneg (show 0 ≤ x-1 by linarith) (show 0 ≤ L-1 by linarith)]
@@ -4955,6 +5014,8 @@ theorem base_bounds (D : ℝ) (hD : 2 ≤ D) (m k : ℕ) (hk : k ≤ m) :
     have hr : Real.log D/Real.log 2 ≤ 2*L := by
       apply (div_le_iff₀ h2).2
       nlinarith [mul_nonneg (show 0 ≤ L by linarith) (show 0 ≤ Real.log 2-1/2 by linarith)]
+    rw [show (1/2:ℝ)^2 = 1/4 by norm_num] at hsq
+    rw [mul_div_assoc]
     linarith
   refine ⟨?_,?_,?_,?_,?_⟩
   · rw [hbase]; linarith
@@ -4966,7 +5027,7 @@ theorem base_bounds (D : ℝ) (hD : 2 ≤ D) (m k : ℕ) (hk : k ≤ m) :
     nlinarith
   · rw [hbase]; linarith
   · have h := pow_le_pow_left₀ hinv0 hinv 17
-    norm_num at h
+    rw [show (1/2:ℝ)^17 = 1/131072 by norm_num] at h
     linarith
 
 /-- Explicit scalar envelope for the squared mixed-word estimate. The
@@ -4986,8 +5047,8 @@ theorem square_envelope (D : ℝ) (hD : 2 ≤ D) (m : ℕ) :
       rw [show (4:ℝ) = 2^2 by norm_num,Real.log_pow] at hh
       norm_num at hh; linarith
     have hm : 1 ≤ ((m:ℝ)+1)^3 := by
-      have h : (1:ℝ) ≤ (m:ℝ)+1 := by positivity
-      first | exact one_le_pow₀ h | exact one_le_pow₀ h _
+      have h : (1:ℝ) ≤ (m:ℝ)+1 := by linarith [Nat.cast_nonneg (α := ℝ) m]
+      exact one_le_pow₀ h
     have h := mul_le_mul hm hL (by norm_num) (by positivity : 0 ≤ ((m:ℝ)+1)^3)
     dsimp [A,stageBase]
     nlinarith
@@ -5201,6 +5262,7 @@ theorem extend_birth {L : ℕ} {I : Type*} [DecidableEq I] {X : Type*}
   apply hM a j (wordAncestor a c) i hact hm
   refine ⟨?_,hr⟩
   change wordAncestor d (leaf x) = c at hx
+  change wordAncestor a (leaf x) = wordAncestor a c
   rw [← hx, ancestor_comp (leaf x) a d ha]
 
 /-- Birth-supported columns belong to ambient L² using only a bound
@@ -5749,7 +5811,7 @@ theorem integrated_birth_compression {S Row : Type*} [MeasurableSpace S]
     _ ≤ Real.sqrt ((K*(∫ t, ‖a t‖ ∂ν))^2) := by
       apply Real.sqrt_le_sqrt
       simpa only [he, F] using h
-    _ = _ := by rw [Real.sqrt_sq (mul_nonneg hK hv)]; rfl
+    _ = _ := by rw [Real.sqrt_sq (mul_nonneg hK hv)]
 
 end TrilinearHilbert
 
@@ -6073,7 +6135,12 @@ theorem path_synthesis_square {I : Type*} [DecidableEq I]
   have h := finite_row_cauchy_schwarz (fun i : s => b i) (fun _ : s => (1:ℝ))
   have hs : (∑ i ∈ s, (b i)^2) ≥ 0 := Finset.sum_nonneg (fun i _ => sq_nonneg (b i))
   have h' : (∑ i ∈ s, b i)^2 ≤ (∑ i ∈ s, (b i)^2)*(s.card:ℝ) := by
-    simpa [Finset.sum_attach] using h
+    have e1 : (∑ i : s, b i) = ∑ i ∈ s, b i := Finset.sum_coe_sort s b
+    have e2 : (∑ i : s, (b i)^2) = ∑ i ∈ s, (b i)^2 :=
+      Finset.sum_coe_sort s (fun i => (b i)^2)
+    simp only [mul_one, one_pow, e1, e2, Finset.sum_const, Finset.card_univ,
+      Fintype.card_coe, nsmul_eq_mul] at h
+    exact h
   calc
     _ ≤ _ := h'
     _ ≤ _ := by rw [mul_comm (∑ i ∈ s, (b i)^2) (s.card:ℝ)]; exact mul_le_mul_of_nonneg_right hD hs

@@ -5,6 +5,9 @@ Authors: Đặng Bá Ty
 
 import Mathlib
 
+-- the norm of a three-fold curried operator needs a deeper instance search (Mathlib uses the same value)
+set_option maxSynthPendingDepth 3
+
 /-!
 # The operator and the statement of Theorem 1.1
 
@@ -260,6 +263,17 @@ theorem dense_clm_ext (e : D →ₗ[ℂ] X) (hd : DenseRange e)
   intro x
   exact hd.induction_on x (isClosed_eq F.continuous G.continuous) h
 
+/-- Extension of one linear map with values in a general Banach space. -/
+def extendOne (e : D →ₗ[ℂ] X) (F : D →ₗ[ℂ] Y) : X →L[ℂ] Y := F.extendOfNorm e
+
+theorem extendOne_agrees (e : D →ₗ[ℂ] X) (hd : DenseRange e) (F : D →ₗ[ℂ] Y)
+    (hb : ∃ C : ℝ, ∀ d, ‖F d‖ ≤ C * ‖e d‖) (d : D) : extendOne e F (e d) = F d :=
+  LinearMap.extendOfNorm_eq hd hb d
+
+theorem extendOne_norm (e : D →ₗ[ℂ] X) (hd : DenseRange e) (F : D →ₗ[ℂ] Y)
+    (C : ℝ) (hC : 0 ≤ C) (h : ∀ d, ‖F d‖ ≤ C * ‖e d‖) : ‖extendOne e F‖ ≤ C :=
+  LinearMap.opNorm_extendOfNorm_le hd hC h
+
 end DenseExtension
 
 section ThreeSlots
@@ -293,12 +307,13 @@ def boundedTrilinearExtensionThird : D →ₗ[ℂ] D →ₗ[ℂ] (X →L[ℂ] Y)
 
 theorem third_agrees (a b c : D) :
     boundedTrilinearExtensionThird e hd T C hT a b (e c) = T a b c := by
-  exact extend_family_agrees e hd (T a) _ b c
+  exact extend_family_agrees e hd (T a) (fun b => ⟨C * ‖e a‖ * ‖e b‖, hT a b⟩) b c
 
 include hC in
 theorem third_norm (a b : D) :
     ‖boundedTrilinearExtensionThird e hd T C hT a b‖ ≤ C * ‖e a‖ * ‖e b‖ := by
-  exact extend_family_norm e hd (T a) _ b _ (by positivity) (hT a b)
+  exact extend_family_norm e hd (T a) (fun b => ⟨C * ‖e a‖ * ‖e b‖, hT a b⟩) b
+    (C * ‖e a‖ * ‖e b‖) (by positivity) (hT a b)
 
 /-- Extend the second slot into the complete space of bounded maps. -/
 def boundedTrilinearExtensionSecond : D →ₗ[ℂ] (X →L[ℂ] (X →L[ℂ] Y)) :=
@@ -316,16 +331,18 @@ theorem second_norm (a : D) :
 
 /-- The bounded extension as a curried continuous trilinear operator. -/
 def trilinearExtension : X →L[ℂ] (X →L[ℂ] (X →L[ℂ] Y)) :=
-  (boundedTrilinearExtensionSecond e hd T C hC hT).extendOfNorm e
+  extendOne e (boundedTrilinearExtensionSecond e hd T C hC hT)
 
 theorem extension_agrees (a b c : D) :
     trilinearExtension e hd T C hC hT (e a) (e b) (e c) = T a b c := by
   unfold trilinearExtension
-  rw [LinearMap.extendOfNorm_eq hd ⟨C, second_norm e hd T C hC hT⟩ a,
+  rw [extendOne_agrees e hd (boundedTrilinearExtensionSecond e hd T C hC hT)
+      ⟨C, second_norm e hd T C hC hT⟩ a,
     second_agrees, third_agrees]
 
 theorem extension_opNorm : ‖trilinearExtension e hd T C hC hT‖ ≤ C := by
-  exact LinearMap.opNorm_extendOfNorm_le hd hC (second_norm e hd T C hC hT)
+  exact extendOne_norm e hd (boundedTrilinearExtensionSecond e hd T C hC hT) C hC
+    (second_norm e hd T C hC hT)
 
 theorem extension_product_bound (a b c : X) :
     ‖trilinearExtension e hd T C hC hT a b c‖ ≤ C * ‖a‖ * ‖b‖ * ‖c‖ := by
@@ -351,6 +368,8 @@ theorem bounded_trilinear_extension_extension_unique
 end ThreeSlots
 
 open MeasureTheory
+instance fact_one_le_three_ennreal : Fact ((1 : ENNReal) ≤ 3) := ⟨by norm_num⟩
+
 abbrev BoundedTrilinearExtensionL3 := Lp ℂ 3 (volume : Measure ℝ)
 abbrev BoundedTrilinearExtensionL1 := Lp ℂ 1 (volume : Measure ℝ)
 abbrev SchwartzInput := SchwartzMap ℝ ℂ
@@ -359,10 +378,8 @@ noncomputable def schwartzEmbedding : SchwartzInput →ₗ[ℂ] BoundedTrilinear
   (SchwartzMap.toLpCLM ℂ ℂ 3 (volume : Measure ℝ)).toLinearMap
 
 theorem schwartz_dense : DenseRange schwartzEmbedding := by
-  change DenseRange (fun f : SchwartzInput => f.toLp 3 (volume : Measure ℝ))
-  simpa only [SchwartzMap.toLpCLM_apply] using
-    (SchwartzMap.denseRange_toLpCLM (E := ℝ) (F := ℂ) (p := 3)
-      (μ := (volume : Measure ℝ)) (by norm_num))
+  exact SchwartzMap.denseRange_toLpCLM (E := ℝ) (F := ℂ) (p := 3)
+    (μ := (volume : Measure ℝ)) (by norm_num)
 
 /-- The consequence on p.6: once the Schwartz operator and its bound
 are supplied, a unique bounded trilinear L3-to-L1 operator exists. -/
@@ -678,7 +695,7 @@ theorem quotient_bounded_of_linear_vanishing
   have habs : 0 < |t| := abs_pos.mpr ht
   have hquot : ‖g t‖ / |t| ≤ B :=
     (div_le_iff₀ habs).2 hbound
-  simpa only [norm_div, Complex.norm_real] using hquot
+  simpa only [norm_div, Complex.norm_real, Real.norm_eq_abs] using hquot
 
 /-- A global version, including the value at zero. -/
 theorem quotient_bounded_at_zero_of_linear_vanishing
@@ -907,7 +924,7 @@ theorem kernel_reversal (f : Fin 3 → ℝ → ℂ) (x t : ℝ) :
   have h0 : x - -t = x + t := by ring
   have h1 : x - 2*(-t) = x + 2*t := by ring
   have h2 : x - 3*(-t) = x + 3*t := by ring
-  simp [kernelMinus, kernelPlus, h0, h1, h2]
+  simp [kernelMinus, kernelPlus, h0, h1, h2, div_neg]
 
 end
 end TrilinearHilbert
@@ -1032,7 +1049,7 @@ theorem truncated_kernel_integral_sign (f : Fin 3 → ℝ → ℂ)
     _ = ∫ t : ℝ, -(s.indicator (kernelPlus f x) t) := by
           apply integral_congr_ae
           exact Filter.Eventually.of_forall hindicator
-    _ = -(∫ t : ℝ, s.indicator (kernelPlus f x) t) := integral_neg
+    _ = -(∫ t : ℝ, s.indicator (kernelPlus f x) t) := integral_neg _
     _ = -(∫ t in s, kernelPlus f x t) := by rw [integral_indicator hs]
 
 /-- The explicit three-factor product is the same as the Fin 3 product
@@ -1053,7 +1070,7 @@ theorem truncationSignBridge (f : Fin 3 → ℝ → ℂ) (x ε : ℝ) :
     unfold plusTruncHilbert kernelPlus
     apply setIntegral_congr_fun (truncationSet_measurable ε)
     intro t _
-    rw [three_factor_prod]
+    simp only [three_factor_prod]
     norm_num
   rw [hminus, hplus]
   exact truncated_kernel_integral_sign f x ε
@@ -1116,7 +1133,7 @@ theorem paired_measurable (f : Fin 3 → SchwartzFn) (x : ℝ) :
 
 theorem shift_integrable (f : SchwartzFn) (x : ℝ) :
     Integrable (fun t : ℝ => f (x+t)) := by
-  exact f.integrable.comp_measurePreserving (measurePreserving_add_left volume x)
+  exact (measurePreserving_add_left volume x).integrable_comp_of_integrable f.integrable
 
 theorem shift_minus_integrable (f : SchwartzFn) (x : ℝ) :
     Integrable (fun t : ℝ => f (x-t)) := by
@@ -1396,7 +1413,8 @@ theorem near_weight (x t d : ℝ) (ht : |t| ≤ 1) (hd : |d| ≤ 3) :
   have hd2 : d^2 ≤ 9 := by rw [← sq_abs]; nlinarith [abs_nonneg d]
   have hx : x^2 ≤ 2*(x+d)^2+2*d^2 := by nlinarith [sq_nonneg (x+2*d)]
   calc
-    _ ≤ W x * 2 := by gcongr; unfold W; linarith
+    _ ≤ W x * 2 :=
+      mul_le_mul_of_nonneg_left (by unfold W; linarith) (Wnonneg x)
     _ ≤ 40 * W (x+d) := by unfold W; nlinarith [sq_nonneg (x+d)]
 
 /-- Two distinct progression coordinates control both spatial variables. -/
@@ -1500,15 +1518,18 @@ theorem near_pair_majorant (f : Fin 3 → SchwartzFn) (x t : ℝ) (ht : |t| ≤ 
   have h1 : ‖f 0 (x-t)-f 0 (x+t)‖ ≤ 2*M*|t| := by
     apply (lip_budget f 0 _ _).trans
     rw [show x-t-(x+t) = -(2*t) by ring, abs_neg, abs_mul, abs_of_nonneg (by norm_num : (0:ℝ) ≤ 2)]
-    ring_nf
+    change M*(2*|t|) ≤ 2*M*|t|
+    exact le_of_eq (by ring)
   have h2 : ‖f 1 (x-2*t)-f 1 (x+2*t)‖ ≤ 4*M*|t| := by
     apply (lip_budget f 1 _ _).trans
     rw [show x-2*t-(x+2*t) = -(4*t) by ring, abs_neg, abs_mul, abs_of_nonneg (by norm_num : (0:ℝ) ≤ 4)]
-    ring_nf
+    change M*(4*|t|) ≤ 4*M*|t|
+    exact le_of_eq (by ring)
   have h3 : ‖f 2 (x-3*t)-f 2 (x+3*t)‖ ≤ 6*M*|t| := by
     apply (lip_budget f 2 _ _).trans
     rw [show x-3*t-(x+3*t) = -(6*t) by ring, abs_neg, abs_mul, abs_of_nonneg (by norm_num : (0:ℝ) ≤ 6)]
-    ring_nf
+    change M*(6*|t|) ≤ 6*M*|t|
+    exact le_of_eq (by ring)
   have hw2 : V*‖f 2 (x-3*t)‖ ≤ 40*M := by
     simpa [V, sub_eq_add_neg] using weighted_factor f 2 x t (-(3*t)) ht (by rw [abs_neg, abs_mul]; norm_num <;> linarith)
   have hw0 : V*‖f 0 (x+t)‖ ≤ 40*M :=
@@ -1544,9 +1565,10 @@ theorem far_single_majorant (f : Fin 3 → SchwartzFn) (x t : ℝ) (ht : 1 ≤ |
     apply (div_le_iff₀ hpos).2
     exact le_mul_of_one_le_right (by positivity) ht
   calc
-    _ ≤ W x * W t * (‖f 0 (x-t)‖*‖f 1 (x-2*t)‖*‖f 2 (x-3*t)‖) := by gcongr
-    _ ≤ (16*W (x-t)^2*W (x-2*t)^2) * (‖f 0 (x-t)‖*‖f 1 (x-2*t)‖*‖f 2 (x-3*t)‖) := by
-      gcongr <;> exact far_weight x t
+    _ ≤ W x * W t * (‖f 0 (x-t)‖*‖f 1 (x-2*t)‖*‖f 2 (x-3*t)‖) :=
+      mul_le_mul_of_nonneg_left hd (mul_nonneg (Wnonneg x) (Wnonneg t))
+    _ ≤ (16*W (x-t)^2*W (x-2*t)^2) * (‖f 0 (x-t)‖*‖f 1 (x-2*t)‖*‖f 2 (x-3*t)‖) :=
+      mul_le_mul_of_nonneg_right (far_weight x t) (by positivity)
     _ = 16*(W (x-t)^2*‖f 0 (x-t)‖)*(W (x-2*t)^2*‖f 1 (x-2*t)‖)*‖f 2 (x-3*t)‖ := by ring
     _ ≤ 16*M*M*M := by gcongr <;> first | exact decay4 f _ _ | exact schwartz_spatial_l1_size f _ _
     _ = _ := by ring
@@ -1684,10 +1706,10 @@ def schwartzOperator : SchwartzOperatorSpec where
       toFun c := operatorL1 a b c
       map_add' c d := L1_add_3 a b c d
       map_smul' r c := L1_smul_3 a b c r }
-    map_add' b d := by ext c; exact L1_add_2 a b c d
-    map_smul' r b := by ext c; exact L1_smul_2 a b c r }
-  map_add' a d := by ext b c; exact L1_add_1 a b c d
-  map_smul' r a := by ext b c; exact L1_smul_1 a b c r
+    map_add' b d := LinearMap.ext fun c => L1_add_2 a b c d
+    map_smul' r b := LinearMap.ext fun c => L1_smul_2 a b c r }
+  map_add' a d := LinearMap.ext fun b => LinearMap.ext fun c => L1_add_1 a b c d
+  map_smul' r a := LinearMap.ext fun b => LinearMap.ext fun c => L1_smul_1 a b c r
 
 theorem operator_realization : PVRealization schwartzOperator := by
   intro f

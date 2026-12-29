@@ -1797,11 +1797,11 @@ variable {Φ : Fin d → ℝ → ColumnValue d}
 
 /-- A column cut to a cell. -/
 def gen (h : ℕ) (m : ℤ) (i : Fin d) : LV d l w :=
-  ((hΦ i).indicator (cS_meas l w h m)).toLp ((cS l w h m).indicator (Φ i))
+  ((hΦ i).indicator (cS_meas l w h m).nullMeasurableSet).toLp ((cS l w h m).indicator (Φ i))
 
 theorem gen_ae (h : ℕ) (m : ℤ) (i : Fin d) : ∀ᵐ x ∂((volume : Measure ℝ).restrict (Ro l w)),
     gen hΦ h m i x = (cS l w h m).indicator (Φ i) x :=
-  ((hΦ i).indicator (cS_meas l w h m)).coeFn_toLp
+  ((hΦ i).indicator (cS_meas l w h m).nullMeasurableSet).coeFn_toLp
 
 variable (mask : ℕ → ℤ → Finset (Fin d))
 
@@ -2476,8 +2476,8 @@ theorem form_loc {a₀ r E : ℝ} {W : ℝ → ℝ → ℂ} (hW : Ker a₀ r E W
   have hm : MeasurableSet (Cl a₀ r) := measurableSet_Ioo
   rw [form_cut hW.supp hij (fun y => u y) fun y => g y, form_cut hW.supp hij (fun y => v y) fun y => g y]
   refine form_congr hW hij ((lp_meas u).indicator hm) ((lp_meas v).indicator hm)
-    ((lp_meas g).indicator hm) ((lp_meas g).indicator hm) ((Lp.memLp u).indicator hm)
-    ((Lp.memLp g).indicator hm) ?_ (Filter.EventuallyEq.refl _ _)
+    ((lp_meas g).indicator hm) ((lp_meas g).indicator hm) ((Lp.memLp u).indicator hm.nullMeasurableSet)
+    ((Lp.memLp g).indicator hm.nullMeasurableSet) ?_ (Filter.EventuallyEq.refl _ _)
   filter_upwards [h] with y hy
   by_cases h1 : y ∈ Cl a₀ r
   · rw [Set.indicator_of_mem h1, Set.indicator_of_mem h1]

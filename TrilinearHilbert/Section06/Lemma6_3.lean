@@ -37,6 +37,10 @@ open scoped Classical
 
 noncomputable section
 
+/-- Membership in a filtered set, for any decidability instance. -/
+theorem mem_filter_dec {β : Type*} {q : β → Prop} {h : DecidablePred q} {s : Finset β} {x : β} :
+    x ∈ @Finset.filter β q h s ↔ x ∈ s ∧ q x := Finset.mem_filter
+
 /-! ### Counting changes along a path -/
 
 section Changes
@@ -98,8 +102,8 @@ theorem ch_pair (F : ℕ → α) (G : ℕ → β) (a B : ℕ) : ∀ (A b : ℕ),
     refine le_trans ?_ hG
     unfold ch
     refine card_le_card fun u hu => ?_
-    obtain ⟨h1, h2⟩ := mem_filter.mp hu
-    refine mem_filter.mpr ⟨h1, fun he => h2 ?_⟩
+    obtain ⟨h1, h2⟩ := mem_filter_dec.mp hu
+    refine mem_filter_dec.mpr ⟨h1, fun he => h2 ?_⟩
     obtain ⟨h3, h4⟩ := mem_Ico.mp h1
     exact Prod.ext (no_change h0 h3 h4) he
   intro A
@@ -139,13 +143,13 @@ theorem ch_pair (F : ℕ → α) (G : ℕ → β) (a B : ℕ) : ∀ (A b : ℕ),
         have h2 : ch F t (t + 1) ≠ 0 := fun h => ht2 (no_change h le_rfl (Nat.lt_succ_self t))
         omega
       have e1 := ch_split F hat htb.le
-      have e2 := ch_split F (Nat.le_succ t) htb
+      have e2 := ch_split F (m := t + 1) (Nat.le_succ t) htb
       have hbefore := ih t hat (by omega) fun s u h1 h2 h3 h4 => hG s u h1 h2 (by omega) h4
       have hc := const_of_ch hlast
       have hafter := hconst (t + 1) b hlast (fun u h1 h2 => hc u h1 h2)
         (hG (t + 1) b (by omega) htb le_rfl fun u h1 h2 => hc u h1 h2)
       have p1 := ch_split (fun s => (F s, G s)) hat htb.le
-      have p2 := ch_split (fun s => (F s, G s)) (Nat.le_succ t) htb
+      have p2 := ch_split (fun s => (F s, G s)) (m := t + 1) (Nat.le_succ t) htb
       have p3 := ch_succ_le (fun s => (F s, G s)) t
       have e3 : (A + 1 + 1) * (B + 1) = (A + 1) * (B + 1) + (B + 1) := by ring
       omega
@@ -727,7 +731,9 @@ theorem high_changes {s t : ℕ}
   refine le_trans (le_of_eq ?_) hbound
   unfold ch
   congr 1
-  refine filter_congr fun u hu => ?_
+  ext u
+  refine mem_filter_dec.trans (Iff.trans ?_ mem_filter_dec.symm)
+  refine and_congr_right fun hu => ?_
   obtain ⟨h1, h2⟩ := mem_Ico.mp hu
   rw [hval u h1 h2.le, hval (u + 1) (by omega) h2]
 
@@ -1078,6 +1084,12 @@ variable {α β ι : Type*}
 /-- Weight of an event. -/
 def pr (Om : Finset α) (W : α → ℝ) (E : α → Prop) : ℝ := ∑ x ∈ Om.filter E, W x
 
+/-- `pr` does not depend on the decidability instance used for the event. -/
+theorem pr_dec (Om : Finset α) (W : α → ℝ) (E : α → Prop) [h : DecidablePred E] :
+    pr Om W E = ∑ x ∈ @Finset.filter α E h Om, W x := by
+  unfold pr
+  congr!
+
 theorem pr_mono {Om : Finset α} {W : α → ℝ} (hW : ∀ x ∈ Om, 0 ≤ W x) {E F : α → Prop}
     (h : ∀ x ∈ Om, E x → F x) : pr Om W E ≤ pr Om W F := by
   unfold pr
@@ -1114,7 +1126,7 @@ theorem pr_union {Om : Finset α} {W : α → ℝ} (hW : ∀ x ∈ Om, 0 ≤ W x
 theorem pr_compl {Om : Finset α} {W : α → ℝ} (h1 : ∑ x ∈ Om, W x = 1) (E : α → Prop) :
     pr Om W (fun x => ¬ E x) = 1 - pr Om W E := by
   have h := sum_filter_add_sum_filter_not Om E W
-  unfold pr
+  rw [pr_dec Om W (fun x => ¬ E x), pr_dec Om W E]
   linarith
 
 /-- Fubini for an event whose slices are all small. -/
@@ -1263,7 +1275,8 @@ theorem tail_prob {d m : ℕ} (h : m ≤ d) (v : V) :
       ∑ x ∈ Fintype.piFinset (fun u : V => if u = v then
         (range (d + 1)).filter (fun n => m ≤ n) else range (d + 1)), ∏ u, wt d (x u) :=
     prod_univ_sum _ _
-  unfold pr W1
+  rw [pr_dec]
+  unfold W1
   rw [e, ← h2, prod_eq_single v]
   · rw [if_pos rfl]
     exact wt_tail h
@@ -1396,9 +1409,9 @@ theorem marked_prob (hio : Set.InjOn io Q) (hQ : Q.Nonempty) {d : ℕ} (hd : 4 �
       omega
   have h1 : pr (Om1 V d) (W1 d) Good / 32 ≤
       ∑ x ∈ (Om1 V d).filter Good, W1 d (raise io c hQ x) := by
-    unfold pr
-    rw [sum_div]
-    exact sum_le_sum fun x hx => raise_weight io c hQ (mem_filter.mp hx).2
+    rw [pr_dec, sum_div]
+    refine sum_le_sum fun x hx => ?_
+    exact raise_weight io c hQ (mem_filter.mp hx).2
   have h2 : ∑ y ∈ ((Om1 V d).filter Good).image (raise io c hQ), W1 d y =
       ∑ x ∈ (Om1 V d).filter Good, W1 d (raise io c hQ x) :=
     sum_image fun x _ y _ h => raise_inj io c hio hQ h
@@ -1444,7 +1457,8 @@ theorem rounds_fail (hio : Set.InjOn io Q) (hQ : Q.Nonempty) {d : ℕ} (hd : 4 �
         ∏ ρ, W1 d (X ρ) := prod_univ_sum _ _
   have h3 : pr (Omr V r d) (Wr d) (fun X => ∀ ρ, ¬ Marked io Q c (X ρ)) =
       (pr (Om1 V d) (W1 d) fun x => ¬ Marked io Q c x) ^ r := by
-    unfold pr Wr
+    rw [pr_dec, pr_dec]
+    unfold Wr
     rw [e, ← h2, prod_const, card_univ, Fintype.card_fin]
   have h4 := marked_prob io c hio hQ hd hsmall
   have h5 := pr_compl (W1_sum (V := V) d) (Marked io Q c)
@@ -1604,7 +1618,7 @@ theorem sit_count {Dm : ℕ} (hD : ∀ s, p.size s ≤ Dm) (b : ℕ) :
         · rw [if_neg hi, if_neg hi]
     · intro i _
       by_cases h0 : i = 0
-      · have e : k i = fun n => p.size (s0 + n) := by
+      · have e : k i = fun n : ℕ => p.size (s0 + (n : ℤ)) := by
           funext n
           exact if_pos h0
         rw [e]
@@ -1659,6 +1673,7 @@ theorem marked_of_capped {Dm n : ℕ} (hD : ∀ s, p.size s ≤ Dm) (hv : v ∈ 
     · rw [← e, hself]
       omega
     · have h1 := hgap v hv e
+      beta_reduce at h1
       rw [hval v hv, hval i hi, hself] at h1
       omega
   have hreal : (cap1 p v s0 n i : ℤ) = pen1 p v s0 n i := by
@@ -1668,6 +1683,7 @@ theorem marked_of_capped {Dm n : ℕ} (hD : ∀ s, p.size s ≤ Dm) (hv : v ∈ 
     omega
   refine ⟨i, hi, fun j hj hne => ?_⟩
   have h1 := hgap j hj hne
+  beta_reduce at h1
   rw [hval j hj, hval i hi, hreal] at h1
   have h2 := hle j
   omega
@@ -1768,7 +1784,7 @@ theorem vertex_fail (hv : v ∈ pres p s0 0) (b : ℕ) :
           (situation_fail hio hD hd hsmall h3.1 h3.2 fun i => (σ.2 i : ℤ))
       · have h4 : pr Om (Wr p.d0) (fun x => (1 ≤ σ.1 ∧ σ.1 ≤ Dm) ∧
             ∀ ρ, ¬ Marked io (Icc 1 σ.1) (fun i => (σ.2 i : ℤ)) (x ρ)) = 0 := by
-          unfold pr
+          rw [pr_dec]
           refine sum_eq_zero fun x hx => ?_
           exact absurd (mem_filter.mp hx).2.1 h3
         show pr Om (Wr p.d0) (fun x => (1 ≤ σ.1 ∧ σ.1 ≤ Dm) ∧
@@ -1812,7 +1828,7 @@ theorem vertex_fail (hv : v ∈ pres p s0 0) (b : ℕ) :
           (situation_fail hio hD hd hsmall h3 h5 (pen2 p io v x σ.1))
       · have h4 : pr Om (Wr p.d0) (fun y => 1 ≤ σ.2 ∧
             ∀ ρ, ¬ Marked io (Icc 1 σ.2) (pen2 p io v x σ.1) (y ρ)) = 0 := by
-          unfold pr
+          rw [pr_dec]
           refine sum_eq_zero fun y hy => ?_
           exact absurd (mem_filter.mp hy).2.1 h3
         show pr Om (Wr p.d0) (fun y => 1 ≤ σ.2 ∧
@@ -1851,16 +1867,12 @@ theorem vertex_fail (hv : v ∈ pres p s0 0) (b : ℕ) :
     rw [← h]
     unfold W2
     congr 1
-    funext z
-    exact if_pos rfl
   have e2 : pr (Om ×ˢ Om) (W2 p.d0) (fun z => if (false = true) then A z.1 else B z.1 z.2) ≤
       ((p.d0 ^ 8 * (Dm + 1) : ℕ) : ℝ) * (63 / 64 : ℝ) ^ p.d0 := by
     have h := pr_prod_le (Om' := Om) (W' := Wr p.d0) hW hone B hB
     refine le_trans (le_of_eq ?_) h
     unfold W2
     congr 1
-    funext z
-    exact if_neg Bool.false_ne_true
   have h3 := hcover.trans hsum
   have e1' := e1.le.trans hA
   unfold epsV
@@ -1925,7 +1937,7 @@ theorem path_fail (s0 : ℤ) (b : ℕ) :
     positivity
   -- failures of `v`, counted from its admission
   let F : ℕ → (Fin p.d0 → V → ℕ) × (Fin p.d0 → V → ℕ) → Prop := fun v z =>
-    ∃ m, v ∈ pres p (s0 + (m : ℤ)) 0 ∧ (∀ m' < m, v ∉ pres p s0 m') ∧
+    ∃ m : ℕ, v ∈ pres p (s0 + (m : ℤ)) 0 ∧ (∀ m' < m, v ∉ pres p s0 m') ∧
       Fails p io v (s0 + m) b z
   have hpres : ∀ m : ℕ, pres p (s0 + (m : ℤ)) 0 = pres p s0 m := by
     intro m

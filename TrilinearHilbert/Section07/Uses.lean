@@ -1681,7 +1681,7 @@ theorem glu_mem (hr : 0 < r) (n : ℕ) {G : List Bool → ℝ → ℂ} (hG : ∀
     MemLp (glu a r n G) 2 ((volume : Measure ℝ).restrict (Ro a r)) := by
   have hI : MeasurableSet (Ro a r) := measurableSet_Ico
   have h1 : MemLp (fun x => ∑ m ∈ Finset.Ico (0 : ℤ) (2 ^ n), (cS a r n m).indicator (G (wd n m)) x) 2
-      ((volume : Measure ℝ).restrict (Ro a r)) := memLp_finsetSum _ fun m _ => (hG (wd n m)).indicator (cS_meas a r n m)
+      ((volume : Measure ℝ).restrict (Ro a r)) := memLp_finsetSum _ fun m _ => (hG (wd n m)).indicator (cS_meas a r n m).nullMeasurableSet
   refine (memLp_congr_ae ?_).1 h1
   filter_upwards [ae_restrict_mem hI] with x hx
   have h2 : gi a r n x ∈ Finset.Ico (0 : ℤ) (2 ^ n) := root_index hr n hx

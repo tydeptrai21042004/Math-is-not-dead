@@ -230,13 +230,13 @@ theorem shift_linear {d : ℕ} (ζ : Fin d → ℝ) (a b c : ℤ)
 theorem shift_bound_linear {d : ℕ} (a b c : ℤ) (n m p : Fin d → ℤ)
     (A B C : ℝ) (hn : progressionShiftBound n A) (hm : progressionShiftBound m B)
     (hp : progressionShiftBound p C) :
-    progressionShiftBound (fun j => a*n j+b*m j+c*p j) (|(a:ℝ)|*A+|(b:ℝ)|*B+|(c:ℝ)|*C) := by
+    progressionShiftBound (fun j => a*n j+b*m j+c*p j) (|(a:ℝ)| *A+|(b:ℝ)| *B+|(c:ℝ)| *C) := by
   intro j
   push_cast
   calc
     _ ≤ |(a:ℝ)*(n j:ℝ)+(b:ℝ)*(m j:ℝ)|+|(c:ℝ)*(p j:ℝ)| := abs_add_le _ _
     _ ≤ (|(a:ℝ)*(n j:ℝ)|+|(b:ℝ)*(m j:ℝ)|)+|(c:ℝ)*(p j:ℝ)| := add_le_add_left (abs_add_le _ _) _
-    _ = |(a:ℝ)|*|(n j:ℝ)|+|(b:ℝ)|*|(m j:ℝ)|+|(c:ℝ)|*|(p j:ℝ)| := by simp only [abs_mul]
+    _ = |(a:ℝ)| *|(n j:ℝ)|+|(b:ℝ)| *|(m j:ℝ)|+|(c:ℝ)| *|(p j:ℝ)| := by simp only [abs_mul]
     _ ≤ _ := by
       gcongr
       · exact hn j
@@ -287,19 +287,19 @@ theorem localize_third {d : ℕ} (ζ : Fin d → ℝ) (a b c : ℤ)
 /-- A convenient explicit reserve for the third-coordinate error. -/
 theorem third_error_bound (a b c : ℤ) (hc : c ≠ 0)
     (u v e U V W : ℝ) (hu : |u| ≤ U) (hv : |v| ≤ V) (he : |e| ≤ W) :
-    |(e-(a:ℝ)*u-(b:ℝ)*v)/(c:ℝ)| ≤ W+|(a:ℝ)|*U+|(b:ℝ)|*V := by
+    |(e-(a:ℝ)*u-(b:ℝ)*v)/(c:ℝ)| ≤ W+|(a:ℝ)| *U+|(b:ℝ)| *V := by
   have hc1 : (1:ℝ) ≤ |(c:ℝ)| := by
     have h : (1:ℤ) ≤ |c| := by omega
     exact_mod_cast h
-  have hnum : |e-(a:ℝ)*u-(b:ℝ)*v| ≤ W+|(a:ℝ)|*U+|(b:ℝ)|*V := by
+  have hnum : |e-(a:ℝ)*u-(b:ℝ)*v| ≤ W+|(a:ℝ)| *U+|(b:ℝ)| *V := by
     calc
       _ ≤ |e-(a:ℝ)*u|+|(b:ℝ)*v| := compat_abs_sub_le _ _
       _ ≤ (|e|+|(a:ℝ)*u|)+|(b:ℝ)*v| := add_le_add_left (compat_abs_sub_le _ _) _
-      _ = |e|+|(a:ℝ)|*|u|+|(b:ℝ)|*|v| := by rw [abs_mul,abs_mul]
+      _ = |e|+|(a:ℝ)| *|u|+|(b:ℝ)| *|v| := by rw [abs_mul,abs_mul]
       _ ≤ _ := by gcongr
   rw [abs_div]
   apply (div_le_iff₀ (lt_of_lt_of_le zero_lt_one hc1)).mpr
-  exact hnum.trans (by nlinarith only [hc1,show 0 ≤ W+|(a:ℝ)|*U+|(b:ℝ)|*V from
+  exact hnum.trans (by nlinarith only [hc1,show 0 ≤ W+|(a:ℝ)| *U+|(b:ℝ)| *V from
     le_trans (abs_nonneg _) hnum])
 
 /-- Quantitative local fiber theorem on the finite box witnesses. The horizontal width is 18 N1 + 18 N2 + 36 B,
@@ -335,7 +335,7 @@ theorem localize_third_bounded {d : ℕ} (ζ : Fin d → ℝ) (a b c : ℤ)
     norm_num at hlin
     have hlin' : |(a:ℝ)*(n j:ℝ)+(b:ℝ)*(m j:ℝ)+6*(p j:ℝ)| ≤ 3*N1+3*N2+6*N3 := by
       exact hlin.trans (by gcongr)
-    change |(t:ℝ)|*|(a:ℝ)*(n j:ℝ)+(b:ℝ)*(m j:ℝ)+6*(p j:ℝ)| ≤ _
+    change |(t:ℝ)| *|(a:ℝ)*(n j:ℝ)+(b:ℝ)*(m j:ℝ)+6*(p j:ℝ)| ≤ _
     calc
       _ ≤ 6*(3*N1+3*N2+6*N3) := mul_le_mul ht hlin' (abs_nonneg _) (by norm_num)
       _ = _ := by ring
@@ -3269,7 +3269,7 @@ theorem progression_application_pair_unique {d : ℕ} (D : ProgressionFamily d)
         rw [abs_mul]
         norm_num <;> linarith
       calc
-        |(n x:ℝ)| = |(6:ℝ)*(m:ℝ)|*|(u x:ℝ)-(v x:ℝ)| := by simp [n,Int.cast_mul,Int.cast_sub,abs_mul,mul_assoc]
+        |(n x:ℝ)| = |(6:ℝ)*(m:ℝ)| *|(u x:ℝ)-(v x:ℝ)| := by simp [n,Int.cast_mul,Int.cast_sub,abs_mul,mul_assoc]
         _ ≤ 36*(2*D.B) := mul_le_mul hm6 hdiff (abs_nonneg _) (by norm_num)
         _ ≤ D.Q := by linarith [H.shift_margin]
     let c : ℝ := (k.val:ℝ)-(l.val:ℝ)

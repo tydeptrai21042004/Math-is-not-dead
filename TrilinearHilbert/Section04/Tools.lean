@@ -339,6 +339,7 @@ theorem iterated_sample_lower_bound
     mul_le_mul_of_nonneg_right hjM he
   linarith
 
+open MeasureTheory in
 /-- The sample propagation lemma discharges the repeated-sample premise
 in the Plancherel return obstruction. -/
 theorem return_bound_from_iterated_samples
@@ -450,7 +451,8 @@ theorem fourier_error {X E : Type*} [MeasurableSpace X] (μ : Measure X)
     _ ≤ ∫ x, ‖F x*χ ξ x-G x*χ ξ x‖ ∂μ := norm_integral_le_integral_norm _
     _ = ∫ x, ‖F x-G x‖ ∂μ := by
       apply integral_congr_ae
-      exact Filter.Eventually.of_forall (fun x => by rw [← sub_mul,norm_mul,hχ x,mul_one])
+      exact Filter.Eventually.of_forall (fun x => by
+        simp only [← sub_mul,norm_mul,hχ x,mul_one])
     _ ≤ e := he
 
 /-- A pointwise character-difference bound yields Fourier Lipschitz
@@ -473,6 +475,7 @@ theorem fourier_lipschitz {X E : Type*} [MeasurableSpace X] [MetricSpace E]
     _ ≤ ∫ x, (‖F x‖*w x)*dist ξ η ∂μ := by
       apply integral_mono hf hg
       intro x
+      change ‖F x*χ ξ x-F x*χ η x‖ ≤ (‖F x‖*w x)*dist ξ η
       rw [← mul_sub,norm_mul,mul_assoc]
       exact mul_le_mul_of_nonneg_left (hc ξ η x) (norm_nonneg _)
     _ = (∫ x, ‖F x‖*w x ∂μ)*dist ξ η := by rw [integral_mul_const]
@@ -576,7 +579,7 @@ theorem return_span {X E : Type*} [AddCommGroup X] [Module ℝ X]
 
 /-- Twice the effective ordinary quadratic form in the paper's fast/slow
 splitting, evaluated on two vectors. -/
-def effectivePair {E : Type*} [AddCommGroup E] [Module ℝ E]
+noncomputable def effectivePair {E : Type*} [AddCommGroup E] [Module ℝ E]
     (C : E →ₗ[ℝ] E →ₗ[ℝ] ℝ) (q : ℝ) (fz sz fh sh : E) : ℝ :=
   2*q + (C (fz+sz) (fh+sh)+C (fh+sh) (fz+sz))/2 +
     (C fz sh-C sh fz)/2 + (C fh sz-C sz fh)/2
@@ -744,7 +747,9 @@ theorem floor_bin (q : ℕ) (hq : 0 < q) (x : ℝ) :
   let f := x-(Int.floor x:ℝ)
   let k := Int.floor (f*(q:ℝ))
   have hf0 : 0 ≤ f := sub_nonneg.mpr (Int.floor_le x)
-  have hf1 : f < 1 := by dsimp [f]; linarith [Int.lt_floor_add_one x]
+  have hf1 : f < 1 := by
+    change x-(Int.floor x:ℝ) < 1
+    linarith [Int.lt_floor_add_one x]
   have hqr : (0:ℝ) < q := by exact_mod_cast hq
   have hk0 : 0 ≤ k := by
     apply Int.le_floor.mpr
@@ -960,7 +965,7 @@ theorem cramer_ratio_l1 {I : Type*} [Fintype I]
     _ ≤ ∑ _i : I, M := by
       apply Finset.sum_le_sum
       intro i _
-      have h1 : |(d : ℝ)|*|c i| = |(num i : ℝ)| := by rw [← abs_mul, hc]
+      have h1 : |(d : ℝ)| *|c i| = |(num i : ℝ)| := by rw [← abs_mul, hc]
       have h2 := mul_le_mul_of_nonneg_right hd' (abs_nonneg (c i))
       rw [one_mul, h1] at h2
       exact h2.trans (hnum i)
@@ -1059,9 +1064,11 @@ theorem clear_vector_denominators {I : Type*} [Fintype I] [DecidableEq I]
   constructor
   · push_cast
     rw [← her]
-    field_simp [hqi] <;> ring
-  · push_cast
-    rw [abs_mul, abs_of_nonneg (Nat.cast_nonneg _)]
+    push_cast
+    field_simp
+  · have hP : (0:ℝ) ≤ (↑(∏ j ∈ Finset.univ.erase i, q j) : ℝ) := Nat.cast_nonneg _
+    change |((p i * (↑(∏ j ∈ Finset.univ.erase i, q j) : ℤ) : ℤ) : ℝ)| ≤ _
+    rw [Int.cast_mul, abs_mul, Int.cast_natCast, abs_of_nonneg hP]
     calc
       _ ≤ (H : ℝ)*(↑(∏ j ∈ Finset.univ.erase i, q j) : ℝ) :=
         mul_le_mul_of_nonneg_right (hp i) (Nat.cast_nonneg _)
@@ -1070,7 +1077,8 @@ theorem clear_vector_denominators {I : Type*} [Fintype I] [DecidableEq I]
         push_cast
         exact Finset.prod_le_prod₀ (fun j _ => Nat.cast_nonneg _) (fun j _ => by exact_mod_cast hqH j)
       _ = (H : ℝ)^(Fintype.card I) := by
-        have hh : (Finset.univ.erase i).card + 1 = Fintype.card I := by simp
+        have hh : (Finset.univ.erase i).card + 1 = Fintype.card I :=
+          Finset.card_erase_add_one (Finset.mem_univ i)
         rw [Finset.prod_const, ← hh, pow_succ, mul_comm]
 
 /-- Real coefficients solving an integer linear system have integer Cramer
@@ -1433,7 +1441,7 @@ def modeDerivative (lam γ shift x : ℝ) : ℝ := 2*lam*x+γ+shift
 
 theorem affine_derivative_variation (lam γ shift x y R : ℝ)
     (hxy : |x-y| ≤ R) :
-    |modeDerivative lam γ shift x-modeDerivative lam γ shift y| ≤ 2*|lam|*R := by
+    |modeDerivative lam γ shift x-modeDerivative lam γ shift y| ≤ 2*|lam| *R := by
   have he : modeDerivative lam γ shift x-modeDerivative lam γ shift y = 2*lam*(x-y) := by
     unfold modeDerivative; ring
   rw [he, abs_mul, abs_mul, abs_of_nonneg (by norm_num : (0:ℝ) ≤ 2)]
@@ -1443,7 +1451,7 @@ theorem affine_derivative_variation (lam γ shift x y R : ℝ)
 oscillation bound then makes it large everywhere on the cell. -/
 theorem derivative_uniform_lower (lam γ shift x y R A : ℝ)
     (hxy : |x-y| ≤ R) (hlarge : A < |modeDerivative lam γ shift y|)
-    (hsmall : 2*|lam|*R ≤ A/2) : A/2 < |modeDerivative lam γ shift x| := by
+    (hsmall : 2*|lam| *R ≤ A/2) : A/2 < |modeDerivative lam γ shift x| := by
   have hv := (affine_derivative_variation lam γ shift x y R hxy).trans hsmall
   have he : modeDerivative lam γ shift y = modeDerivative lam γ shift x -
     (modeDerivative lam γ shift x-modeDerivative lam γ shift y) := by ring
@@ -1607,6 +1615,8 @@ theorem small_slope_oscillatory_bound (F e err : ℝ → ℂ) (a b A K : ℝ)
     calc
       _ ≤ A := hK
       _ = 1/A*A^2 := by field_simp [ne_of_gt hA]
+  have h3 : 3/A = 2*(1/A)+1/A := by ring
+  rw [h3]
   linarith
 
 end TrilinearHilbert
@@ -1687,7 +1697,7 @@ open scoped BigOperators
 /-- If the number of coefficient choices exceeds the number of encoded
 sums, and the encoding distinguishes different vector sums, then a
 bounded nonzero integer relation exists. -/
-theorem integer_relation_from_box {I J F : Type*} [Fintype I] [Fintype F]
+theorem integer_relation_from_box {I J F : Type*} [Fintype I] [DecidableEq I] [Fintype F]
     (K : ℕ) (v : I → J → ℤ) (enc : (I → Fin (K+1)) → F)
     (hcard : Fintype.card F < Fintype.card (I → Fin (K+1)))
     (henc : ∀ a b, enc a = enc b → ∀ j,
@@ -1751,7 +1761,11 @@ theorem integer_box_dependence (d M : ℕ)
           have h := (a i).isLt
           omega
         exact mul_le_mul hki (hv i j) (abs_nonneg _) (by positivity)
-      _ = (B:ℤ) := by simp [B, mul_assoc]
+      _ = (B:ℤ) := by
+        rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+        dsimp only [B]
+        push_cast
+        ring
   have hnonneg (a : Fin (d+1) → Fin (K+1)) (j : Fin d) :
       0 ≤ S a j + (B:ℤ) := by
     have h := (abs_le.mp (hb a j)).1
@@ -1776,7 +1790,7 @@ theorem integer_box_dependence (d M : ℕ)
   have hstrict : (2*B+1)^d < (K+1)^(d+1) := by
     calc
       _ ≤ (A*(K+1))^d := hp
-      _ = K*(K+1)^d := by rw [mul_pow]; rfl
+      _ = K*(K+1)^d := by rw [mul_pow]
       _ < (K+1)*(K+1)^d := by
         gcongr <;> omega
       _ = _ := by rw [pow_succ]; ac_rfl

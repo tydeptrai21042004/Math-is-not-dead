@@ -151,7 +151,10 @@ theorem maximal_mono (f g : ℝ → ℝ≥0∞) (h : ∀ x, f x ≤ g x) (y : �
   calc
     _ ≤ (ENNReal.ofReal (b-a))⁻¹ * ∫⁻ x in Icc a b, g x :=
       _root_.mul_le_mul_right (lintegral_mono h) _
-    _ ≤ _ := le_sSup ⟨a,b,hab,hay,hyb,rfl⟩
+    _ ≤ hlMaximal g y := by
+      unfold hlMaximal
+      refine le_sSup ?_
+      exact ⟨a,b,hab,hay,hyb,rfl⟩
 
 /-- An exact Tonelli step used at each of the two inner exponents. -/
 theorem weighted_power_tonelli {X : Type*} [MeasurableSpace X]
@@ -328,7 +331,7 @@ attribute [local instance] Classical.propDecidable
 theorem average_one (a b : ℝ) (hab : a < b) :
     intervalAverage (fun _ => 1) a b = 1 := by
   unfold intervalAverage
-  rw [lintegral_const, Measure.restrict_apply_univ, Real.volume_Icc, mul_one]
+  rw [lintegral_const, Measure.restrict_apply_univ, Real.volume_Icc, one_mul]
   exact ENNReal.inv_mul_cancel (ENNReal.ofReal_pos.mpr (sub_pos.mpr hab)).ne'
     ENNReal.ofReal_ne_top
 
@@ -345,6 +348,7 @@ theorem one_ap (p : ℝ) (hp : 1 < p) : ApWeight p (fun _ => 1) := by
     intro z hz
     obtain ⟨a,b,hab,rfl⟩ := hz
     simp only [ENNReal.one_rpow, average_one a b hab, mul_one]
+    exact le_rfl
 
 /-- Countably many rational intervals, using zero for an invalid interval. -/
 noncomputable def ratMaximal (f : ℝ → ℝ≥0∞) (y : ℝ) : ℝ≥0∞ :=
@@ -529,7 +533,8 @@ theorem lemma_7_1 (r s t : ℝ)
     (magnitude_measurable ν t _ (hM.comp hassoc))
     (magnitude_measurable ν t _ (hg.comp hassoc))
   exact hbound X W μ ν v g hv (fun ξ w => hg.comp
-    (measurable_id.prodMk measurable_const)) hinner houter
+    (measurable_id.prodMk measurable_const :
+      Measurable (fun y : ℝ => (y, ((ξ, w) : X × W))))) hinner houter
 
 end TrilinearHilbert
 
@@ -591,13 +596,13 @@ theorem finite_cover {ι : Type*} [DecidableEq ι]
     · intro i hi k hk hik
       change i ∈ insert j G at hi
       change k ∈ insert j G at hk
-      rcases Finset.mem_insert.mp hi with rfl | hi
-      · rcases Finset.mem_insert.mp hk with rfl | hk
+      rcases Finset.mem_insert.mp hi with rfl | hi'
+      · rcases Finset.mem_insert.mp hk with rfl | hk'
         · exact (hik rfl).elim
-        · exact (Finset.mem_filter.mp (hGR hk)).2
-      · rcases Finset.mem_insert.mp hk with rfl | hk
-        · exact (Finset.mem_filter.mp (hGR hi)).2.symm
-        · exact hd hi hk hik
+        · exact (Finset.mem_filter.mp (hGR hk')).2
+      · rcases Finset.mem_insert.mp hk with rfl | hk'
+        · exact (Finset.mem_filter.mp (hGR hi')).2.symm
+        · exact hd hi' hk' hik
     · intro x hx
       simp only [mem_iUnion] at hx ⊢
       obtain ⟨i,hi,hxi⟩ := hx
@@ -676,7 +681,8 @@ theorem level_union (f : ℝ → ℝ≥0∞) (lam : ℝ≥0∞) :
     apply lt_of_lt_of_le i.2.2
     have h := le_iSup (fun ab : ℚ × ℚ => if (ab.1 : ℝ) < (ab.2 : ℝ) ∧
       x ∈ Icc (ab.1 : ℝ) (ab.2 : ℝ) then intervalAverage f (ab.1 : ℝ) (ab.2 : ℝ) else 0) i.1
-    simpa only [if_pos ⟨i.2.1,hi⟩] using h
+    have hc : (i.1.1 : ℝ) < (i.1.2 : ℝ) ∧ x ∈ Icc (i.1.1 : ℝ) (i.1.2 : ℝ) := ⟨i.2.1,hi⟩
+    exact (le_of_eq (if_pos hc).symm).trans h
 
 /-- Continuity from below via the directed family of all finite
 subunions. This also covers an empty high-average family. -/
@@ -703,6 +709,9 @@ theorem measure_countable_union {ι : Type*} [Countable ι]
 theorem weak11 (f : ℝ → ℝ≥0∞) (lam : ℝ≥0∞) (hlam : lam ≠ 0) (hlamf : lam ≠ ⊤) :
     volume {x | lam < hlMaximal f x} ≤ 3 * lam⁻¹ * ∫⁻ x, f x := by
   classical
+  haveI : Countable (highRat f lam) := by
+    unfold highRat
+    infer_instance
   rw [level_union, measure_countable_union _ (fun _ => measurableSet_Icc)]
   apply iSup_le
   intro F
@@ -803,7 +812,8 @@ theorem strong_bounded (p : ℝ) (hp : 1 < p) (f : ℝ → ℝ≥0∞)
   have hF : Measurable F := (maximal_measurable f).ennreal_toReal
   have hG : Measurable G := measurable_const.mul hf.ennreal_toReal
   have hFp (x : ℝ) : ENNReal.ofReal (F x^p) = (hlMaximal f x)^p := by
-    rw [ENNReal.ofReal_rpow_of_nonneg ENNReal.toReal_nonneg (by linarith : 0 ≤ p), ENNReal.ofReal_toReal (hFtop x)]
+    change ENNReal.ofReal ((hlMaximal f x).toReal^p) = _
+    rw [← ENNReal.ofReal_rpow_of_nonneg ENNReal.toReal_nonneg (by linarith : 0 ≤ p), ENNReal.ofReal_toReal (hFtop x)]
   have hFlevel (t : ℝ) (ht : 0 < t) : {x | t < F x} = {x | ENNReal.ofReal t < hlMaximal f x} := by
     ext x; change t < (hlMaximal f x).toReal ↔ ENNReal.ofReal t < hlMaximal f x
     calc
@@ -841,12 +851,13 @@ theorem strong_bounded (p : ℝ) (hp : 1 < p) (f : ℝ → ℝ≥0∞)
     rw [he] at hGcake
     rw [hGcake,← mul_assoc,ENNReal.inv_mul_cancel (ENNReal.ofReal_pos.mpr (sub_pos.mpr hp)).ne' ENNReal.ofReal_ne_top,one_mul]
   have hpow (x : ℝ) : f x * ENNReal.ofReal (G x^(p-1)) = (2:ℝ≥0∞)^(p-1) * (f x)^p := by
-    have he : ENNReal.ofReal (G x) = 2*f x := by
-      dsimp [G]; rw [ENNReal.ofReal_mul (by norm_num : 0 ≤ (2:ℝ)),ENNReal.ofReal_toReal (hftop x)]; norm_num
-    rw [ENNReal.ofReal_rpow_of_nonneg (by dsimp [G]; positivity) (by linarith : 0 ≤ p-1),he,
+    have he : ENNReal.ofReal (2*(f x).toReal) = 2*f x := by
+      rw [ENNReal.ofReal_mul (by norm_num : 0 ≤ (2:ℝ)),ENNReal.ofReal_toReal (hftop x)]; norm_num
+    change f x * ENNReal.ofReal ((2*(f x).toReal)^(p-1)) = _
+    rw [← ENNReal.ofReal_rpow_of_nonneg (by positivity) (by linarith : 0 ≤ p-1),he,
       ENNReal.mul_rpow_of_nonneg _ _ (by linarith : 0 ≤ p-1)]
     calc
-      _ = (2:ℝ≥0∞)^(p-1) * ((f x)^1*(f x)^(p-1)) := by simp [mul_assoc,mul_left_comm,mul_comm]
+      _ = (2:ℝ≥0∞)^(p-1) * ((f x)^(1:ℝ)*(f x)^(p-1)) := by simp [mul_assoc,mul_left_comm,mul_comm]
       _ = _ := by rw [← ENNReal.rpow_add_of_nonneg _ _ (by norm_num : 0 ≤ (1:ℝ)) (by linarith : 0 ≤ p-1)]; congr 2; ring
   calc
     _ = ENNReal.ofReal p * ∫⁻ t in Ioi (0:ℝ), volume {x | t < F x} * ENNReal.ofReal (t^(p-1)) := by
@@ -859,8 +870,10 @@ theorem strong_bounded (p : ℝ) (hp : 1 < p) (f : ℝ → ℝ≥0∞)
     _ = ENNReal.ofReal p * (6 * ((ENNReal.ofReal (p-1))⁻¹ * ∫⁻ x, ENNReal.ofReal (G x^(p-1)) ∂μ)) := by
       rw [lintegral_const_mul' _ _ (by norm_num : (6:ℝ≥0∞) ≠ ⊤),hGint]
     _ = _ := by
-      rw [show μ = volume.withDensity f from rfl, lintegral_withDensity_eq_lintegral_mul volume hf
-        (ENNReal.measurable_ofReal.comp (hG.pow_const _))]
+      have hGm : Measurable (fun x => ENNReal.ofReal (G x^(p-1))) :=
+        ENNReal.measurable_ofReal.comp (hG.pow_const _)
+      rw [show μ = volume.withDensity f from rfl,
+        lintegral_withDensity_eq_lintegral_mul volume hf hGm]
       simp only [Pi.mul_apply,hpow]
       rw [lintegral_const_mul _ (hf.pow_const _)]
       ac_rfl
@@ -885,7 +898,11 @@ theorem maximal_iSup (g : ℕ → ℝ → ℝ≥0∞) (hg : ∀ n, Measurable (g
     rw [lintegral_iSup hg hm, ENNReal.mul_iSup]
     apply iSup_le
     intro n
-    exact le_trans (le_sSup ⟨a,b,hab,ha,hb,rfl⟩) (le_iSup _ n)
+    have h : (ENNReal.ofReal (b-a))⁻¹ * ∫⁻ y in Icc a b, g n y ≤ hlMaximal (g n) x := by
+      unfold hlMaximal
+      refine le_sSup ?_
+      exact ⟨a,b,hab,ha,hb,rfl⟩
+    exact h.trans (le_iSup (fun k => hlMaximal (g k) x) n)
   · apply iSup_le
     intro n
     exact maximal_mono _ _ (fun y => le_iSup (fun k => g k y) n) x
@@ -918,7 +935,7 @@ theorem trunc_sup (a : ℝ≥0∞) : (⨆ n : ℕ, min a (n:ℝ≥0∞)) = a := 
     refine ⟨n,?_⟩
     calc
       S = ENNReal.ofReal S.toReal := (ENNReal.ofReal_toReal hS).symm
-      _ < ENNReal.ofReal (n:ℝ) := (ENNReal.ofReal_lt_ofReal_iff_of_nonneg (Nat.cast_nonneg _)).2 hn
+      _ < ENNReal.ofReal (n:ℝ) := (ENNReal.ofReal_lt_ofReal_iff_of_nonneg ENNReal.toReal_nonneg).2 hn
       _ = (n:ℝ≥0∞) := by simp
   obtain ⟨n,hn⟩ := hex
   exact (not_lt_of_ge (le_iSup (fun k : ℕ => min a (k:ℝ≥0∞)) n)) (lt_min h hn)
@@ -984,7 +1001,7 @@ so the constant is linear in the lag.
 -/
 
 namespace TrilinearHilbert
-open scoped BigOperators RealInnerProductSpace
+open scoped BigOperators InnerProductSpace RealInnerProductSpace
 
 /-- Exact telescoping of shifted elementary energy increments. -/
 theorem shifted_energy (E : ℕ → ℝ) (b N : ℕ) :
@@ -1055,7 +1072,7 @@ theorem complex_submodule_rolling {X : Type*} [NormedAddCommGroup X]
     change (inner ℂ ((V n).starProjection u) v).re = (inner ℂ u ((V n).starProjection v)).re
     rw [starProjection_symmetric]
   · intro n u
-    exact (V n).starProjection_mem_subspace_eq_self ((V n).starProjection_apply_mem u)
+    exact Submodule.starProjection_eq_self_iff.mpr ((V n).starProjection_apply_mem u)
   · intro a b hab u
     exact starProjection_nested (V a) (V b) (hV hab) u
   · exact hS
@@ -1128,8 +1145,7 @@ theorem side_prefix_telescoping {X : Type*} [AddCommGroup X]
   induction n with
   | zero => simp
   | succ n ih =>
-    rw [Finset.sum_range_succ, ← add_assoc, ← ih]
-    rw [Nat.add_succ]
+    rw [Finset.sum_range_succ, show b+(n+1) = b+n+1 from rfl, ← add_assoc (W b), ← ih]
     abel
 
 /-- A selector for independent Rademacher position and band indices. The Kronecker covariance is the result of
@@ -1403,7 +1419,7 @@ theorem event_rank_strict {E : Type*} (edge : E → E → Prop) (C : ℕ)
     by_contra hn
     have hmin : r ≤ r-1 := by
       dsimp [r, eventRank]
-      exact Nat.find_min' _ hn
+      exact Nat.find_min' (show ∃ n, ¬ chainColoringChain edge n u from ⟨C,hC u⟩) hn
     omega
   have hv : chainColoringChain edge r v := by
     have he : r = (r-1)+1 := by omega
@@ -1413,12 +1429,12 @@ theorem event_rank_strict {E : Type*} (edge : E → E → Prop) (C : ℕ)
   have hv' := chain_downward edge (eventRank edge C hC v) r hle v hv
   have hn : ¬ chainColoringChain edge (eventRank edge C hC v) v := by
     unfold eventRank
-    exact Nat.find_spec _
+    exact Nat.find_spec (show ∃ n, ¬ chainColoringChain edge n v from ⟨C,hC v⟩)
   exact hn hv'
 
 /-- Sum color-class energy bounds with no factor depending on the number
 of events. Each event belongs to exactly one class. -/
-theorem color_energy_sum {E G : Type*} [Fintype E] [Fintype G]
+theorem color_energy_sum {E G : Type*} [Fintype E] [Fintype G] [DecidableEq G]
     (color : E → G) (energy : E → ℝ) (B : ℝ)
     (h : ∀ g, (∑ e, if color e = g then energy e else 0) ≤ B) :
     (∑ e, energy e) ≤ (Fintype.card G : ℝ)*B := by

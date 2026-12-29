@@ -185,7 +185,7 @@ theorem bins_in_interval {R c : ℝ} (hR : 1 ≤ R) (hc : 0 < c) (T : Finset ℝ
     (Int.floor_le_floor (by linarith : Real.logb 2 c ≤ Real.logb 2 c + Real.logb 2 R)).trans
       (Int.le_add_one le_rfl)
   have h1 := card_le_card hsub
-  have h2 := Int.card_Icc_of_le hle
+  have h2 := Int.card_Icc_of_le _ _ hle
   have h3 : (((Icc (bin c) ⌊Real.logb 2 c + Real.logb 2 R⌋).card : ℤ) : ℝ) =
       ((⌊Real.logb 2 c + Real.logb 2 R⌋ : ℤ) : ℝ) + 1 - ((bin c : ℤ) : ℝ) := by
     rw [h2]
@@ -362,14 +362,15 @@ theorem geom_tail (N : Finset ℤ) {B : ℝ} (hB : 0 < B) :
       have hk : (0 : ℝ) < 2 ^ φ n := by positivity
       calc q n ≤ q n0 / 2 ^ φ n := h2
         _ ≤ B / 2 ^ φ n := div_le_div_of_nonneg_right hn0 hk.le
-        _ = B * (1 / 2 : ℝ) ^ φ n := by ring
+        _ = B * (1 / 2 : ℝ) ^ φ n := by rw [div_pow, one_pow]; ring
     set M := (T.image φ).sup id + 1
     have hsub : T.image φ ⊆ range M := by
       intro k hk
       exact mem_range.mpr (Nat.lt_succ_of_le (le_sup (f := id) hk))
     calc ∑ n ∈ T, q n ≤ ∑ n ∈ T, B * (1 / 2 : ℝ) ^ φ n := sum_le_sum h1
       _ = ∑ k ∈ T.image φ, B * (1 / 2 : ℝ) ^ k :=
-          (sum_image fun n hn m hm h => offset_inj hmin hn hm h).symm
+          (sum_image (f := fun k => B * (1 / 2 : ℝ) ^ k)
+            fun n hn m hm h => offset_inj hmin hn hm h).symm
       _ ≤ ∑ k ∈ range M, B * (1 / 2 : ℝ) ^ k :=
           sum_le_sum_of_subset_of_nonneg hsub fun k _ _ => mul_nonneg hB.le (by positivity)
       _ = B * (2 - 2 * (1 / 2 : ℝ) ^ M) := by rw [← mul_sum, geo_half]
@@ -995,8 +996,8 @@ theorem resonant_fourth_mass (s : Finset ℤ) (w : ℤ → ℝ)
       split_ifs <;> linarith
   have hpair (a b : ℤ) (ha : a ∈ s) (hb : b ∈ s) :
       (∑ c ∈ s, ∑ d ∈ s,
-        (if c=a ∧ d=b then w a*w b else 0) +
-        (if c=b ∧ d=a then w a*w b else 0)) = 2*(w a*w b) := by
+        ((if c=a ∧ d=b then w a*w b else 0) +
+        (if c=b ∧ d=a then w a*w b else 0))) = 2*(w a*w b) := by
     have hsingle (u v : ℤ) (hu : u ∈ s) (hv : v ∈ s) :
         (∑ c ∈ s, ∑ d ∈ s, if c=u ∧ d=v then w a*w b else 0) = w a*w b := by
       rw [Finset.sum_eq_single u]
@@ -1017,8 +1018,8 @@ theorem resonant_fourth_mass (s : Finset ℤ) (w : ℤ → ℝ)
 
   calc
     _ ≤ ∑ a ∈ s, ∑ b ∈ s, ∑ c ∈ s, ∑ d ∈ s,
-        (if c=a ∧ d=b then w a*w b else 0) +
-        (if c=b ∧ d=a then w a*w b else 0) := by
+        ((if c=a ∧ d=b then w a*w b else 0) +
+        (if c=b ∧ d=a then w a*w b else 0)) := by
       exact Finset.sum_le_sum (fun a ha => Finset.sum_le_sum (fun b hb =>
         Finset.sum_le_sum (fun c _ => Finset.sum_le_sum (fun d _ => hpoint a b c d ha hb))))
     _ = ∑ a ∈ s, ∑ b ∈ s, 2*(w a*w b) := by
@@ -1069,7 +1070,8 @@ theorem complex_fourth_mass (s : Finset ℤ) (f : ℤ → ℂ) :
     apply Finset.sum_congr rfl
     intro d _
     split_ifs with h
-    · rw [resonant_complex_product f a b c d h] <;> simp
+    · rw [resonant_complex_product f a b c d h]
+      norm_cast
     · rfl
   rw [he]
   exact resonant_fourth_mass s (fun a => ‖f a‖^2) (by intro a ha; positivity)
@@ -1117,17 +1119,18 @@ theorem separated_net (S : Finset ℝ) (W : ℝ) (hW : 0 ≤ W) :
         · exact Finset.mem_insert_self _ _
         · exact Finset.mem_insert_of_mem (hPS hx)
       · intro x hx
-        rcases Finset.mem_insert.mp hx with rfl | hx
-        · exact ⟨a, Finset.mem_insert_self _ _, by simpa using hW⟩
+        rcases Finset.mem_insert.mp hx with hxa | hx
+        · exact ⟨a, Finset.mem_insert_self _ _, by simpa [hxa] using hW⟩
         · obtain ⟨y, hy, hxy⟩ := hc x hx
           exact ⟨y, Finset.mem_insert_of_mem hy, hxy⟩
       · intro x hx y hy hne
-        rcases Finset.mem_insert.mp hx with rfl | hx
-        · rcases Finset.mem_insert.mp hy with rfl | hy
-          · exact (hne rfl).elim
-          · exact lt_of_not_ge (fun hh => h ⟨y, hy, hh⟩)
-        · rcases Finset.mem_insert.mp hy with rfl | hy
-          · rw [abs_sub_comm]
+        rcases Finset.mem_insert.mp hx with hxa | hx
+        · rcases Finset.mem_insert.mp hy with hya | hy
+          · exact (hne (hxa.trans hya.symm)).elim
+          · rw [hxa]
+            exact lt_of_not_ge (fun hh => h ⟨y, hy, hh⟩)
+        · rcases Finset.mem_insert.mp hy with hya | hy
+          · rw [hya, abs_sub_comm]
             exact lt_of_not_ge (fun hh => h ⟨x, hx, hh⟩)
           · exact hs x hx y hy hne
 

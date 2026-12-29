@@ -356,7 +356,7 @@ theorem maxM_iSup {g : ℕ → ℝ → ℝ≥0∞} (hg : ∀ n, Measurable (g n)
 /-- **The strong type estimate** for the maximal function of a measure; the constant depends on `p` only. -/
 theorem strongM (hμ : Fat μ) {p : ℝ} (hp : 1 < p) (hf : Measurable f) : ∫⁻ x, maxM μ f x ^ p ∂μ ≤ strongMaximalConstant p * ∫⁻ x, f x ^ p ∂μ := by
   have p0 : 0 < p := by linarith
-  obtain ⟨g, hg⟩ : ∃ g : ℕ → ℝ → ℝ≥0∞, g = fun n x => min (f x) (n : ℝ≥0∞) := ⟨_, rfl⟩
+  obtain ⟨g, hg⟩ : ∃ g : ℕ → ℝ → ℝ≥0∞, g = fun (n : ℕ) x => min (f x) (n : ℝ≥0∞) := ⟨_, rfl⟩
   have gm : ∀ n, Measurable (g n) := fun n => by
     rw [hg]
     exact hf.min measurable_const
@@ -442,7 +442,8 @@ theorem fat_wt {w : ℝ → ℝ≥0∞} (hw : Measurable w) (h0 : ∀ᵐ y ∂(v
 theorem avg_quot {w f : ℝ → ℝ≥0∞} (hw : Measurable w) (h0 : ∀ᵐ y ∂(volume : Measure ℝ), 0 < w y ∧ w y < ⊤) (hf : Measurable f) (a b : ℝ) :
     avgM (volume.withDensity w) (fun x => f x * (w x)⁻¹) a b = (∫⁻ y in Icc a b, w y)⁻¹ * ∫⁻ y in Icc a b, f y := by
   unfold avgM
-  rw [withDensity_apply _ measurableSet_Icc, setLIntegral_withDensity_eq_setLIntegral_mul volume hw (hf.mul hw.inv) measurableSet_Icc]
+  rw [withDensity_apply _ measurableSet_Icc, setLIntegral_withDensity_eq_setLIntegral_mul volume hw
+    (show Measurable (fun x => f x * (w x)⁻¹) from hf.mul hw.inv) measurableSet_Icc]
   congr 1
   refine setLIntegral_congr_fun_ae measurableSet_Icc (h0.mono fun x hx _ => ?_)
   show w x * (f x * (w x)⁻¹) = f x
@@ -586,7 +587,8 @@ theorem max_wt {p : ℝ} {v f : ℝ → ℝ≥0∞} (hv : ApWeight p v) (hf : Me
     rfl
   have s5 := strongM fs hp (hf.mul hsm.inv)
   have s6 : ∫⁻ y, (f y * (dl p v y)⁻¹) ^ p ∂volume.withDensity (dl p v) = ∫⁻ y, f y ^ p * v y := by
-    rw [← d1 hsm ((hf.mul hsm.inv).pow_const p)]
+    rw [← d1 hsm (show Measurable (fun y => (f y * (dl p v y)⁻¹) ^ p) from
+      (hf.mul hsm.inv).pow_const p)]
     refine lintegral_congr_ae (hva.mono fun y hy => ?_)
     have hs := dl_ok (p := p) hy
     show (f y * (dl p v y)⁻¹) ^ p * dl p v y = f y ^ p * v y
@@ -1114,7 +1116,9 @@ theorem max_tsum {c : ℕ → ℝ≥0∞} {g : ℕ → ℝ → ℝ≥0∞} (hg :
   refine sSup_le ?_
   rintro z ⟨a, b, hab, ha, hb, rfl⟩
   have e : ∫⁻ x in Icc a b, ∑' n, c n * g n x = ∑' n, c n * ∫⁻ x in Icc a b, g n x := by
-    rw [lintegral_tsum fun n => (measurable_const.mul (hg n)).aemeasurable]
+    have m : ∀ n, AEMeasurable (fun x => c n * g n x) (volume.restrict (Icc a b)) :=
+      fun n => (measurable_const.mul (hg n)).aemeasurable
+    rw [lintegral_tsum m]
     exact tsum_congr fun n => lintegral_const_mul _ (hg n)
   rw [e, ← ENNReal.tsum_mul_left]
   refine ENNReal.tsum_le_tsum fun n => ?_
@@ -1197,7 +1201,8 @@ theorem rR_nm {p : ℝ} (hp : 1 ≤ p) {K : ℝ≥0∞} (K0 : K ≠ 0) (Kt : K �
   have m1 : ∀ n, Measurable fun y => (K⁻¹ ^ n * itM f n y) ^ p := fun n => (measurable_const.mul (itM_meas hf n)).pow_const p
   have h3 : ∀ n, ∫⁻ y, (K⁻¹ ^ n * itM f n y) ^ p * ω y ≤ X := fun n => by
     have e1 : ∫⁻ y, (K⁻¹ ^ n * itM f n y) ^ p * ω y = (K⁻¹ ^ n) ^ p * ∫⁻ y, itM f n y ^ p * ω y := by
-      rw [← lintegral_const_mul _ (((itM_meas hf n).pow_const p).mul hω)]
+      rw [← lintegral_const_mul _ (show Measurable (fun y => itM f n y ^ p * ω y) from
+        ((itM_meas hf n).pow_const p).mul hω)]
       refine lintegral_congr fun y => ?_
       rw [ENNReal.mul_rpow_of_nonneg _ _ p0, mul_assoc]
     rw [e1]
@@ -1207,10 +1212,15 @@ theorem rR_nm {p : ℝ} (hp : 1 ≤ p) {K : ℝ≥0∞} (K0 : K ≠ 0) (Kt : K �
     have e1 : ∀ y, (∑' n, (2 : ℝ≥0∞)⁻¹ ^ n * (K⁻¹ ^ n * itM f n y) ^ p) * ω y = ∑' n, (2 : ℝ≥0∞)⁻¹ ^ n * ((K⁻¹ ^ n * itM f n y) ^ p * ω y) := fun y => by
       rw [← ENNReal.tsum_mul_right]
       exact tsum_congr fun n => mul_assoc _ _ _
-    rw [lintegral_congr e1, lintegral_tsum fun n => (measurable_const.mul ((m1 n).mul hω)).aemeasurable]
+    have m3 : ∀ n, Measurable (fun y => (K⁻¹ ^ n * itM f n y) ^ p * ω y) :=
+      fun n => (m1 n).mul hω
+    have m4 : ∀ n : ℕ, AEMeasurable
+        (fun y => (2 : ℝ≥0∞)⁻¹ ^ n * ((K⁻¹ ^ n * itM f n y) ^ p * ω y)) volume :=
+      fun n => (measurable_const.mul (m3 n)).aemeasurable
+    rw [lintegral_congr e1, lintegral_tsum m4]
     calc ∑' n, ∫⁻ y, (2 : ℝ≥0∞)⁻¹ ^ n * ((K⁻¹ ^ n * itM f n y) ^ p * ω y) ≤ ∑' n : ℕ, (2 : ℝ≥0∞)⁻¹ ^ n * X := by
           refine ENNReal.tsum_le_tsum fun n => ?_
-          rw [lintegral_const_mul _ ((m1 n).mul hω)]
+          rw [lintegral_const_mul _ (m3 n)]
           exact mul_le_mul' le_rfl (h3 n)
       _ = 2 * X := by rw [ENNReal.tsum_mul_right, ENNReal.tsum_geometric_two]
   have m2 : Measurable fun y => (∑' n, (2 : ℝ≥0∞)⁻¹ ^ n * (K⁻¹ ^ n * itM f n y) ^ p) * ω y :=
@@ -1561,7 +1571,7 @@ theorem core_ex {p p₀ : ℝ} (hp₀ : 1 < p₀) {v u g : ℝ → ℝ≥0∞} (
     (Yt : ∫⁻ y, g y ^ p * v y ≠ ⊤) : ∫⁻ y, u y ^ p * v y ≤ cN p p₀ D ^ p * ∫⁻ y, g y ^ p * v y := by
   have p0 : 0 < p := by linarith [hv.1]
   have vm := hv.2.1
-  obtain ⟨un, hun⟩ : ∃ un : ℕ → ℝ → ℝ≥0∞, un = fun n => (Icc (-(n : ℝ)) n).indicator fun x => min (u x) (n : ℝ≥0∞) := ⟨_, rfl⟩
+  obtain ⟨un, hun⟩ : ∃ un : ℕ → ℝ → ℝ≥0∞, un = fun n : ℕ => (Icc (-(n : ℝ)) n).indicator fun x => min (u x) (n : ℝ≥0∞) := ⟨_, rfl⟩
   have um : ∀ n, Measurable (un n) := fun n => by
     rw [hun]
     exact (hu.min measurable_const).indicator measurableSet_Icc
@@ -1616,7 +1626,8 @@ theorem core_ex {p p₀ : ℝ} (hp₀ : 1 < p₀) {v u g : ℝ → ℝ≥0∞} (
     rw [← ENNReal.iSup_mul, ← rpow_iSup _ p p0]
     exact mul_le_mul' (ENNReal.rpow_le_rpow (usup y) p0.le) le_rfl
   refine (lintegral_mono h2).trans ?_
-  rw [lintegral_iSup (fun n => ((um n).pow_const p).mul vm) fun a b hab y => mul_le_mul' (ENNReal.rpow_le_rpow (umono hab y) p0.le) le_rfl]
+  rw [lintegral_iSup (fun n => (show Measurable (fun y => un n y ^ p * v y) from
+    ((um n).pow_const p).mul vm)) fun a b hab y => mul_le_mul' (ENNReal.rpow_le_rpow (umono hab y) p0.le) le_rfl]
   exact iSup_le h1
 
 /-! ### Functions which are not measurable -/

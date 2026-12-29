@@ -57,7 +57,7 @@ theorem accuracy_square_growth (A k : ℝ) (hA : 2 ≤ A) (hk : 1 ≤ k) :
     ∀ n, (accuracyTailAccuracy A k n)^2 ≤ accuracyTailAccuracy A k (n+1) := by
   intro n
   have h := Real.rpow_le_rpow_of_exponent_le (accuracy_at_least_one A k hA hk n) hA
-  change (accuracyTailAccuracy A k n)^2 ≤ Real.rpow (accuracyTailAccuracy A k n) A
+  change (accuracyTailAccuracy A k n)^2 ≤ (accuracyTailAccuracy A k n)^A
   simpa only [Real.rpow_two] using h
 
 /-- The multiplicity t = n+12 is handled without discarding it. This bound is uniform in the finite cutoff and in
@@ -89,7 +89,7 @@ theorem shifted_accuracy_tail (k : ℕ → ℝ) (c θ δ : ℝ) (m : ℕ)
   refine ⟨hsf, ?_⟩
   change (∑' n, f n) ≤ δ
   calc
-    _ ≤ ∑' n, g n := tsum_le_tsum hle hsf hg
+    _ ≤ ∑' n, g n := hsf.tsum_le_tsum hle hg
     _ = (m:ℝ)*(∑' n : ℕ, ((n:ℝ)+1)*Real.exp (-c*(k n)^θ)) := by
       simp only [g, tsum_mul_left]
     _ ≤ (m:ℝ)*(2*Real.exp (-c*(k 0)^θ)) := mul_le_mul_of_nonneg_left hb (by positivity)
@@ -97,7 +97,7 @@ theorem shifted_accuracy_tail (k : ℕ → ℝ) (c θ δ : ℝ) (m : ℕ)
       have h : 2*(m:ℝ)/δ ≤ Real.exp (c*(k 0)^θ) := by
         linarith [Real.add_one_le_exp (c*(k 0)^θ)]
       have hh := (div_le_iff₀ hδ).mp h
-      rw [Real.exp_neg]
+      rw [neg_mul, Real.exp_neg]
       calc
         _ = (2*(m:ℝ))/Real.exp (c*(k 0)^θ) := by ring
         _ ≤ δ := (div_le_iff₀ (Real.exp_pos _)).mpr (by simpa [mul_comm] using hh)
@@ -148,7 +148,7 @@ open scoped BigOperators
 
 /-- Finite row costs, indexed by their unique size segment and restart
 attempt, can be summed without paying for unused pairs of indices. -/
-theorem sum_by_owner {R K : Type*} [Fintype R] [Fintype K]
+theorem sum_by_owner {R K : Type*} [Fintype R] [Fintype K] [DecidableEq K]
     (owner : R → K) (f : R → ℝ) :
     (∑ k, ∑ r ∈ Finset.univ.filter (fun r => owner r = k), f r) = ∑ r, f r := by
   classical
@@ -183,7 +183,7 @@ theorem row_split {R : Type*} [Fintype R]
 then once per attempt, using the two independent attempt budgets. Energy is the squared L² norm of the segment
 representative, mass is
 the length-weighted square of its stopping average. -/
-theorem segment_row_bound {R A : Type*} [Fintype R] [Fintype A]
+theorem segment_row_bound {R A : Type*} [Fintype R] [Fintype A] [DecidableEq A]
     {Y : R → Type*} [∀ r, NormedAddCommGroup (Y r)]
     (owner : R → A) (anchor err : (r : R) → Y r)
     (energy mass : A → ℝ) (E M U V : ℝ)
@@ -306,7 +306,7 @@ theorem anchor_error_rows_of_pathwise_budget
 using the two independent attempt budgets. The ownership map is unique,
 so no artificial product of row and attempt counts is introduced. -/
 theorem segment_anchor_error_assembly
-    {Row Attempt : Type*} [Fintype Row] [Fintype Attempt]
+    {Row Attempt : Type*} [Fintype Row] [Fintype Attempt] [DecidableEq Attempt]
     {Y : Row → Type*} [∀ r, NormedAddCommGroup (Y r)]
     (owner : Row → Attempt)
     (anchor error : (r : Row) → Y r)
@@ -613,7 +613,7 @@ theorem synthesis_increment
     (Φ : Label → X) (c d : Label → ℂ) :
     (∑ v, c v • Φ v) - (∑ v, d v • Φ v) =
       ∑ v, (c v - d v) • Φ v := by
-  rw [Finset.sum_sub_distrib]
+  rw [← Finset.sum_sub_distrib]
   apply Finset.sum_congr rfl
   intro v hv
   simp [sub_smul]
@@ -734,7 +734,7 @@ theorem disjoint_L2_inner (μ : Measure Ω) (A B : Set Ω)
       · have hB : x ∉ B := fun h => (Set.disjoint_left.mp hd) hA h
         rw [hy hB, inner_zero_right]
       · rw [hx hA, inner_zero_left]
-    _ = 0 := integral_zero
+    _ = 0 := integral_zero _ _
 
 /-- Absent labels may be
 represented by zero columns; no global label-count bound is required. -/
@@ -858,11 +858,13 @@ theorem lp_sum_ae (μ : Measure Ω) (P : Q → Lp H 2 μ) :
     induction s using Finset.induction_on with
     | empty =>
       simp only [Finset.sum_empty]
-      exact Lp.coeFn_zero
+      exact Lp.coeFn_zero H 2 μ
     | @insert q s hq ih =>
       simp only [Finset.sum_insert hq]
       filter_upwards [Lp.coeFn_add (P q) (∑ r ∈ s, P r), ih] with x hx hy
-      rw [hx,hy]
+      rw [hx]
+      change P q x + (∑ r ∈ s, P r) x = _
+      rw [hy]
   exact h Finset.univ
 
 /-- All local refits vanish off their own cut atom simultaneously. Consequently the representative agrees with the
@@ -1141,7 +1143,7 @@ theorem weighted_cell_moment [DecidableEq C]
   have ht (x : Ω) : t (cell x) = b x := by
     unfold t
     rw [dif_pos (show ∃ y, cell y = cell x from ⟨x,rfl⟩)]
-    exact hb _ x (Classical.choose_spec _)
+    exact hb _ x (Classical.choose_spec (show ∃ y, cell y = cell x from ⟨x,rfl⟩))
   have expand (g : Ω → ℝ) :
       (∑ x, w x*g x*b x) = ∑ c : C, (∑ x, if cell x = c then w x*g x else 0)*t c := by
     simp only [Finset.sum_mul]
@@ -1206,7 +1208,7 @@ theorem compression_maximal_weighted_maximal_L2 [DecidableEq C]
     intro x _
     have h : 0 ≤ (M N x-2*f x)^2 := sq_nonneg _
     nlinarith [mul_nonneg (hw x) h]
-  simp only [Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_div] at hpoint
+  simp only [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.sum_div] at hpoint
   have h := main N
   change (∑ x, w x*(M N x)^2) ≤ 4*(∑ x, w x*(f x)^2)
   linarith
@@ -1238,7 +1240,10 @@ theorem average_moment [DecidableEq C] (cell : ℕ → Ω → C)
   by_cases hm : mass = 0
   · have hz (x : Ω) (hx : cell n x = c) : w x = 0 := by
       have hle : (if cell n x = c then w x else 0) ≤ mass :=
-        Finset.single_le_sum (fun y _ => by split_ifs <;> first | exact hw y | exact le_rfl) (Finset.mem_univ x)
+        Finset.single_le_sum (f := fun y => if cell n y = c then w y else 0)
+          (fun y _ => by
+            show (0:ℝ) ≤ if cell n y = c then w y else 0
+            split_ifs <;> first | exact hw y | exact le_rfl) (Finset.mem_univ x)
       rw [if_pos hx, hm] at hle
       exact le_antisymm hle (hw x)
     have hmom : moment = 0 := by
@@ -1302,7 +1307,7 @@ theorem measured_maximal_integral_partition (μ : Measure Ω) (cell : Ω → Q)
   calc
     _ = ∫ x, ∑ q, ({y | cell y = q} : Set Ω).indicator f x ∂μ := by rw [← he]
     _ = ∑ q, ∫ x, ({y | cell y = q} : Set Ω).indicator f x ∂μ :=
-      integral_finsetSum _ (fun q _ => hf.integrable_indicator (hm q))
+      integral_finsetSum _ (fun q _ => hf.indicator (hm q))
     _ = _ := Finset.sum_congr rfl (fun q _ => integral_indicator (hm q))
 
 /-- Exact integral of a finite cell-constant function. -/
@@ -1318,7 +1323,7 @@ theorem integral_cell_constant (μ : Measure Ω) [IsFiniteMeasure μ]
     · intro q _ hq
       exact Set.indicator_of_notMem (by simpa [eq_comm] using hq) _
     · simp
-  rw [he, integral_finsetSum _ (fun q _ => (integrable_const (b q)).integrable_indicator (hm q))]
+  rw [he, integral_finsetSum _ (fun q _ => (integrable_const (b q)).indicator (hm q))]
   apply Finset.sum_congr rfl
   intro q _
   rw [integral_indicator (hm q), integral_const]
@@ -1337,9 +1342,13 @@ theorem weighted_jensen (μ : Measure Ω) [IsFiniteMeasure μ] (f : Ω → ℝ)
     rw [h, zero_mul]
     exact integral_nonneg (fun x => sq_nonneg (f x))
   · have hnon : 0 ≤ ∫ x, (f x)^2-2*b*f x+b^2 ∂μ :=
-      integral_nonneg (fun x => by nlinarith [sq_nonneg (f x-b)])
-    rw [integral_add (hs.sub (hf.const_mul (2*b))) (integrable_const (b^2)),
-      integral_sub hs (hf.const_mul (2*b)), integral_const_mul, integral_const] at hnon
+      integral_nonneg (fun x => by
+        change 0 ≤ (f x)^2-2*b*f x+b^2
+        nlinarith [sq_nonneg (f x-b)])
+    have i1 : Integrable (fun x => 2*b*f x) μ := hf.const_mul (2*b)
+    have i2 : Integrable (fun x => (f x)^2-2*b*f x) μ := hs.sub i1
+    rw [integral_add i2 (integrable_const (b^2)),
+      integral_sub hs i1, integral_const_mul, integral_const] at hnon
     simp only [Measure.real, smul_eq_mul] at hnon
     change 0 ≤ (∫ x, (f x)^2 ∂μ)-2*b*(∫ x, f x ∂μ)+w*b^2 at hnon
     have he : w*b = ∫ x, f x ∂μ := by dsimp [b]; field_simp [h]
@@ -1419,7 +1428,7 @@ theorem coarse_integral {C : Type*} [DecidableEq C]
     · simp [h]
   · intro q _
     by_cases h : parent q = c
-    · simpa [h] using hf.integrable_indicator (hm q)
+    · simpa [h] using hf.indicator (hm q)
     · simp [h]
 
 /-- For positive-length terminal atoms, weighted ancestor means are
@@ -1497,7 +1506,7 @@ theorem glue_cut_moments {Q X : Type*} [Fintype Q]
   intro r _
   by_cases he : q = r
   · subst r; exact hlocal q
-  · rw [(hoff q r he).1, (hoff q r he).2]
+  · rw [(hoff r q (Ne.symm he)).1, (hoff r q (Ne.symm he)).2]
 
 theorem L2_cut_moment {Ω Q H : Type*} [MeasurableSpace Ω] [Fintype Q]
     [NormedAddCommGroup H] [InnerProductSpace ℂ H]
