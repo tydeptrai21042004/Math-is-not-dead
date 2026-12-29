@@ -216,9 +216,9 @@ theorem outer_jet_product_derivative (ω φ : ℕ → ℝ → ℝ)
     HasDerivAt (fun t => ω k (u-j*t)*φ l t)
       ((-j)*ω (k+1) (u-j*s)*φ l s + ω k (u-j*s)*φ (l+1) s) s := by
   have hline : HasDerivAt (fun t : ℝ => u-j*t) (-j) s := by
-    convert (hasDerivAt_const s u).sub ((hasDerivAt_id s).const_mul j) using 1 <;> ring
+    exact (((hasDerivAt_id s).const_mul j).const_sub u).congr_deriv (by ring)
   have h := ((hω k (u-j*s)).comp s hline).mul (hφ l s)
-  convert h using 1 <;> simp only [Function.comp_def] <;> ring
+  exact h.congr_deriv (by simp only [Function.comp_apply]; ring)
 
 /-- Each of the four primitives differentiates to the same W along its
 own progression line. -/
@@ -230,14 +230,18 @@ theorem outer_directional_derivative (ω φ : ℕ → ℝ → ℝ)
       (outerKernel ω φ (u-(j.val : ℝ)*s) s) s := by
   let H := fun k l => outer_jet_product_derivative ω φ hω hφ k l u (j.val : ℝ) s
   fin_cases j
-  · convert (((H 0 3).sub ((H 1 2).const_mul 6)).add ((H 2 1).const_mul 11)).sub
-      ((H 3 0).const_mul 6) using 1 <;>
+  · refine ((((((H 0 3).sub ((H 1 2).const_mul 6)).add ((H 2 1).const_mul 11)).sub
+      ((H 3 0).const_mul 6))).congr_of_eventuallyEq
+        (Filter.Eventually.of_forall fun t => ?_)).congr_deriv ?_ <;>
       simp [H, outerKernelPrimitive, outerKernel] <;> ring
-  · convert ((H 0 3).sub ((H 1 2).const_mul 5)).add ((H 2 1).const_mul 6) using 1 <;>
+  · refine ((((H 0 3).sub ((H 1 2).const_mul 5)).add ((H 2 1).const_mul 6)).congr_of_eventuallyEq
+        (Filter.Eventually.of_forall fun t => ?_)).congr_deriv ?_ <;>
       simp [H, outerKernelPrimitive, outerKernel] <;> ring
-  · convert ((H 0 3).sub ((H 1 2).const_mul 4)).add ((H 2 1).const_mul 3) using 1 <;>
+  · refine ((((H 0 3).sub ((H 1 2).const_mul 4)).add ((H 2 1).const_mul 3)).congr_of_eventuallyEq
+        (Filter.Eventually.of_forall fun t => ?_)).congr_deriv ?_ <;>
       simp [H, outerKernelPrimitive, outerKernel] <;> ring
-  · convert ((H 0 3).sub ((H 1 2).const_mul 3)).add ((H 2 1).const_mul 2) using 1 <;>
+  · refine ((((H 0 3).sub ((H 1 2).const_mul 3)).add ((H 2 1).const_mul 2)).congr_of_eventuallyEq
+        (Filter.Eventually.of_forall fun t => ?_)).congr_deriv ?_ <;>
       simp [H, outerKernelPrimitive, outerKernel] <;> ring
 
 /-- Finite-window marginal cancellation from the fundamental theorem of
@@ -291,10 +295,11 @@ theorem outer_directional_marginal (ω φ : ℕ → ℝ → ℝ)
     · exact indicator_of_mem ht _
     · rw [indicator_of_notMem ht, hzero t ht]
   constructor
-  · rw [← hind]
+  · change Integrable F
+    rw [← hind]
     exact hI.integrable_indicator measurableSet_Ioc
   · change (∫ t, F t) = 0
-    rw [← hind, integral_indicator measurableSet_Ioc,
+    rw [← hind, MeasureTheory.integral_indicator measurableSet_Ioc,
       ← intervalIntegral.integral_of_le (show -R ≤ R by linarith)]
     exact outer_directional_window_zero ω φ hω hφ u (-R) R j
       (fun k => hs k (-R) (by simp [abs_of_pos hR]))
@@ -364,7 +369,7 @@ theorem outer_partition_derivative (χ : ℕ → ℝ → ℝ)
   have hline : HasDerivAt (fun t : ℝ => t-1) 1 x := by
     simpa using (hasDerivAt_id x).sub_const (1 : ℝ)
   have h := (hχ k x).sub ((hχ k (x-1)).comp x hline)
-  simpa [outerPartitionJet, Function.comp_def] using h
+  exact h.congr_deriv (by simp [outerPartitionJet])
 
 /-- A step equal to zero on (-∞,0] and constant on [1,∞) gives ω
 with support in [0,2] at every derivative order. -/
@@ -482,13 +487,16 @@ theorem local_norm_le_Mq (L : GridLattice) (I : GridCell) {q x : ℝ}
     (ne_of_gt (ENNReal.ofReal_pos.mpr hq)) ENNReal.ofReal_ne_top hm.aestronglyMeasurable]
   simp only [ENNReal.toReal_ofReal hq.le, lintegral_smul_measure, smul_eq_mul]
   have hgn (y : ℝ) : ‖f y‖ₑ ^ q = ENNReal.ofReal (Real.rpow ‖f y‖ q) := by
+    change ‖f y‖ₑ ^ q = ENNReal.ofReal (‖f y‖ ^ q)
     rw [← ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) hq.le, ofReal_norm]
   simp_rw [hgn]
   unfold cellMaximal
   apply le_sSup
   refine ⟨cellLeft L I, cellLeft L I + L.scale I.1, by linarith,
     hx.1, hx.2.le, ?_⟩
-  rw [add_sub_cancel_left, cellInterval, Measure.restrict_congr_set Ico_ae_eq_Icc]
+  rw [add_sub_cancel_left, cellInterval, Measure.restrict_congr_set Ico_ae_eq_Icc,
+    one_div]
+  rfl
 
 -- Actual half-open interval measure and disjointness of same-depth cells.
 theorem cell_disjoint (L : GridLattice) (I J : GridCell)
@@ -577,7 +585,9 @@ theorem outer_three_offsets (r0 : ℝ) (hr : 0 < r0) (n : ℤ) :
       (outerShiftedLattice r0 hr (-1)).offset n = outerDyadicScale r0 n/3)) := by
   by_cases h : n % 2 = 0
   · simp [outerShiftedLattice, outerParitySign, h]
-  · simp [outerShiftedLattice, outerParitySign, h]
+  · have h1 : n % 2 = 1 := by omega
+    refine ⟨by simp [outerShiftedLattice], Or.inr ?_⟩
+    simp [outerShiftedLattice, outerParitySign, h1]
 
 end TrilinearHilbert.Native
 
@@ -724,7 +734,6 @@ theorem outer_assign_kernel_cell (ω φ : ℕ → ℝ → ℝ) (U V D a r0 : ℝ
         progressionCoordinate x t j ≤ cellLeft L I + L.scale n - (1/6 : ℝ)*L.scale n := by
   obtain ⟨k,hk,i,hlo,hhi⟩ := outer_middle_third_cell r0 hr n (a*(m : ℝ))
   refine ⟨k,hk,i,hlo,hhi,?_⟩
-  dsimp only
   intro x t hn j
   have hnear := outer_progression_near_center ω φ U V D a ha m x t hω hφ hn j
   have hrad : a*(U+3*V) ≤ outerDyadicScale r0 n/6 := by
@@ -732,7 +741,9 @@ theorem outer_assign_kernel_cell (ω φ : ℕ → ℝ → ℝ) (U V D a r0 : ℝ
     have hh := mul_le_mul_of_nonneg_left hD ha.le
     linarith
   have hb := abs_le.mp (hnear.trans hrad)
-  change cellLeft (outerShiftedLattice r0 hr k) (n,i) + (1/6 : ℝ)*outerDyadicScale r0 n ≤ _ ∧ _
+  change cellLeft (outerShiftedLattice r0 hr k) (n,i) + (1/6 : ℝ)*outerDyadicScale r0 n ≤ _ ∧
+    _ ≤ cellLeft (outerShiftedLattice r0 hr k) (n,i) + outerDyadicScale r0 n -
+      (1/6 : ℝ)*outerDyadicScale r0 n
   constructor <;> linarith [hb.1,hb.2]
 
 /-- The multiplicity estimate: finitely many translates with centers
@@ -837,7 +848,7 @@ theorem outer_rescaled_marginal (ω φ : ℕ → ℝ → ℝ)
     rw [← hind]
     exact hI.integrable_indicator measurableSet_Ioc
   · change (∫ t, F t) = 0
-    rw [← hind,integral_indicator measurableSet_Ioc,
+    rw [← hind,MeasureTheory.integral_indicator measurableSet_Ioc,
       ← intervalIntegral.integral_of_le (show -B ≤ B by linarith)]
     rw [integral_eq_sub_of_hasDerivAt
       (fun t _ => outer_rescaled_primitive_derivative ω φ hω hφ D a ha m u t j)
@@ -856,7 +867,7 @@ theorem outer_rescaled_zero_marginals (ω φ : ℕ → ℝ → ℝ)
   intro u j
   obtain ⟨hi,hz⟩ := outer_rescaled_marginal ω φ hω hφ D a R ha hR hs m u j
   refine ⟨?_,?_⟩
-  · simpa only [outerRescaledKernel] using hi.ofReal
+  · exact hi.ofReal
   · simp only [outerRescaledKernel]
     rw [integral_complex_ofReal,hz]
     simp
@@ -996,7 +1007,9 @@ theorem outer_scale_window (ψ ψ' : ℝ → ℝ) (n : ℕ) (t : ℝ) (ht : t �
     (∫ a in (outerScaleRadius n)⁻¹..outerScaleRadius n, ψ' (t/a)/a^2) =
       -(outerScaleMultiplier ψ n t)/t := by
   have hp := outer_scale_radius_pos n
-  have h1 : 1 ≤ outerScaleRadius n := by unfold outerScaleRadius; positivity
+  have h1 : 1 ≤ outerScaleRadius n := by
+    unfold outerScaleRadius
+    linarith [Nat.cast_nonneg (α := ℝ) n]
   have hab : (outerScaleRadius n)⁻¹ ≤ outerScaleRadius n := by
     apply (inv_le_iff_one_le_mul₀ hp).2
     nlinarith [sq_nonneg (outerScaleRadius n - 1)]
@@ -1010,7 +1023,7 @@ theorem outer_pv_measurable (a b c : SchwartzFn) : Measurable (pvT a b c) := by
     unfold pvPair pairedHilbertKernel symmetricTripleNumerator
     fun_prop
   unfold pvT
-  exact measurable_const.mul hp.integral_prod_right'
+  exact measurable_const.mul hp.stronglyMeasurable.integral_prod_right'.measurable
 
 /-- Reflection of the plus progression in the manuscript gives exactly
 one copy of the paired minus kernel. The raw window is required to be
@@ -1038,7 +1051,8 @@ theorem outer_raw_window_pair (ψ : ℝ → ℝ) (he : ∀ t, ψ (-t) = ψ t)
       rw [h, neg_neg]
     rw [outer_scale_multiplier_even ψ he n t, h₁, h₂]
     change _ = (outerScaleMultiplier ψ n t : ℂ) * pairedHilbertKernel f x t
-    rw [← symmetric_kernel_pair f x t]
+    rw [show pairedHilbertKernel f x t = kernelMinus f x t + kernelMinus f x (-t) from
+      (symmetric_kernel_pair f x t).symm]
     ring
   change (∫ t, K t) = _
   rw [← hsum, integral_add hk hk.comp_neg, integral_neg_eq_self K volume]
@@ -1062,6 +1076,7 @@ theorem outer_test_pair_integrable (f : ℝ → ℂ) (hf : Measurable f)
     fun_prop
   apply hi.norm.mono' ((hf.comp measurable_fst).mul hm).aestronglyMeasurable
   filter_upwards [] with z
+  change ‖f z.1 * pvPair a b c z.1 z.2‖ ≤ _
   rw [norm_mul]
   calc
     _ ≤ 1 * ‖pvPair a b c z.1 z.2‖ := mul_le_mul_of_nonneg_right (hb _) (norm_nonneg _)
@@ -1075,7 +1090,7 @@ theorem outer_paired_window_tendsto (ψ : ℝ → ℝ) (R M : ℝ)
     (hb : ∀ x, ‖f x‖ ≤ 1) (a b c : SchwartzFn) :
     Tendsto (fun n => outerPairedWindow ψ n f a b c) atTop
       (𝓝 ((ψ 0 : ℂ) * ∫ x, f x * pvT a b c x)) := by
-  let μ := (volume : Measure ℝ).prod volume
+  let μ : Measure (ℝ × ℝ) := (volume : Measure ℝ).prod (volume : Measure ℝ)
   let G : ℝ × ℝ → ℂ := fun z => f z.1 * pvPair a b c z.1 z.2
   have hG : Integrable G μ := outer_test_pair_integrable f hf hb a b c
   have h0 : 0 ≤ M := (abs_nonneg _).trans (hM 0)
@@ -1102,11 +1117,11 @@ theorem outer_paired_window_tendsto (ψ : ℝ → ℝ) (R M : ℝ)
         exact hc'.mul tendsto_const_nhds
   have he : (2 : ℂ)⁻¹ * (∫ z, (ψ 0 : ℂ) * G z ∂μ) =
       (ψ 0 : ℂ) * ∫ x, f x * pvT a b c x := by
-    rw [integral_const_mul, integral_prod _ hG]
-    simp only [G, pvT, integral_const_mul]
+    rw [MeasureTheory.integral_const_mul, integral_prod _ hG]
+    simp only [G, pvT, MeasureTheory.integral_const_mul]
     rw [show (fun x => f x * ((2 : ℂ)⁻¹ * ∫ t, pvPair a b c x t)) =
       fun x => (2 : ℂ)⁻¹ * (f x * ∫ t, pvPair a b c x t) from by
-        funext x; ring, integral_const_mul]
+        funext x; ring, MeasureTheory.integral_const_mul]
     ring
   rw [← he]
   exact (tendsto_const_nhds (x := (2 : ℂ)⁻¹)).mul hlim
@@ -1203,7 +1218,7 @@ theorem step_right (n : ℕ) (x : ℝ) (hx : 1 ≤ x) :
     filter_upwards [Ioi_mem_nhds (show (2:ℝ)/3 < x by linarith)] with y hy
     exact Real.smoothTransition.one_of_one_le (by change (2:ℝ)/3 < y at hy; linarith)
   rw [show stepJet n x = iteratedDeriv n (fun _ : ℝ => 1) x from he.iteratedDeriv_eq n]
-  cases n <;> simp
+  exact iteratedDeriv_const
 
 theorem phi_odd (x : ℝ) : cutoffPhi (-x) = -cutoffPhi x := by
   unfold cutoffPhi
@@ -1244,7 +1259,7 @@ theorem phi_third_even (x : ℝ) : phiJet 3 (-x) = phiJet 3 x := by
     simp
   rw [hn] at h
   norm_num [smul_eq_mul] at h
-  exact neg_injective h.symm
+  exact h.symm
 
 theorem scale_limit (t : ℝ) (ht : t ≠ 0) :
     Tendsto (fun n => outerScaleMultiplier (phiJet 3) n t) atTop (nhds 6) := by
@@ -1317,12 +1332,13 @@ theorem bump_next_degree (l : BumpTerms) (d : ℕ)
   | cons a l ih =>
     rcases a with ⟨c,k⟩
     have hk := h (c,k) (by simp)
+    have hk' : k ≤ d := hk
     have hl : ∀ b ∈ l, b.2 ≤ d := fun b hb => h b (by simp [hb])
     intro b hb
     simp only [bumpNext, List.mem_cons] at hb
     rcases hb with rfl | rfl | hb
-    · simp only [Prod.snd_mk] at hk ⊢; omega
-    · simp only [Prod.snd_mk] at hk ⊢; omega
+    · dsimp only; omega
+    · dsimp only; omega
     · exact ih hl b hb
 
 theorem bump_terms_degree (n : ℕ) : ∀ a ∈ bumpTerms n, a.2 ≤ 2*n := by
@@ -1344,7 +1360,7 @@ theorem bump_next_mass (l : BumpTerms) (d : ℕ)
     have hk : (k:ℝ) ≤ d := by exact_mod_cast h (c,k) (by simp)
     have hl : ∀ b ∈ l, b.2 ≤ d := fun b hb => h b (by simp [hb])
     have hm := ih hl
-    simp only [bumpNext, bumpMass, abs_mul, abs_neg, abs_of_nonneg (Nat.cast_nonneg k)]
+    simp only [bumpNext, bumpMass, abs_mul, abs_neg, Nat.abs_cast]
     nlinarith [mul_nonneg (abs_nonneg c) (sub_nonneg.mpr hk)]
 
 /-- The recurrence gives the simple bound 2^n n!, independent of x. -/
@@ -1368,15 +1384,15 @@ theorem bump_monomial_deriv (c : ℝ) (k : ℕ) (x : ℝ) (hx : 0 < x) :
     HasDerivAt (fun y : ℝ => c*y⁻¹^k*Real.exp (-y⁻¹))
       (c*x⁻¹^(k+2)*Real.exp (-x⁻¹) + (-c*(k:ℝ))*x⁻¹^(k+1)*Real.exp (-x⁻¹)) x := by
   have hi : HasDerivAt (fun y : ℝ => y⁻¹) (-x⁻¹^2) x := by
-    convert (hasDerivAt_id x).inv hx.ne' using 1 <;> simp [div_eq_mul_inv,inv_pow]
+    exact (hasDerivAt_inv hx.ne').congr_deriv (by rw [inv_pow])
   have he := hi.neg.exp
   have hp := (hi.pow k).const_mul c
-  convert hp.mul he using 1 <;>
-    first
-    | rfl
-    | (cases k with
-       | zero => simp <;> ring
-       | succ k => simp only [Nat.cast_succ, Nat.succ_sub_one, pow_succ] <;> ring)
+  refine (hp.mul he).congr_deriv ?_
+  cases k with
+  | zero => simp <;> ring
+  | succ k =>
+    simp only [Nat.cast_succ, Nat.add_sub_cancel, Pi.neg_apply, Pi.pow_apply, pow_succ]
+    ring
 
 theorem bump_eval_deriv (l : BumpTerms) (x : ℝ) (hx : 0 < x) :
     HasDerivAt (fun y => bumpEval y l) (bumpEval x (bumpNext l)) x := by
@@ -1384,8 +1400,8 @@ theorem bump_eval_deriv (l : BumpTerms) (x : ℝ) (hx : 0 < x) :
   | nil => simpa [bumpEval,bumpNext] using (hasDerivAt_const x (0:ℝ))
   | cons a l ih =>
     rcases a with ⟨c,k⟩
-    convert (bump_monomial_deriv c k x hx).add ih using 1 <;>
-      simp [bumpEval,bumpNext,add_assoc]
+    refine ((bump_monomial_deriv c k x hx).add ih).congr_deriv ?_
+    simp [bumpEval,bumpNext,add_assoc]
 
 /-- The
 local equality on the open positive half-line suffices for every order. -/
@@ -1428,7 +1444,7 @@ theorem exp_monomial_le (u : ℝ) (hu : 0 ≤ u) (k : ℕ) :
 theorem bump_eval_bound (l : BumpTerms) (d : ℕ) (x : ℝ) (hx : 0 < x)
     (hd : ∀ a ∈ l, a.2 ≤ d) :
     |bumpEval x l| ≤ bumpMass l * ((d:ℝ)+1)^d := by
-  have hbase : 1 ≤ (d:ℝ)+1 := by positivity
+  have hbase : 1 ≤ (d:ℝ)+1 := by linarith [Nat.cast_nonneg (α := ℝ) d]
   induction l with
   | nil => simp [bumpEval,bumpMass]
   | cons a l ih =>
@@ -1485,7 +1501,7 @@ theorem bump_eval_vanish (l : BumpTerms) (d : ℕ) (x : ℝ) (hx : 0 < x)
     have hk' : (k:ℝ)+2 ≤ (d:ℝ)+2 := by exact_mod_cast Nat.add_le_add_right hk 2
     have hb : ((k:ℝ)+2)^(k+2) ≤ ((d:ℝ)+2)^(d+2) :=
       (pow_le_pow_left₀ (by positivity) hk' _).trans
-        (pow_le_pow_right₀ (by positivity) (Nat.add_le_add_right hk 2))
+        (pow_le_pow_right₀ (by linarith [Nat.cast_nonneg (α := ℝ) d]) (Nat.add_le_add_right hk 2))
     have hm := (exp_monomial_vanish x hx k).trans
       (mul_le_mul_of_nonneg_right hb (sq_nonneg x))
     have hl : ∀ b ∈ l, b.2 ≤ d := fun b hb => hd b (by simp [hb])
@@ -1510,7 +1526,8 @@ theorem bump_negative_jet (n : ℕ) (x : ℝ) (hx : x < 0) :
     iteratedDeriv n expBump x = 0 := by
   have he : expBump =ᶠ[nhds x] (fun _ : ℝ => 0) := by
     filter_upwards [Iio_mem_nhds hx] with y hy
-    simp [expBump,not_lt_of_ge hy.le]
+    have hy' : y < 0 := hy
+    simp [expBump,not_lt_of_ge hy'.le]
   rw [he.iteratedDeriv_eq n]
   simp
 
@@ -1559,7 +1576,7 @@ theorem bump_zero_jet (n : ℕ) : iteratedDeriv n expBump 0 = 0 := by
     isClosed_eq hc continuous_const
   have hi : Iio (0:ℝ) ⊆ {x : ℝ | iteratedDeriv n expBump x = 0} :=
     fun x hx => bump_negative_jet n x hx
-  have hz : (0:ℝ) ∈ closure (Iio (0:ℝ)) := by rw [closure_Iio]; exact le_rfl
+  have hz : (0:ℝ) ∈ closure (Iio (0:ℝ)) := by rw [closure_Iio]; exact Set.mem_Iic.mpr le_rfl
   exact closure_minimal hi hs hz
 
 theorem bump_global_gevrey (n : ℕ) (x : ℝ) :
@@ -1575,7 +1592,7 @@ def bumpBase (N : ℕ) : ℝ := 2*(2*(N:ℝ)+2)^3
 
 theorem bump_base_ge (N : ℕ) : 1 ≤ bumpBase N := by
   unfold bumpBase
-  have h : (2:ℝ) ≤ 2*(N:ℝ)+2 := by linarith [Nat.cast_nonneg N]
+  have h : (2:ℝ) ≤ 2*(N:ℝ)+2 := by linarith [Nat.cast_nonneg (α := ℝ) N]
   have hpow := pow_le_pow_left₀ (by norm_num : (0:ℝ) ≤ 2) h 3
   norm_num at hpow
   linarith
@@ -1608,7 +1625,7 @@ theorem bump_horizon (N k : ℕ) (hk : k ≤ N) (x : ℝ) :
       gcongr
     _ = _ := by
       unfold bumpBase
-      rw [mul_pow, pow_mul (2*(N:ℝ)+2) 3 k]
+      rw [mul_pow, ← pow_mul (2*(N:ℝ)+2) 3 k]
       have he : (2*(N:ℝ)+2)^k*(2*(N:ℝ)+2)^(2*k) = (2*(N:ℝ)+2)^(3*k) := by
         rw [← pow_add]; congr 1; omega
       calc
@@ -1695,7 +1712,7 @@ theorem inverse_horizon (f : ℝ → ℝ) (N : ℕ) (A C : ℝ)
     | zero => simpa using h0
     | succ n =>
       let T : ℝ := (N:ℝ)+1
-      have hT : 1 ≤ T := by dsimp [T]; positivity
+      have hT : 1 ≤ T := by dsimp [T]; linarith [Nat.cast_nonneg (α := ℝ) N]
       have hTp : 0 < T := by linarith
       let S : ℝ := ∑ i ∈ Finset.range (n+1),
         ((n+1).choose (i+1):ℝ)*iteratedDeriv (i+1) f x*
@@ -1773,9 +1790,10 @@ theorem denom_inv_bound (x : ℝ) : |(cutoffDenom x)⁻¹| ≤ Real.exp 2 := by
 
 theorem denom_horizon (N k : ℕ) (hk : k ≤ N) (x : ℝ) :
     |iteratedDeriv k cutoffDenom x| ≤ 2*(bumpBase N)^k := by
-  unfold cutoffDenom
-  rw [iteratedDeriv_fun_add (bump_smooth k).contDiffAt
-    ((bump_smooth k).comp (by fun_prop : ContDiff ℝ k (fun y : ℝ => 1-y))).contDiffAt,
+  have h2 : ContDiffAt ℝ k (fun y : ℝ => expBump (1-y)) x :=
+    ((bump_smooth k).comp (by fun_prop : ContDiff ℝ k (fun y : ℝ => 1-y))).contDiffAt
+  change |iteratedDeriv k (fun y : ℝ => expBump y + expBump (1-y)) x| ≤ _
+  rw [iteratedDeriv_fun_add (bump_smooth k).contDiffAt h2,
     congrFun (iteratedDeriv_comp_const_sub k expBump 1) x,smul_eq_mul]
   calc
     _ ≤ |iteratedDeriv k expBump x| + |(-1:ℝ)^k*iteratedDeriv k expBump (1-x)| := abs_add_le _ _
@@ -1798,7 +1816,7 @@ theorem denom_inverse_horizon (N k : ℕ) (hk : k ≤ N) (x : ℝ) :
       simpa using (pow_le_pow_right₀ (by norm_num : (1:ℝ) ≤ 2) (show 1 ≤ i by omega))
 
 theorem recip_base_ge (N : ℕ) : bumpBase N ≤ recipBase N := by
-  have hN : 1 ≤ ((N:ℝ)+1)^2 := by nlinarith [sq_nonneg (N:ℝ),Nat.cast_nonneg N]
+  have hN : 1 ≤ ((N:ℝ)+1)^2 := by nlinarith [sq_nonneg (N:ℝ),Nat.cast_nonneg (α := ℝ) N]
   have hC : 1 ≤ Real.exp 2 := Real.one_le_exp_iff.mpr (by norm_num)
   have hB := bump_base_ge N
   unfold recipBase
@@ -1829,13 +1847,18 @@ theorem transition_horizon (N k : ℕ) (hk : k ≤ N) (x : ℝ) :
 theorem step_horizon (N k : ℕ) (hk : k ≤ N) (x : ℝ) :
     |stepJet k x| ≤ Real.exp 2*((k:ℝ)+1)*(6*recipBase N)^k := by
   have he : cutoffStep = fun x => (fun y => Real.smoothTransition (y-1)) (3*x) := rfl
-  rw [he,congrFun (iteratedDeriv_comp_const_mul
-    (Real.smoothTransition.contDiff.comp (by fun_prop : ContDiff ℝ k (fun y : ℝ => y-1))) 3) x,
+  have h1 : ContDiff ℝ k (fun y : ℝ => Real.smoothTransition (y-1)) :=
+    Real.smoothTransition.contDiff.comp (by fun_prop : ContDiff ℝ k (fun y : ℝ => y-1))
+  change |iteratedDeriv k cutoffStep x| ≤ _
+  rw [he,congrFun (iteratedDeriv_comp_const_mul h1 3) x,
     congrFun (iteratedDeriv_comp_sub_const k Real.smoothTransition 1) (3*x),abs_mul,abs_pow,abs_of_nonneg (by norm_num : (0:ℝ) ≤ 3)]
   calc
     _ ≤ (3:ℝ)^k*(Real.exp 2*((k:ℝ)+1)*(2*recipBase N)^k) :=
       mul_le_mul_of_nonneg_left (transition_horizon N k hk _) (by positivity)
-    _ = _ := by rw [show 6*recipBase N = 3*(2*recipBase N) by ring,mul_pow]; ring
+    _ = _ := by
+      have h6 : (6*recipBase N)^k = (3:ℝ)^k*(2*recipBase N)^k := by
+        rw [← mul_pow]; congr 1; ring
+      rw [h6]; ring
 
 theorem omega_horizon (N k : ℕ) (hk : k ≤ N) (x : ℝ) :
     |outerPartitionJet stepJet k x| ≤ 2*Real.exp 2*((k:ℝ)+1)*(6*recipBase N)^k := by
@@ -1879,10 +1902,11 @@ theorem phi_monomial_deriv (c : ℝ) (k j : ℕ) (x : ℝ) :
         (-2*c)*x^(k+1)*iteratedDeriv (j+1) Real.smoothTransition (4-x^2)) x := by
   have hp := ((hasDerivAt_id x).pow k).const_mul c
   have harg : HasDerivAt (fun y : ℝ => 4-y^2) (-2*x) x := by
-    convert ((hasDerivAt_id x).pow 2).const_sub 4 using 1 <;> ring
+    exact (((hasDerivAt_id x).pow 2).const_sub 4).congr_deriv (by simp)
   have hj := (smooth_jet_derivative Real.smoothTransition
     (fun n => Real.smoothTransition.contDiff) j (4-x^2)).comp x harg
-  convert hp.mul hj using 1 <;> simp [Function.comp_def,pow_succ] <;> ring
+  refine (hp.mul hj).congr_deriv ?_
+  simp [Function.comp_def,pow_succ] <;> ring
 
 theorem phi_eval_deriv (l : PhiTerms) (x : ℝ) :
     HasDerivAt (fun y => phiEval y l) (phiEval x (phiNext l)) x := by
@@ -1890,8 +1914,8 @@ theorem phi_eval_deriv (l : PhiTerms) (x : ℝ) :
   | nil => simpa [phiEval,phiNext] using (hasDerivAt_const x (0:ℝ))
   | cons a l ih =>
     rcases a with ⟨c,k,j⟩
-    convert (phi_monomial_deriv c k j x).add ih using 1 <;>
-      simp [phiEval,phiNext,add_assoc]
+    refine ((phi_monomial_deriv c k j x).add ih).congr_deriv ?_
+    simp [phiEval,phiNext,add_assoc]
 
 theorem phi_jet_formula (n : ℕ) (x : ℝ) :
     phiJet n x = phiEval x (phiTerms n) := by
@@ -1900,7 +1924,9 @@ theorem phi_jet_formula (n : ℕ) (x : ℝ) :
   | succ n ih =>
     have he : phiJet n = fun y => phiEval y (phiTerms n) := funext ih
     change iteratedDeriv (n+1) cutoffPhi x = _
-    rw [iteratedDeriv_succ,he]
+    rw [iteratedDeriv_succ]
+    change deriv (phiJet n) x = _
+    rw [he]
     exact (phi_eval_deriv (phiTerms n) x).deriv
 
 theorem phi_next_orders (l : PhiTerms) (d r : ℕ)
@@ -1911,12 +1937,14 @@ theorem phi_next_orders (l : PhiTerms) (d r : ℕ)
   | cons a l ih =>
     rcases a with ⟨c,k,j⟩
     have ha := h (c,k,j) (by simp)
+    have ha1 : k ≤ d := ha.1
+    have ha2 : j ≤ r := ha.2
     have hl : ∀ b ∈ l, b.2.1 ≤ d ∧ b.2.2 ≤ r := fun b hb => h b (by simp [hb])
     intro b hb
     simp only [phiNext,List.mem_cons] at hb
     rcases hb with rfl | rfl | hb
-    · simp only [Prod.snd_mk,Prod.fst_mk] at ha ⊢; omega
-    · simp only [Prod.snd_mk,Prod.fst_mk] at ha ⊢; omega
+    · dsimp only; omega
+    · dsimp only; omega
     · exact ih hl b hb
 
 theorem phi_terms_orders (n : ℕ) :
@@ -1945,8 +1973,7 @@ theorem phi_next_mass (l : PhiTerms) (d : ℕ)
     have hk : (k:ℝ) ≤ d := by exact_mod_cast h (c,k,j) (by simp)
     have hl : ∀ b ∈ l, b.2.1 ≤ d := fun b hb => h b (by simp [hb])
     have hm := ih hl
-    simp only [phiNext,phiMass,abs_mul,abs_neg,abs_of_nonneg (Nat.cast_nonneg k)]
-    norm_num at *
+    simp only [phiNext,phiMass,abs_mul,abs_neg,Nat.abs_cast,abs_two]
     nlinarith [mul_nonneg (abs_nonneg c) (sub_nonneg.mpr hk)]
 
 theorem phi_terms_mass (N n : ℕ) (hn : n ≤ N) :
@@ -1959,7 +1986,7 @@ theorem phi_terms_mass (N n : ℕ) (hn : n ≤ N) :
       (fun a ha => (phi_terms_orders n a ha).1)
     change phiMass (phiNext (phiTerms n)) ≤ _
     calc
-      _ ≤ ((n:ℝ)+5)*phiMass (phiTerms n) := by simpa using h
+      _ ≤ ((n:ℝ)+5)*phiMass (phiTerms n) := by push_cast at h; linarith
       _ ≤ ((N:ℝ)+5)*(((N:ℝ)+5)^n) := by
         apply mul_le_mul (by linarith) (ih (by omega)) (phi_mass_nonneg _) (by positivity)
       _ = _ := by rw [pow_succ]; ring
@@ -2018,7 +2045,7 @@ theorem phi_horizon (N n : ℕ) (hn : n ≤ N) (x : ℝ) :
     refine he.trans ?_
     unfold phiBudget
     have hm := (phi_terms_mass N n hn).trans
-      (pow_le_pow_right₀ (by positivity : 1 ≤ (N:ℝ)+5) hn)
+      (pow_le_pow_right₀ (by linarith [Nat.cast_nonneg (α := ℝ) N] : 1 ≤ (N:ℝ)+5) hn)
     exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right hm (by positivity)) hB
   · rw [phi_jet_support n x (le_of_lt (lt_of_not_ge hx)),abs_zero]
     unfold phiBudget
@@ -2267,9 +2294,11 @@ theorem adjacent_pair_integral (a : ℝ) (F G : ℝ → ℝ≥0∞)
         intro x
         congr 1
         congr 1 <;> ring
-      _ = _ := by rw [lintegral_add_right_eq_self]
+      _ = _ := lintegral_add_right_eq_self (μ := (volume : Measure ℝ))
+        (fun u => F u * G (u+t)) (a*t)
   have hsecond (u : ℝ) : (∫⁻ t : ℝ, F u * G (u+t)) = F u * ∫⁻ v : ℝ, G v := by
-    rw [lintegral_const_mul _ (hG.comp (by fun_prop : Measurable (fun t : ℝ => u+t)))]
+    rw [lintegral_const_mul (f := fun t : ℝ => G (u+t)) _
+      (hG.comp (by fun_prop : Measurable (fun t : ℝ => u+t)))]
     congr 1
     simpa only [add_comm u] using (lintegral_add_right_eq_self (μ := (volume : Measure ℝ)) G u)
   calc
@@ -2295,6 +2324,7 @@ theorem four_L2_positive (F : Fin 4 → ℝ → ℝ≥0∞) (hF : ∀ j, Measura
       fun z => A z * B z := by
     funext z
     simp [A, B, progressionCoordinate, Fin.prod_univ_succ, mul_assoc]
+    norm_num
   have hAsq : (∫⁻ z : ℝ × ℝ, (A z)^2) =
       (∫⁻ u : ℝ, (F 0 u)^2) * (∫⁻ u : ℝ, (F 1 u)^2) := by
     rw [Measure.volume_eq_prod, lintegral_prod _ (hA.pow_const 2).aemeasurable]
@@ -2303,14 +2333,17 @@ theorem four_L2_positive (F : Fin 4 → ℝ → ℝ≥0∞) (hF : ∀ j, Measura
   have hBsq : (∫⁻ z : ℝ × ℝ, (B z)^2) =
       (∫⁻ u : ℝ, (F 2 u)^2) * (∫⁻ u : ℝ, (F 3 u)^2) := by
     rw [Measure.volume_eq_prod, lintegral_prod _ (hB.pow_const 2).aemeasurable]
-    simpa [B, mul_pow] using adjacent_pair_integral 2 (fun u => (F 2 u)^2)
+    have h := adjacent_pair_integral 2 (fun u => (F 2 u)^2)
       (fun u => (F 3 u)^2) ((hF 2).pow_const 2) ((hF 3).pow_const 2)
+    rw [show (2:ℝ)+1 = 3 by norm_num] at h
+    simpa [B, mul_pow] using h
   have hp : Real.HolderConjugate 2 2 := by
     exact Real.HolderConjugate.two_two
   have hh := ENNReal.lintegral_mul_le_Lp_mul_Lq (volume : Measure (ℝ × ℝ)) hp
     hA.aemeasurable hB.aemeasurable
   rw [hAB, ← hAsq, ← hBsq]
-  simpa [Pi.mul_apply, ← ENNReal.rpow_natCast] using hh
+  simp only [ENNReal.rpow_two] at hh
+  exact hh
 
 end TrilinearHilbert.Native
 
@@ -2352,8 +2385,7 @@ theorem local_L2_square_mass (L : GridLattice) (I : GridCell) (c0 C0 : ℝ)
         (cellInterval L I).indicator (fun x => ‖f j x‖ₑ ^ (2 : ℕ)) := by
       funext x
       by_cases hx : x ∈ cellInterval L I <;> simp [F, hx]
-    rw [he, lintegral_indicator measurableSet_Ico]
-    rfl
+    exact (congrArg (lintegral volume) he).trans (lintegral_indicator measurableSet_Ico _)
   have hpt (z : ℝ × ℝ) : ‖localIntegrand w f z‖ₑ ≤
       D * ∏ j : Fin 4, F j (progressionCoordinate z.1 z.2 j) := by
     by_cases hz : w z.1 z.2 = 0
@@ -2365,7 +2397,7 @@ theorem local_L2_square_mass (L : GridLattice) (I : GridCell) (c0 C0 : ℝ)
       simp_rw [hp, ← ofReal_norm]
       rw [ENNReal.ofReal_mul (norm_nonneg _),
         ENNReal.ofReal_prod_of_nonneg (fun _ _ => norm_nonneg _)]
-      exact mul_le_mul_right (ENNReal.ofReal_le_ofReal (kernel_bound L I c0 C0 w hw z.1 z.2)) _
+      exact _root_.mul_le_mul_left (ENNReal.ofReal_le_ofReal (kernel_bound L I c0 C0 w hw z.1 z.2)) _
   have h := four_L2_positive F hF
   simp_rw [hmass] at h
   calc
@@ -2422,7 +2454,7 @@ theorem progression_quasi_preserving (j : Fin 4) :
   apply QuasiMeasurePreserving.prod_of_left
   · exact (show Measurable (fun z : ℝ × ℝ => progressionCoordinate z.1 z.2 j) by
       unfold progressionCoordinate
-      fun_prop).aemeasurable
+      fun_prop)
   · apply Filter.Eventually.of_forall
     intro t
     change QuasiMeasurePreserving (fun x : ℝ => x + (j.val : ℝ)*t) volume volume
@@ -2616,14 +2648,15 @@ theorem one_slot_stop_packing (L : GridLattice) (R : GridCell)
       ∫⁻ x in cellInterval L R, g x := by
     rw [← lintegral_biUnion_finset hdis (fun _ _ => measurableSet_Ico)]
     apply lintegral_mono' _ le_rfl
-    apply Measure.restrict_mono
-    exact Set.iUnion₂_subset hsub
+    exact Measure.restrict_mono (Set.iUnion₂_subset hsub) le_rfl
   have h : 16 * m * (∑ I ∈ S, ENNReal.ofReal (L.scale I.1)) ≤
       m * ENNReal.ofReal (L.scale R.1) := by
     rw [Finset.mul_sum, ← hroot]
     exact (Finset.sum_le_sum hbad).trans hmass
   have h' : m * (16 * (∑ I ∈ S, ENNReal.ofReal (L.scale I.1))) ≤
-      m * ENNReal.ofReal (L.scale R.1) := by simpa only [mul_left_comm] using h
+      m * ENNReal.ofReal (L.scale R.1) := by
+    rw [← mul_assoc, mul_comm m 16]
+    exact h
   have hh := (ENNReal.mul_le_mul_iff_right hm0 hmfin).mp h'
   exact (ENNReal.le_div_iff_mul_le (by norm_num) (by norm_num)).2 (by simpa [mul_comm] using hh)
 
@@ -2641,7 +2674,12 @@ theorem four_slot_stop_packing (L : GridLattice) (R : GridCell)
       all_goals positivity
     _ ≤ ∑ _j : Fin 4, ENNReal.ofReal (L.scale R.1) / 16 :=
       Finset.sum_le_sum (fun j _ => h j)
-    _ = _ := by simp [Fin.sum_univ_succ, ← ENNReal.mul_div_assoc]; ring
+    _ = _ := by
+      have h16 : (16 : ℝ≥0∞) = 4*4 := by norm_num
+      rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, Nat.cast_ofNat,
+        h16, ENNReal.div_eq_inv_mul, ENNReal.mul_inv (Or.inl (by norm_num)) (Or.inl (by norm_num)),
+        ← mul_assoc, ← mul_assoc, ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_mul,
+        ENNReal.div_eq_inv_mul]
 
 end TrilinearHilbert.Native
 
@@ -2855,9 +2893,9 @@ theorem outer_first_stop_packing (L : GridLattice) (R : GridCell) (T : Finset Gr
   unfold outerFirstStops
   apply first_bad_four_slot_packing L R _ g m _ hm0 hmfin hroot
   · intro j I hI
-    exact (Finset.mem_filter.mp hI).2.2.1
-  · intro j I hI
     exact (Finset.mem_filter.mp hI).2.2.2.le
+  · intro j I hI
+    exact (Finset.mem_filter.mp hI).2.2.1
 
 end TrilinearHilbert.Native
 
@@ -2890,7 +2928,7 @@ theorem stopped_union_measurable (L : GridLattice) (B : Finset GridCell) :
     MeasurableSet (stoppedUnion L B) := by
   classical
   unfold stoppedUnion
-  exact MeasurableSet.biUnion_finset B (fun I _ => measurableSet_Ico)
+  exact Finset.measurableSet_biUnion B (fun I _ => measurableSet_Ico)
 
 theorem outer_good_measurable (L : GridLattice) (R : GridCell) (B : Finset GridCell) :
     MeasurableSet (outerGoodSet L R B) :=
@@ -2936,14 +2974,17 @@ theorem outer_good_volume (L : GridLattice) (R : GridCell) (B : Finset GridCell)
   have hfour : r / 4 ≠ ⊤ := by
     apply ne_of_lt
     calc
-      r / 4 ≤ r := ENNReal.div_le_self (by norm_num)
+      r / 4 ≤ r := by
+        rw [ENNReal.div_eq_inv_mul]
+        exact mul_le_of_le_one_left' (ENNReal.inv_le_one.mpr (by norm_num))
       _ < ⊤ := lt_top_iff_ne_top.mpr hrfin
   have hu := ENNReal.toReal_mono hfour huf
   rw [ENNReal.toReal_div] at hu
   norm_num at hu
   have hreal : (3/4 : ℝ)*r.toReal ≤ (volume E).toReal := by linarith
   change (3/4 : ℝ≥0∞)*r ≤ volume E
-  apply (ENNReal.toReal_le_toReal (by simp [hrfin]) hefin).mp
+  apply (ENNReal.toReal_le_toReal
+    (ENNReal.mul_ne_top (ENNReal.div_ne_top (by norm_num) (by norm_num)) hrfin) hefin).mp
   rw [ENNReal.toReal_mul]
   norm_num <;> exact hreal
 
@@ -2966,7 +3007,7 @@ theorem outer_sparse_charge (L : GridLattice) (R : Finset GridCell)
       intro I hI
       let a := ∏ j, cellNorm L I (ENNReal.ofReal q) (f j)
       calc
-        _ ≤ volume (E I)*a := mul_le_mul_right (hsize I hI) a
+        _ ≤ volume (E I)*a := _root_.mul_le_mul_left (hsize I hI) a
         _ = ∫⁻ _x in E I, a := by rw [setLIntegral_const, mul_comm]
         _ ≤ _ := by
           apply setLIntegral_mono' (hmeas I hI)
@@ -3003,7 +3044,9 @@ theorem outer_sparse_charge_unscaled (L : GridLattice) (R : Finset GridCell)
       ∏ j, cellNorm L I (ENNReal.ofReal q) (f j)) ≤ (4/3 : ℝ≥0∞)*cellMaximalIntegral q f := by
   have h := outer_sparse_charge L R E q hq f hf hsub hmeas hdis hsize
   -- The outer multiplier cancels the positive factor, even if a sum is infinite.
-  have hc : (4/3 : ℝ≥0∞)*(3/4) = 1 := by norm_num
+  have hc : (4/3 : ℝ≥0∞)*(3/4) = 1 := by
+    rw [ENNReal.div_eq_inv_mul, mul_assoc, ENNReal.mul_div_cancel (by norm_num) (by norm_num)]
+    exact ENNReal.inv_mul_cancel (by norm_num) (by norm_num)
   calc
     _ = (4/3 : ℝ≥0∞) * ((3/4 : ℝ≥0∞) *
       (∑ I ∈ R, ENNReal.ofReal (L.scale I.1) *
@@ -3078,8 +3121,11 @@ theorem outer_norm_average (L : GridLattice) (I : GridCell) (q : ℝ) (hq : 0 < 
   simp only [ENNReal.toReal_ofReal hq.le, lintegral_smul_measure, smul_eq_mul]
   have he (x : ℝ) : ‖f x‖ₑ ^ q = outerDensity q f x := by
     unfold outerDensity
+    change ‖f x‖ₑ ^ q = ENNReal.ofReal (‖f x‖ ^ q)
     rw [← ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) hq.le, ofReal_norm]
-  simp_rw [he] <;> rfl
+  simp_rw [he]
+  rw [one_div]
+  rfl
 
 theorem outer_average_finite (L : GridLattice) (I : GridCell) (q : ℝ) (hq : 0 < q)
     (f : ℝ → ℂ) (hf : MemLp f (ENNReal.ofReal q) volume) : outerAverage L I q f ≠ ⊤ := by
@@ -3127,7 +3173,9 @@ theorem outer_norm_of_mass_le (L : GridLattice) (R I : GridCell) (q : ℝ) (hq :
       (16 : ℝ≥0∞)^q⁻¹ * cellNorm L R (ENNReal.ofReal q) f := by
   have ha : outerAverage L I q f ≤ 16 * outerAverage L R q f := by
     rw [outer_average_mass L I q f] at h
-    exact (ENNReal.mul_le_mul_iff_right (outer_length_ne_zero L I) ENNReal.ofReal_ne_top).mp h
+    refine (ENNReal.mul_le_mul_iff_right (outer_length_ne_zero L I) ENNReal.ofReal_ne_top).mp ?_
+    rw [mul_comm (outerLength L I), mul_comm (outerLength L I)]
+    exact h
   rw [outer_norm_average L I q hq f hf, outer_norm_average L R q hq f hf,
     ← ENNReal.mul_rpow_of_nonneg _ _ (inv_nonneg.mpr hq.le)]
   exact ENNReal.rpow_le_rpow ha (inv_nonneg.mpr hq.le)
@@ -3195,7 +3243,7 @@ theorem outer_normalized_segment (L : GridLattice) (T S : Finset GridCell) (R : 
     have hs : eLpNorm (fun x => (a j)⁻¹ * f j x) (ENNReal.ofReal q) (cellMeasure L I) =
         ‖(a j)⁻¹‖ₑ * eLpNorm (f j) (ENNReal.ofReal q) (cellMeasure L I) :=
       eLpNorm_const_smul (a j)⁻¹ (f j) _ _
-    rw [hs, enorm_inv, ha]
+    rw [hs, enorm_inv (ha0 j), ha]
     change (d j)⁻¹ * cellNorm L I (ENNReal.ofReal q) (f j) ≤ 1
     exact (_root_.mul_le_mul_right (hkeep I hI j) _).trans_eq (ENNReal.inv_mul_cancel (hd0 j) (hdf j))
   have h := hp L T S R w g hT hS hd hw hg hn
@@ -3206,7 +3254,7 @@ theorem outer_normalized_segment (L : GridLattice) (T S : Finset GridCell) (R : 
       (∏ j, d j) * ENNReal.ofReal ‖fourLinearLocalForm (L.scale I.1) (w I) g‖ := by
     conv_lhs => rw [hf_eq]
     rw [local_form_scale]
-    simp only [← ofReal_norm, enorm_mul]
+    simp only [ofReal_norm, enorm_mul]
     have he : ‖∏ j, a j‖ₑ = ∏ j, ‖a j‖ₑ := by
       first
       | exact enorm_prod _ _
@@ -3356,6 +3404,8 @@ theorem outer_sum_split (L : GridLattice) (S B : Finset GridCell)
   have he : outerRetained L S B = S \ B.biUnion F := by
     ext I
     simp [outerRetained, F, outerSubtree, and_assoc]
+    intro hI
+    simp [hI]
   rw [he, ← Finset.sum_biUnion hdis]
   exact (Finset.sum_sdiff hu).symm
 
@@ -3372,13 +3422,15 @@ theorem outer_charge_one_good (L : GridLattice) (R : GridCell) (B : Finset GridC
   have h : (3/4 : ℝ≥0∞) * outerLength L R * a ≤
       ∫⁻ x in outerGoodSet L R B, ∏ j, cellMaximal q (f j) x := by
     calc
-      _ ≤ volume (outerGoodSet L R B)*a := mul_le_mul_right hs a
+      _ ≤ volume (outerGoodSet L R B)*a := _root_.mul_le_mul_left hs a
       _ = ∫⁻ _x in outerGoodSet L R B, a := by rw [setLIntegral_const, mul_comm]
       _ ≤ _ := by
         apply setLIntegral_mono' (outer_good_measurable L R B)
         intro x hx
         exact Finset.prod_le_prod fun j _ => local_norm_le_Mq L R hq hx.1 (f j) (hf j).2
-  have hc : (4/3 : ℝ≥0∞)*(3/4) = 1 := by norm_num
+  have hc : (4/3 : ℝ≥0∞)*(3/4) = 1 := by
+    rw [ENNReal.div_eq_inv_mul, mul_assoc, ENNReal.mul_div_cancel (by norm_num) (by norm_num)]
+    exact ENNReal.inv_mul_cancel (by norm_num) (by norm_num)
   calc
     _ = (4/3 : ℝ≥0∞)*((3/4 : ℝ≥0∞)*outerLength L R*a) := by
       rw [← mul_assoc, ← mul_assoc, hc, one_mul]
@@ -3403,7 +3455,7 @@ theorem outer_integral_split (L : GridLattice) (R : GridCell) (B : Finset GridCe
   rw [← he, hsplit]
   congr 1
   unfold stoppedUnion
-  exact lintegral_biUnion_finset hdis (fun _ _ => measurableSet_Ico)
+  exact lintegral_biUnion_finset hdis (fun _ _ => measurableSet_Ico) _
 
 /-- No additional normalized-segment or packing
 estimate is an input. The good-set charging is local to each root. -/
@@ -3459,14 +3511,15 @@ theorem outer_root_bound (L : GridLattice) (T S : Finset GridCell) (R : GridCell
         · have hIR := cell_eq_of_subset_same_depth L I R he.symm hsub
           subst I
           rw [outer_average_mass L R q (f j)]
-          exact mul_le_mul_right (by simpa using mul_le_mul_right (show (1 : ℝ≥0∞) ≤ 16 by norm_num) (m R j)) _
+          exact _root_.mul_le_mul_left (by
+            simpa using _root_.mul_le_mul_left (show (1 : ℝ≥0∞) ≤ 16 by norm_num) (m R j)) _
         · exact outer_retained_mass L R I T g (m R) hI.1 (lt_of_le_of_ne hdepth he) hsub hI.2 j
       have hs := outer_normalized_segment L (outerRetained L T B) Sr R c0 C0 q (by linarith) c A N hp w f
         hTr hSr (hdsub Sr (Finset.filter_subset _ _))
         (fun I hi => hw I (Finset.mem_filter.mp hi).1) hf hz hkeep
       have hcharge := outer_charge_one_good L R B q (by linarith) f hf (fun J hJ => (hB J hJ).2.2) hdis hpack
       have hret : localFormSum L Sr w f ≤ (K*(4/3)) * ∫⁻ x in outerGoodSet L R B, ∏ j, cellMaximal q (f j) x := by
-        exact hs.trans (by rw [mul_assoc]; exact _root_.mul_le_mul_right hcharge K)
+        exact hs.trans (by rw [mul_assoc K (4/3)]; exact _root_.mul_le_mul_right hcharge K)
       have hchild (J : GridCell) (hJ : J ∈ B) :
           localFormSum L (outerSubtree L S J) w f ≤ (K*(4/3)) * ∫⁻ x in cellInterval L J, ∏ j, cellMaximal q (f j) x := by
         have hj := hB J hJ
@@ -3570,7 +3623,7 @@ def outerConstant (q : ℝ) : ℝ≥0∞ := ((16 : ℝ≥0∞)^q⁻¹)^4 * (4/3)
 
 theorem outer_constant_finite (q : ℝ) (hq : 0 < q) : outerConstant q < ⊤ := by
   unfold outerConstant
-  apply ENNReal.mul_lt_top _ (by norm_num)
+  apply ENNReal.mul_lt_top _ (ENNReal.div_lt_top (by norm_num) (by norm_num))
   have hf : (16 : ℝ≥0∞)^q⁻¹ < ⊤ :=
     (ENNReal.rpow_lt_top_iff_of_pos (inv_pos.mpr hq)).2 (by norm_num)
   first
@@ -3593,7 +3646,7 @@ theorem outer_collection_bound (c0 C0 q : ℝ) (hc : 0 < c0) (hq : 2 ≤ q)
   let B := firstBadCells L S
   have hdis : Set.PairwiseDisjoint (B : Set GridCell) (cellInterval L) := first_bad_disjoint L S
   have hkeep : outerRetained L S B = ∅ := by
-    apply Finset.eq_empty_iff_forall_not_mem.mpr
+    apply Finset.eq_empty_iff_forall_notMem.mpr
     intro I hi
     have h := Finset.mem_filter.mp hi
     exact h.2 (first_bad_covers L S I h.1)
@@ -3618,7 +3671,7 @@ theorem outer_collection_bound (c0 C0 q : ℝ) (hc : 0 < c0) (hq : 2 ≤ q)
     _ = ∑ J ∈ B, localFormSum L (outerSubtree L S J) w f := by simpa [localFormSum] using hsplit
     _ ≤ ∑ J ∈ B, K * ∫⁻ x in cellInterval L J, ∏ j, cellMaximal q (f j) x := Finset.sum_le_sum hr
     _ = K * ∫⁻ x in ⋃ J ∈ B, cellInterval L J, ∏ j, cellMaximal q (f j) x := by
-      rw [Finset.mul_sum, lintegral_biUnion_finset hdis (fun _ _ => measurableSet_Ico)]
+      rw [lintegral_biUnion_finset hdis (fun _ _ => measurableSet_Ico), Finset.mul_sum]
     _ ≤ _ := mul_le_mul_right (lintegral_mono' Measure.restrict_le_self le_rfl) _
 
 theorem outer_CN_self_bound (c0 C0 q : ℝ) (hc : 0 < c0) (hq : 2 ≤ q)
@@ -3929,11 +3982,11 @@ theorem translate_local_identity (a : ℝ) (ha : 0 < a) (m : ℤ)
   have hr : ((128*a : ℝ) : ℂ) ≠ 0 := by exact_mod_cast (show 128*a ≠ 0 from (show 0 < 128*a by positivity).ne')
   unfold fourLinearLocalForm
   rw [← mul_assoc, pow_two, ← mul_assoc, mul_inv_cancel₀ hr, one_mul]
-  rw [← integral_const_mul]
-  apply integral_congr_ae
+  rw [← MeasureTheory.integral_const_mul]
+  apply MeasureTheory.integral_congr_ae
   filter_upwards [] with x
-  rw [← integral_const_mul]
-  apply integral_congr_ae
+  rw [← MeasureTheory.integral_const_mul]
+  apply MeasureTheory.integral_congr_ae
   filter_upwards [] with t
   rw [← mul_assoc, outer_rescaled_identity omegaJet phiJet 128 a (128*a)
     (by norm_num) ha rfl m x t]
@@ -3992,7 +4045,6 @@ theorem three_grid_translate_bound (r0 : ℝ) (hr : 0 < r0)
       have he := (Finset.mem_filter.mp hp).2
       have h1 := hlo p
       have h2 := hhi p
-      dsimp only at h1 h2
       rw [he] at h1 h2
       have hpos := L.scale_pos p.1
       change cellLeft L (cell p) ≤ _ ∧ _ ≤ cellLeft L (cell p) + L.scale p.1
@@ -4006,7 +4058,6 @@ theorem three_grid_translate_bound (r0 : ℝ) (hr : 0 < r0)
       obtain ⟨hsm,hder⟩ := hregular p.1 p.2
       refine ⟨hsm,?_,scaled_marginals _ (ha _) _,hder⟩
       have h := hsupport p
-      dsimp only at h
       rw [he] at h
       exact h
     exact one_grid_translate_bound L G cell a N C0 q hq f hf ht ha hd
@@ -4025,7 +4076,8 @@ theorem three_grid_translate_bound (r0 : ℝ) (hr : 0 < r0)
     _ = _ := by
       have hK : K.card = 3 := by decide
       rw [Finset.sum_const, nsmul_eq_mul, hK]
-      norm_num [mul_assoc]
+      rw [← mul_assoc]
+      norm_num
 
 end TrilinearHilbert.Native
 
@@ -4133,7 +4185,7 @@ theorem bounded_mq (q : ℝ) (hq : 0 < q) (f : ℝ → ℂ)
     (A : ℝ≥0∞) (h : ∀ y, ENNReal.ofReal ‖f y‖ ≤ A) (x : ℝ) :
     cellMaximal q f x ≤ A := by
   have hd (y : ℝ) : outerDensity q f y ≤ A^q := by
-    unfold outerDensity
+    change ENNReal.ofReal (‖f y‖ ^ q) ≤ A^q
     rw [← ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) hq.le]
     exact ENNReal.rpow_le_rpow (h y) hq.le
   calc
@@ -4161,7 +4213,7 @@ theorem mq_power_of_scalar_maximal (p q : ℝ) (hq : 0 < q) (hpq : q < p)
   have hqp : q⁻¹*p = p/q := by field_simp
   have hpq' : q*(p/q) = p := by field_simp
   have hd (y : ℝ) : (outerDensity q f y)^(p/q) = ENNReal.ofReal (Real.rpow ‖f y‖ p) := by
-    unfold outerDensity
+    change (ENNReal.ofReal (‖f y‖ ^ q))^(p/q) = ENNReal.ofReal (‖f y‖ ^ p)
     rw [← ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) hq.le,
       ← ENNReal.rpow_mul, hpq', ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) hp.le]
   calc
@@ -4231,7 +4283,7 @@ theorem holder_three (A B C : ℝ → ℝ≥0∞)
       (∫⁻ x, (B x)^(3:ℝ))^(1/2:ℝ) * (∫⁻ x, (C x)^(3:ℝ))^(1/2:ℝ) := by
     have h := ENNReal.lintegral_mul_le_Lp_mul_Lq (volume : Measure ℝ) h2
       (hb.pow_const (3/2:ℝ)).aemeasurable (hc.pow_const (3/2:ℝ)).aemeasurable
-    simpa only [ENNReal.mul_rpow_of_nonneg _ _ (by norm_num : 0 ≤ (3/2:ℝ)),
+    simpa only [Pi.mul_apply, ENNReal.mul_rpow_of_nonneg _ _ (by norm_num : 0 ≤ (3/2:ℝ)),
       ← ENNReal.rpow_mul, show (3/2:ℝ)*2=3 by norm_num] using h
   have h := ENNReal.lintegral_mul_le_Lp_mul_Lq (volume : Measure ℝ) h3
     ha.aemeasurable (hb.mul hc).aemeasurable
@@ -4271,7 +4323,7 @@ theorem maximal_integral_holder (q : ℝ) (hq : 0 < q)
       simp only [Fin.prod_univ_succ, Fin.prod_univ_zero, mul_one]
       change cellMaximal q (f 0) x * (B x * (C x * D x)) ≤ A * (B x * C x * D x)
       rw [← mul_assoc (B x)]
-      exact _root_.mul_le_mul_left (bounded_mq q hq (f 0) A hA) _
+      exact _root_.mul_le_mul_left (bounded_mq q hq (f 0) A hA x) _
     _ = A * ∫⁻ x, B x * C x * D x := lintegral_const_mul _ ((hb.mul hc).mul hd)
     _ ≤ _ := _root_.mul_le_mul_right (holder_three B C D hb hc hd) A
 
@@ -4326,9 +4378,8 @@ theorem scale_bounds (b : ℝ) (hb : b ∈ Icc (1:ℝ) 2) (n : ℤ) :
     (2:ℝ)^(-n : ℤ) ≤ windowScale b n ∧
       windowScale b n ≤ 2*(2:ℝ)^(-n : ℤ) := by
   rw [window_scale_eq]
-  exact ⟨by simpa using mul_le_mul_of_nonneg_right hb.1
-    (show 0 ≤ (2:ℝ)^(-n : ℤ) by positivity),
-    mul_le_mul_of_nonneg_right hb.2 (by positivity)⟩
+  have h0 : 0 ≤ (2:ℝ)^(-n : ℤ) := by positivity
+  exact ⟨le_mul_of_one_le_left h0 hb.1, mul_le_mul_of_nonneg_right hb.2 h0⟩
 
 /-- Uniform finite spatial window over all b in [1,2] and x in the
 support of the compact test function. Its endpoints are independent of
@@ -4401,7 +4452,7 @@ theorem translate_trunc_integrand (F : Finset (ℤ × ℤ)) (R : ℝ) (hR : 0 �
   have ht' : |t| ≤ 3*a := (div_le_iff₀ ha).mp ht
   have ha' : a ≤ 2*(2:ℝ)^(-p.1 : ℤ) := (scale_bounds b hb p.1).2
   have hsum : (2:ℝ)^(-p.1 : ℤ) ≤ ∑ z ∈ F, (2:ℝ)^(-z.1 : ℤ) :=
-    Finset.single_le_sum (fun z _ => by positivity) hp
+    Finset.single_le_sum (f := fun z : ℤ × ℤ => (2:ℝ)^(-z.1 : ℤ)) (fun z _ => by positivity) hp
   have hcoords (j : Fin 4) : progressionCoordinate x t j ∈ S := by
     have hj : (j.val:ℝ) ≤ 3 := by exact_mod_cast (show j.val ≤ 3 by omega)
     have hj0 : 0 ≤ (j.val:ℝ) := by positivity
@@ -4444,12 +4495,12 @@ theorem compact_inputs (q K : ℝ) (f : Fin 4 → ℝ → ℂ)
   intro j
   constructor
   · change IsCompact (closure (Function.support ((Icc (-K) K).indicator (f j))))
-    apply isCompact_Icc.of_isClosed_subset isClosed_closure
-    apply closure_minimal _ isClosed_Icc
+    refine (isCompact_Icc (a := -K) (b := K)).of_isClosed_subset isClosed_closure
+      (closure_minimal ?_ isClosed_Icc)
     intro x hx
     by_contra h
     exact hx (Set.indicator_of_notMem h _)
-  · exact (hf j).indicator measurableSet_Icc
+  · exact (hf j).indicator measurableSet_Icc.nullMeasurableSet
 
 /-- The signed sum of rescaled forms before the b integration. -/
 def signedTranslateSum (F : Finset (ℤ × ℤ)) (f : Fin 4 → ℝ → ℂ) (b : ℝ) : ℂ :=
@@ -4593,7 +4644,7 @@ theorem schwartz_cubic_norm (f : SchwartzInput) :
     (by norm_num : (3:ℝ≥0∞) ≠ 0) (by norm_num : (3:ℝ≥0∞) ≠ ⊤)
     f.continuous.aestronglyMeasurable]
   have he (x : ℝ) : outerDensity 3 (fun y => f y) x = ‖f x‖ₑ ^ (3:ℝ) := by
-    unfold outerDensity
+    change ENNReal.ofReal (‖f x‖ ^ (3:ℝ)) = _
     rw [← ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) (by norm_num : 0 ≤ (3:ℝ)), ofReal_norm]
   simp_rw [he]
   norm_num [one_div]
@@ -4653,7 +4704,7 @@ theorem window_fixed_scale_integral (a : ℝ) (ha : 0 < a) (M : ℕ)
       change r*(r⁻¹^2*(∫ z, G i z)) = _
       field_simp [hr] <;> ring
     _ = r⁻¹ * ∫ z, ∑ i ∈ Finset.range (2*M+1), G i z := by
-      rw [Finset.mul_sum, integral_finsetSum _ (fun i hi' => hi i hi')]
+      rw [integral_finsetSum _ (fun i hi' => hi i hi'), Finset.mul_sum]
     _ = r⁻¹*((128:ℂ)* ∫ z : ℝ × ℝ, (phiJet 4 (z.2/a):ℂ) *
         ∏ j : Fin 4, f j (progressionCoordinate z.1 z.2 j)) := by
       simp_rw [hpoint, integral_const_mul]
@@ -4681,8 +4732,9 @@ theorem shifted_deriv_x (ω φ : ℕ → ℝ → ℝ)
     HasDerivAt (fun y => shiftedKernel ω φ i j y S)
       (shiftedKernel ω φ (i+1) j X S) X := by
   let H := fun k l : ℕ => (hω (i+k) X).mul_const (φ (j+l) S)
-  convert (((H 0 4).sub ((H 1 3).const_mul 6)).add ((H 2 2).const_mul 11)).sub
-      ((H 3 1).const_mul 6) using 1 <;>
+  refine (((((H 0 4).sub ((H 1 3).const_mul 6)).add ((H 2 2).const_mul 11)).sub
+      ((H 3 1).const_mul 6)).congr_of_eventuallyEq
+        (Filter.Eventually.of_forall fun y => ?_)).congr_deriv ?_ <;>
     simp [H,shiftedKernel,outerKernel,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] <;> ring
 
 theorem shifted_deriv_t (ω φ : ℕ → ℝ → ℝ)
@@ -4691,8 +4743,9 @@ theorem shifted_deriv_t (ω φ : ℕ → ℝ → ℝ)
     HasDerivAt (fun y => shiftedKernel ω φ i j X y)
       (shiftedKernel ω φ i (j+1) X S) S := by
   let H := fun k l : ℕ => (hφ (j+l) S).const_mul (ω (i+k) X)
-  convert (((H 0 4).sub ((H 1 3).const_mul 6)).add ((H 2 2).const_mul 11)).sub
-      ((H 3 1).const_mul 6) using 1 <;>
+  refine (((((H 0 4).sub ((H 1 3).const_mul 6)).add ((H 2 2).const_mul 11)).sub
+      ((H 3 1).const_mul 6)).congr_of_eventuallyEq
+        (Filter.Eventually.of_forall fun y => ?_)).congr_deriv ?_ <;>
     simp [H,shiftedKernel,outerKernel,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] <;> ring
 
 theorem scaled_deriv_x (ω φ : ℕ → ℝ → ℝ)
@@ -4723,7 +4776,7 @@ theorem scaled_deriv_t (ω φ : ℕ → ℝ → ℝ)
 real-linear inclusion. -/
 theorem real_complex_deriv (f : ℝ → ℝ) (v x : ℝ)
     (hf : HasDerivAt f v x) : HasDerivAt (fun y => (f y:ℂ)) (v:ℂ) x := by
-  simpa using Complex.ofRealCLM.hasFDerivAt.comp_hasDerivAt x hf
+  exact hf.ofReal_comp
 
 theorem iterated_jets (F : ℕ → ℝ → ℂ)
     (hF : ∀ k x, HasDerivAt (F k) (F (k+1) x) x) (n : ℕ) :
@@ -4780,7 +4833,7 @@ theorem shifted_kernel_bound (ω φ : ℕ → ℝ → ℝ) (i j : ℕ) (X S B : 
         linarith
       _ = _ := by simp [abs_mul]
   have h : |p 0 4 - 6*p 1 3 + 11*p 2 2 - 6*p 3 1| ≤ 24*B^2 := by linarith
-  simpa [p,shiftedKernel,outerKernel] using h
+  simpa [p,shiftedKernel,outerKernel,mul_assoc] using h
 
 /-- Quantitative mixed-partial estimate for the physical kernel at
 r=128a, using only cutoff-jet magnitude bounds at orders i..i+3,
@@ -5056,11 +5109,10 @@ theorem partial_envelope (n : ℕ) :
         _ = T^((1+n)+(10*(n+4)+5)*2) := by rw [← pow_mul,← pow_add,← pow_add]
         _ = _ := by congr 1; omega
     _ ≤ T^(46*(n+2)) := pow_le_pow_right₀ hT1 (by omega)
-    _ = Real.rpow T ((46*(n+2):ℕ):ℝ) := by rw [Real.rpow_natCast]
+    _ = Real.rpow T ((46*(n+2):ℕ):ℝ) := (Real.rpow_natCast T _).symm
     _ ≤ _ := by
       apply Real.rpow_le_rpow_of_exponent_le hT1
       push_cast
-      dsimp [T]
       nlinarith [regular_constant_ge,mul_nonneg (sub_nonneg.mpr regular_constant_ge) hn]
 
 /-- Every jet of an all-orders smooth function is again all-orders
@@ -5120,6 +5172,7 @@ theorem window_regular : WindowRegular kernelRegularityConstant := by
       ring
     rw [he] at h
     refine h.trans ?_
+    have hpos : 0 < outerDyadicScale (128*b) n := by rw [← he]; positivity
     apply mul_le_mul_of_nonneg_left _ (by positivity)
     have hh := partial_envelope (i+j)
     push_cast at hh
@@ -5166,7 +5219,7 @@ theorem window_mq_power (p q : ℝ) (hq : 0 < q) (hpq : q < p) (f : ℝ → ℂ)
   have hqp : q⁻¹*p = p/q := by field_simp
   have hpq' : q*(p/q) = p := by field_simp
   have hd (x : ℝ) : (outerDensity q f x)^(p/q) = outerDensity p f x := by
-    unfold outerDensity
+    change (ENNReal.ofReal (‖f x‖ ^ q))^(p/q) = ENNReal.ofReal (‖f x‖ ^ p)
     rw [← ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) hq.le,
       ← ENNReal.rpow_mul,hpq',ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) hp.le]
   calc
@@ -5412,8 +5465,8 @@ theorem scale_fubini (s : ℝ) (hs : 0 < s)
       (Icc (1:ℝ) 2).indicator (fun b => ∫ z : ℝ × ℝ,
         (scaleSlice (phiJet 4) s z.2 b : ℂ) * windowProgression f z) b := by
     by_cases hb' : b ∈ Icc (1:ℝ) 2 <;> simp [scaleDensity,hb']
-  simp_rw [hl,integral_indicator measurableSet_Icc] at h
-  simpa only [scaleDensity,integral_indicator measurableSet_Icc] using h
+  simp_rw [hl,MeasureTheory.integral_indicator measurableSet_Icc] at h
+  simpa only [scaleDensity,MeasureTheory.integral_indicator measurableSet_Icc] using h
 
 theorem scale_weight_identity (b t : ℝ) (n : ℤ)
     (hb : 0 < b) :
@@ -5480,7 +5533,7 @@ theorem depth_integral_identity (n : ℤ) (M : ℕ)
       (scaleSlice (phiJet 4) ((2:ℝ)^(-n:ℤ)) z.2 b:ℂ) * windowProgression f z := by
   unfold depthIntegral
   rw [← scale_fubini _ (by positivity) f hf B R hB hb hzero]
-  apply integral_congr_ae
+  apply MeasureTheory.integral_congr_ae
   filter_upwards [ae_restrict_mem measurableSet_Icc] with b hbi
   have hbp : 0 < b := by linarith [hbi.1]
   have ha : 0 < windowScale b n := by rw [window_scale_eq]; positivity
@@ -5488,8 +5541,8 @@ theorem depth_integral_identity (n : ℤ) (M : ℕ)
     unfold windowScale
     ring
   conv_lhs => rw [hr, fixed_scale_integral _ ha M f hf B R hB hb hzero (hwindow b hbi)]
-  rw [← mul_assoc, ← integral_const_mul]
-  apply integral_congr_ae
+  rw [← mul_assoc, ← MeasureTheory.integral_const_mul]
+  apply MeasureTheory.integral_congr_ae
   filter_upwards [] with z
   rw [← mul_assoc,scale_weight_identity b z.2 n hbp]
 
@@ -5514,7 +5567,7 @@ theorem consecutive_reconstruction (d : ℤ) (N : ℕ)
       f hf B R hB hb hzero
     rw [Measure.volume_eq_prod] at h
     have hi := h.integral_prod_right
-    simpa only [G,scaleDensity,integral_indicator measurableSet_Icc] using hi
+    simpa only [G,scaleDensity,MeasureTheory.integral_indicator measurableSet_Icc] using hi
   calc
     _ = ∑ k ∈ Finset.range N, ∫ z, G k z := by
       apply Finset.sum_congr rfl
@@ -5523,9 +5576,9 @@ theorem consecutive_reconstruction (d : ℤ) (N : ℕ)
     _ = ∫ z, ∑ k ∈ Finset.range N, G k z := by
       rw [integral_finsetSum _ (fun k _ => hG k)]
     _ = _ := by
-      apply integral_congr_ae
+      apply MeasureTheory.integral_congr_ae
       filter_upwards [] with z
-      simp only [G, integral_mul_const, ← Finset.sum_mul, integral_complex_ofReal, ← Complex.ofReal_sum]
+      simp only [G, MeasureTheory.integral_mul_const, ← Finset.sum_mul, integral_complex_ofReal, ← Complex.ofReal_sum]
       rw [scalar_window]
 
 /-- Construct the spatial windows rather than assume their existence. This is the finite, unpaired continuous
@@ -5627,8 +5680,8 @@ theorem depth_slice_eq (n : ℤ) (M : ℕ) (f : Fin 4 → ℝ → ℂ)
     ring
   unfold depthSlice
   rw [hr, fixed_scale_integral _ ha M f hf B R hB hb hzero (hw b hbi)]
-  rw [← mul_assoc, ← integral_const_mul]
-  apply integral_congr_ae
+  rw [← mul_assoc, ← MeasureTheory.integral_const_mul]
+  apply MeasureTheory.integral_congr_ae
   filter_upwards [] with z
   rw [← mul_assoc,scale_weight_identity b z.2 n hbp]
 
@@ -5706,7 +5759,7 @@ theorem window_raw_integrable (d : ℤ) (N : ℕ) (f : Fin 4 → ℝ → ℂ)
       f hf B R hB hb hzero
     rw [Measure.volume_eq_prod] at h
     have hi := h.integral_prod_right
-    simpa only [G,scaleDensity,integral_indicator measurableSet_Icc] using hi
+    simpa only [G,scaleDensity,MeasureTheory.integral_indicator measurableSet_Icc] using hi
   have hi : Integrable (fun z => ∑ k ∈ Finset.range N, G k z) :=
     integrable_finsetSum _ (fun k _ => hG k)
   apply hi.congr
@@ -5752,8 +5805,9 @@ theorem compact_test_memLp (f : ℝ → ℂ) (hf : Measurable f)
   let S := Icc (-R) R
   have hS : MeasurableSet S := measurableSet_Icc
   letI : IsFiniteMeasure ((volume : Measure ℝ).restrict S) :=
-    ⟨by simpa [Measure.restrict_apply MeasurableSet.univ] using
-      (isCompact_Icc.measure_lt_top (μ := (volume : Measure ℝ)) : volume S < ⊤)⟩
+    ⟨by
+      rw [Measure.restrict_apply MeasurableSet.univ, Set.univ_inter]
+      exact isCompact_Icc.measure_lt_top⟩
   have hi : MemLp f p ((volume : Measure ℝ).restrict S) :=
     MemLp.of_bound hf.aestronglyMeasurable 1 (Eventually.of_forall hb)
   have he : S.indicator f = f := by
@@ -5764,7 +5818,7 @@ theorem compact_test_memLp (f : ℝ → ℂ) (hf : Measurable f)
       apply (hz x _).symm
       exact lt_of_not_ge (fun h => hx (abs_le.mp h))
   rw [← he]
-  exact (memLp_indicator_iff_restrict hS).2 hi
+  exact (memLp_indicator_iff_restrict hS.nullMeasurableSet).2 hi
 
 theorem test_memLp (f : ℝ → ℂ) (hf : Measurable f)
     (hb : ∀ x, ‖f x‖ ≤ 1) (R : ℝ) (hz : ∀ x, R < |x| → f x = 0)
@@ -5772,9 +5826,9 @@ theorem test_memLp (f : ℝ → ℂ) (hf : Measurable f)
   intro j
   fin_cases j
   · exact compact_test_memLp f hf hb R hz p
-  · exact ⟨a.continuous.aestronglyMeasurable,a.eLpNorm_lt_top⟩
-  · exact ⟨b.continuous.aestronglyMeasurable,b.eLpNorm_lt_top⟩
-  · exact ⟨c.continuous.aestronglyMeasurable,c.eLpNorm_lt_top⟩
+  · exact a.eLpNorm_lt_top p volume
+  · exact b.eLpNorm_lt_top p volume
+  · exact c.eLpNorm_lt_top p volume
 
 /-- Reflect the raw plus progression: the minus-oriented multiplier is
 psi(t/B)-psi(t/A), with precisely one half of the paired numerator. -/
@@ -5788,9 +5842,9 @@ theorem reflect_pointwise (A B : ℝ) (f : ℝ → ℂ) (a b c : SchwartzFn) (x 
     rawKernel A B t * windowProgression (testInputs f a b c) (x,t) +
     rawKernel A B (-t) * windowProgression (testInputs f a b c) (x,-t) =
       (windowMultiplier A B t:ℂ) * (f x * pvPair a b c x t) := by
-  simp [rawKernel,windowProgressionAux,testInputs,windowMultiplier,
+  simp [rawKernel,windowProgression,testInputs,windowMultiplier,
     Fin.prod_univ_succ,progressionCoordinate,pvPair,pairedHilbertKernel,
-    symmetricTripleNumerator,neg_div,phi_third_even,div_eq_mul_inv,mul_neg,add_neg_eq_sub] <;> ring
+    symmetricTripleNumerator,neg_div,phi_third_even,div_eq_mul_inv,mul_neg] <;> ring
 
 theorem raw_eq_paired (A B : ℝ) (f : ℝ → ℂ) (a b c : SchwartzFn)
     (hf : Measurable f) (hb : ∀ x, ‖f x‖ ≤ 1)
@@ -5813,7 +5867,8 @@ theorem raw_eq_paired (A B : ℝ) (f : ℝ → ℂ) (a b c : SchwartzFn)
       fun_prop
     apply (hbase.norm.const_mul (2*M)).mono' (hm.aestronglyMeasurable.mul hbase.aestronglyMeasurable)
     filter_upwards [] with z
-    rw [G,norm_mul,Complex.norm_real,Real.norm_eq_abs]
+    change ‖(windowMultiplier A B z.2:ℂ) * (f z.1 * pvPair a b c z.1 z.2)‖ ≤ _
+    rw [norm_mul,Complex.norm_real,Real.norm_eq_abs]
     apply mul_le_mul_of_nonneg_right _ (norm_nonneg _)
     unfold windowMultiplier
     have hh := abs_sub_le (phiJet 3 (z.2/B)) 0 (phiJet 3 (z.2/A))
@@ -5841,7 +5896,7 @@ theorem dyadic_endpoints (n : ℕ) :
     2*(2:ℝ)^(-(1-(n:ℤ)):ℤ) = (2:ℝ)^n := by
   constructor
   · have he : (-((1-(n:ℤ))+((2*n:ℕ):ℤ)):ℤ) = -1-(n:ℤ) := by push_cast; ring
-    rw [he,sub_eq_add_neg,zpow_add₀ (by norm_num : (2:ℝ) ≠ 0),zpow_neg,zpow_natCast]
+    rw [he,sub_eq_add_neg,zpow_add₀ (by norm_num : (2:ℝ) ≠ 0),zpow_neg_one,zpow_neg,zpow_natCast]
     norm_num <;> ring
   · have he : (-(1-(n:ℤ)):ℤ) = -1+(n:ℤ) := by ring
     rw [he,zpow_add₀ (by norm_num : (2:ℝ) ≠ 0),zpow_natCast]
@@ -5875,7 +5930,7 @@ theorem dyadic_paired_limit (f : ℝ → ℂ) (hf : Measurable f)
     (hb : ∀ x, ‖f x‖ ≤ 1) (a b c : SchwartzFn) :
     Tendsto (fun n : ℕ => pairedWindow ((2:ℝ)^n)⁻¹ ((2:ℝ)^n) f a b c)
       atTop (𝓝 ((6:ℂ)* ∫ x, f x * pvT a b c x)) := by
-  let μ := (volume : Measure ℝ).prod volume
+  let μ : Measure (ℝ × ℝ) := (volume : Measure ℝ).prod (volume : Measure ℝ)
   let G (z : ℝ × ℝ) := f z.1 * pvPair a b c z.1 z.2
   obtain ⟨M,hM0,hM⟩ := phi_third_bounded
   have hG : Integrable G μ := outer_test_pair_integrable f hf hb a b c
@@ -5928,11 +5983,12 @@ theorem test_maximal (q : ℝ) (hq : 0 < q) (hq3 : q < 3)
   have hm (j : Fin 4) : Measurable (outerDensity q (testInputs f a b c j)) := by
     unfold outerDensity
     have h := test_measurable f hf a b c j
-    fun_prop
+    exact ENNReal.measurable_ofReal.comp (h.norm.pow_const q)
   have hb' (x : ℝ) : ENNReal.ofReal ‖testInputs f a b c 0 x‖ ≤ 1 := by
     simpa [testInputs] using ENNReal.ofReal_le_ofReal (hb x)
   have h := maximal_integral_cubic q hq hq3 (testInputs f a b c) 1 hb' hm
-  simpa [testInputs,schwartz_cubic_norm] using h
+  rw [← schwartz_cubic_norm a, ← schwartz_cubic_norm b, ← schwartz_cubic_norm c]
+  simpa [testInputs] using h
 
 /-- Uniform paired-window bound deduced from Theorem 2.2, with the same
 constant for every depth range. No extra window bound is a hypothesis. -/
