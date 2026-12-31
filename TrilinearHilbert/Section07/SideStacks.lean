@@ -152,7 +152,7 @@ theorem product_contract (V : ℕ → ℕ → Submodule ℂ X)
         change (inner ℂ ((V i t).starProjection u) v).re =
           (inner ℂ u ((V i t).starProjection v)).re
         rw [starProjection_symmetric])
-      (fun z => (V i t).starProjection_mem_subspace_eq_self
+      (fun z => Submodule.starProjection_eq_self_iff.2
         ((V i t).starProjection_apply_mem z)) y
     change ‖(V i t).starProjection y‖^2 ≤ ‖y‖^2 at h
     nlinarith [norm_nonneg ((V i t).starProjection y), norm_nonneg y]
@@ -311,7 +311,10 @@ theorem flip_sign {I K : Type*} [DecidableEq I] [Field K]
     (s : I → Bool) (i j : I) :
     (sideSign (signFlip i s) j : K) =
       if j = i then -sideSign s j else sideSign s j := by
-  by_cases h : j = i <;> cases hs : s j <;> simp [sideSign, signFlip, h, hs]
+  by_cases h : j = i
+  · subst h
+    cases hs : s j <;> simp [sideSign, signFlip, hs]
+  · cases hs : s j <;> simp [sideSign, signFlip, h, hs]
 
 theorem avg_const {Ω K : Type*} [Fintype Ω] [Nonempty Ω]
     [Field K] [CharZero K] (c : K) : signAverage (fun _ : Ω => c) = c := by
@@ -405,8 +408,24 @@ theorem matched_selector {I J P K : Type*}
     Finset.sum_ite_eq, Finset.sum_ite_eq', Finset.mem_univ, if_true]
   simp only [hj, ite_mul, one_mul, zero_mul, Finset.sum_ite_eq,
     Finset.sum_ite_eq', Finset.mem_univ, if_true]
-  simp only [avg_mul_const, sign_covariance, ite_mul, one_mul,
-    zero_mul, Finset.sum_ite_eq, Finset.sum_ite_eq', Finset.mem_univ, if_true]
+  have hk (x : I) (y : J) (p : P) :
+      signAverage (fun (e : I → Bool) => if b = y then ((sideSign e a : K)*sideSign e x)*z x y p p else 0) =
+        (if b = y then (if a = x then z x y p p else 0) else 0) := by
+    by_cases h : b = y
+    · simp only [if_pos h]
+      rw [avg_mul_const, sign_covariance]
+      simp
+    · simp only [if_neg h]
+      simp [signAverage]
+  simp only [hk]
+  rw [Finset.sum_eq_single a, Finset.sum_eq_single b]
+  · simp
+  · intro y _ hy
+    simp [Ne.symm hy]
+  · simp
+  · intro x _ hx
+    simp [Ne.symm hx]
+  · simp
 
 /-- Fourth sign covariance: an index must appear an even number of
  times. This is the exact pairing rule, including the all-equal case. -/
@@ -462,7 +481,9 @@ theorem four_majorant {I : Type*} [Fintype I] [DecidableEq I]
   rw [avg_mul_const, four_covariance]
   by_cases h1 : i=j <;> by_cases h2 : i=k <;> by_cases h3 : i=l <;>
     by_cases h4 : k=l <;> by_cases h5 : j=l <;> by_cases h6 : j=k <;>
-    simp [h1,h2,h3,h4,h5,h6] <;> linarith [abs_nonneg c, le_abs_self c]
+    simp [h1,h2,h3,h4,h5,h6] <;> first
+      | linarith [abs_nonneg c, le_abs_self c]
+      | (split_ifs <;> first | linarith [abs_nonneg c, le_abs_self c] | (exfalso; simp_all; done))
 
 section Moments
 variable {I : Type*} [Fintype I] [DecidableEq I]
@@ -481,7 +502,9 @@ theorem sign_second_moment (x : I → X) :
     intro i _
     apply Finset.sum_congr rfl
     intro j _
-    ring
+    first
+      | (ring; done)
+      | (rw [real_inner_comm]; ring)
   simp only [he, avg_sum, avg_mul_const, sign_covariance,
     ite_mul, one_mul, zero_mul, Finset.sum_ite_eq', Finset.sum_ite_eq, Finset.mem_univ, if_true,
     real_inner_self_eq_norm_sq]
@@ -510,7 +533,9 @@ theorem fourth_moment (x : I → X) :
     apply Finset.sum_congr rfl
     intro j _
     dsimp [a]
-    ring
+    first
+      | (ring; done)
+      | (rw [real_inner_comm]; ring)
   have hex (s : I → Bool) : ‖∑ i, (sideSign s i : ℝ) • x i‖^4 =
       ∑ i, ∑ j, ∑ k, ∑ l, (sideSign s i : ℝ)*sideSign s j*
         sideSign s k*sideSign s l*(a i j*a k l) := by
@@ -608,9 +633,9 @@ theorem fourth_moment (x : I → X) :
   simp only [hex, avg_sum]
   calc
     _ ≤ ∑ i, ∑ j, ∑ k, ∑ l,
-        (if i=j ∧ k=l then n i*n j*n k*n l else 0)+
+        ((if i=j ∧ k=l then n i*n j*n k*n l else 0)+
         (if i=k ∧ j=l then n i*n j*n k*n l else 0)+
-        (if i=l ∧ j=k then n i*n j*n k*n l else 0) := by
+        (if i=l ∧ j=k then n i*n j*n k*n l else 0)) := by
       exact Finset.sum_le_sum (fun i _ => Finset.sum_le_sum (fun j _ =>
         Finset.sum_le_sum (fun k _ => Finset.sum_le_sum (fun l _ => hpoint i j k l))))
     _ = _ := by
@@ -709,7 +734,8 @@ theorem insert_moment (S : Finset I) (x : I → X) (i : I)
     simp only [higherSideMomentsPartial, Finset.sum_insert hi]
     change ‖(sideSign s i : ℝ) • x i + higherSideMomentsPartial S x s‖^k +
       ‖(sideSign (signFlip i s) i : ℝ) • x i +
-        higherSideMomentsPartial S x (signFlip i s)‖^k = _
+        higherSideMomentsPartial S x (signFlip i s)‖^k =
+          ‖higherSideMomentsPartial S x s + x i‖^k + ‖higherSideMomentsPartial S x s - x i‖^k
     rw [partial_flip S x i hi s, flip_sign, if_pos rfl]
     cases h : s i <;> simp [sideSign, h, sub_eq_add_neg, add_comm]
   change signAverage f = _
@@ -746,7 +772,8 @@ theorem pair_bounds (u v : X) :
     have h' := pow_le_pow_left₀ (abs_nonneg c) h 2
     simpa [a,b,mul_pow,sq_abs] using h'
   have hc4 : c^4 ≤ (a*b)^2 := by
-    simpa [pow_mul] using (pow_le_pow_left₀ (sq_nonneg c) hc 2)
+    calc c^4 = (c^2)^2 := by ring
+      _ ≤ (a*b)^2 := pow_le_pow_left₀ (sq_nonneg c) hc 2
   have h6 := mul_le_mul_of_nonneg_left hc (show 0 ≤ 12*(a+b) by positivity)
   have h8 := mul_le_mul_of_nonneg_left hc (show 0 ≤ 24*(a+b)^2 by positivity)
   have h8' := mul_le_mul_of_nonneg_left hc4 (show (0:ℝ) ≤ 16 by norm_num)
@@ -821,7 +848,10 @@ theorem partial_high (S : Finset I) (x : I → X) :
           rw [h2]
           exact add_le_add_left (add_le_add_left (add_le_add h6
             (mul_le_mul_of_nonneg_left h4 (by positivity))) _) _
-        _ ≤ _ := by nlinarith only [show 0 ≤ b^3 by positivity]
+        _ ≤ _ := by
+          have hA0 : 0 ≤ A := Finset.sum_nonneg fun _ _ => sq_nonneg _
+          have hb0 : 0 ≤ b := sq_nonneg _
+          nlinarith only [show 0 ≤ b^3 by positivity, show 0 ≤ b^2*A by positivity]
     · rw [insert_moment S x i hi]
       calc
         _ ≤ signAverage (fun s => f s^8 + (28*b)*f s^6 + (70*b^2)*f s^4 +
@@ -896,7 +926,7 @@ theorem sum_fourth {Ω I : Type*} [Fintype Ω] [Fintype I]
     have hg (i : I) : signAverage (fun s => (g s i)^4) ≤ C := by
       by_cases hi : a i = 0
       · simpa [g,hi,avg_const] using hC
-      · simp only [g, div_pow, div_eq_mul_inv, avg_mul_const]
+      · simp only [g, div_eq_mul_inv, mul_pow, inv_pow, avg_mul_const]
         calc
           _ ≤ (C*(a i)^4)*((a i)^4)⁻¹ := mul_le_mul_of_nonneg_right (hm i) (by positivity)
           _ = C := by field_simp [hi]
@@ -1498,7 +1528,7 @@ theorem cut_energy [MeasurableSpace Ω] [Fintype Cell]
   have h : T * (∑ i ∈ S, μ (J i)) ≤ ∫⁻ x, f x ∂μ := by
     rw [Finset.mul_sum]
     exact (Finset.sum_le_sum (fun i hi => hcross i ((mem_cuts J d bad i).mp hi))).trans hmass
-  exact (ENNReal.le_div_iff_mul_le hT0 hTf).2 (by simpa [mul_comm] using h)
+  exact (ENNReal.le_div_iff_mul_le (Or.inl hT0) (Or.inl hTf)).2 (by simpa [mul_comm] using h)
 
 /-- Weak L1 for a finite hull maximum of normalized stack energies. Only the cells in the original hull enter the
 high-average event. -/
@@ -1659,7 +1689,12 @@ theorem max_measurable (S : Finset Cell) (J : Cell → Set Ω)
     Measurable (hullFirstCrossingMax S J a) := by
   classical
   induction S using Finset.induction_on with
-  | empty => simpa [hullFirstCrossingMax] using (measurable_const : Measurable (fun _ : Ω => (0 : ℝ≥0)))
+  | empty =>
+    have h0 : hullFirstCrossingMax ∅ J a = fun _ => (0 : ℝ≥0) := by
+      funext x
+      simp [hullFirstCrossingMax]
+    rw [h0]
+    exact measurable_const
   | @insert i S hi ih =>
     have he : hullFirstCrossingMax (insert i S) J a = fun x =>
         if x ∈ J i then max (a i) (hullFirstCrossingMax S J a x) else hullFirstCrossingMax S J a x := by
@@ -1690,11 +1725,11 @@ theorem base_point (t z : ℝ≥0∞) :
 theorem level_integral (μ : Measure Ω) (m : Ω → ℝ≥0∞)
     (hm : Measurable m) (s t : ℝ≥0∞) :
     (∫⁻ x, (if s < m x then t else 0) ∂μ) = t * μ {x | s < m x} := by
-  classical
   have hs : MeasurableSet {x | s < m x} := measurableSet_lt measurable_const hm
-  have he : (fun x => if s < m x then t else 0) =
-      {x | s < m x}.indicator (fun _ => t) := by
-    funext x; by_cases hx : s < m x <;> simp [hx, Set.indicator_of_mem, Set.indicator_of_notMem]
+  have he : (∫⁻ x, (if s < m x then t else 0) ∂μ) =
+      ∫⁻ x, {x | s < m x}.indicator (fun _ => t) x ∂μ := by
+    refine lintegral_congr fun x => ?_
+    by_cases hx : s < m x <;> simp [hx, Set.indicator_of_mem, Set.indicator_of_notMem]
   rw [he, lintegral_indicator hs]
   simp [lintegral_const, Measure.restrict_apply_univ]
 
@@ -1731,9 +1766,11 @@ theorem dyadic_trunc [Fintype G] (μ : Measure Ω)
       intro g
       calc
         _ ≤ ∫⁻ x, min t (m g x) + (if t < m g x then t else 0) ∂μ :=
-          lintegral_mono (fun x => double_point t (m g x))
+          lintegral_mono (fun x => by convert double_point t (m g x))
         _ = _ := by
-          rw [lintegral_add_left (measurable_const.min (hm g)), level_integral μ (m g) (hm g)]
+          rw [lintegral_add_left (measurable_const.min (hm g))]
+          congr 1
+          convert level_integral μ (m g) (hm g) t t
     rw [he]
     unfold hullLogarithmicCapsTrunc at ih ⊢
     calc
@@ -1742,7 +1779,7 @@ theorem dyadic_trunc [Fintype G] (μ : Measure Ω)
       _ = (∑ g, ∫⁻ x, min t (m g x) ∂μ) + t * (∑ g, μ {x | t < m g x}) := by
         rw [Finset.sum_add_distrib, Finset.mul_sum]
       _ ≤ (n+1 : ℝ≥0∞)*E + E := add_le_add ih (hweak t ht htf)
-      _ = _ := by push_cast; rw [← add_mul]; congr 1 <;> ac_rfl
+      _ = _ := by push_cast; ring
 
 /-- The logarithmic number of dyadic layers is chosen before any hull
 or tree depth enters. -/
@@ -1776,7 +1813,7 @@ theorem hull_distribution [Fintype Cell] [Fintype G]
   apply Finset.sum_le_sum
   intro g _
   have h := full_max_weak μ (S g) J d (a g) (f g) t ht hm hlam (havg g)
-  have hh := (ENNReal.le_div_iff_mul_le (by exact_mod_cast ht : (t : ℝ≥0∞) ≠ 0) (by simp)).mp h
+  have hh := (ENNReal.le_div_iff_mul_le (Or.inl (by exact_mod_cast ht : (t : ℝ≥0∞) ≠ 0)) (Or.inl ENNReal.coe_ne_top)).mp h
   simpa [mul_comm] using hh
 
 /-- Markov's inequality for the sum of the truncated maxima. -/
@@ -1789,7 +1826,7 @@ theorem joint_markov [Fintype G] (μ : Measure Ω)
   have hz : Measurable z := by
     unfold z
     exact Finset.measurable_sum _ (fun g _ => measurable_const.min (hm g))
-  apply (ENNReal.le_div_iff_mul_le hU hUf).2
+  apply (ENNReal.le_div_iff_mul_le (Or.inl hU) (Or.inl hUf)).2
   rw [mul_comm, ← level_integral μ z hz U U]
   calc
     _ ≤ ∫⁻ x, z x ∂μ := by
@@ -1871,7 +1908,10 @@ theorem hull_log_trunc [Fintype Cell] [Fintype G]
     exact_mod_cast hh
   have hcoeff : (n+1 : ℝ≥0∞) ≤ ENNReal.ofReal (2+Real.log (2+(C:ℝ)*(M:ℝ))/Real.log 2) := by
     have h := ENNReal.ofReal_le_ofReal hlog
-    simpa using h
+    have e : (n+1 : ℝ≥0∞) = ENNReal.ofReal ((n:ℝ)+1) := by
+      rw [ENNReal.ofReal_add (Nat.cast_nonneg n) zero_le_one, ENNReal.ofReal_natCast, ENNReal.ofReal_one]
+    rw [e]
+    exact h
   calc
     _ ≤ hullLogarithmicCapsTrunc μ m (2^n*(b : ℝ≥0∞)) := by
       apply Finset.sum_le_sum
@@ -1903,7 +1943,7 @@ theorem common_cut_bound [Fintype Cell] [Fintype G]
     calc
       _ ≤ ∑ g, μ (A g) := by
         simpa only [tsum_fintype] using measure_iUnion_le A
-      _ ≤ _ := (ENNReal.le_div_iff_mul_le (by exact_mod_cast hT) (by simp)).2 (by
+      _ ≤ _ := (ENNReal.le_div_iff_mul_le (Or.inl (by exact_mod_cast hT)) (Or.inl ENNReal.coe_ne_top)).2 (by
         simpa [A,mul_comm] using hull_distribution μ S J d a f T hT hm hlam havg)
   have hB : μ B ≤ hullLogarithmicCapsTrunc μ (hullLogarithmicCapsHull S J a) T / (U : ℝ≥0∞) := by
     have heB : B = {x | (U : ℝ≥0∞) < ∑ g, min (T : ℝ≥0∞) (hullLogarithmicCapsHull S J a g x)} := by
@@ -1938,7 +1978,7 @@ theorem common_log_loss [Fintype Cell] [Fintype G]
   have hT : C*b*M ≠ 0 := mul_ne_zero (mul_ne_zero hC0 hb) hM0
   have he : (((b*M : ℝ≥0) : ℝ≥0∞)*R)/(↑(C*b*M) : ℝ≥0∞) ≤ R/(C : ℝ≥0∞) := by
     have hz : ((b*M : ℝ≥0) : ℝ≥0∞) ≠ 0 := by exact_mod_cast mul_ne_zero hb hM0
-    have hf : ((b*M : ℝ≥0) : ℝ≥0∞) ≠ ⊤ := by simp
+    have hf : ((b*M : ℝ≥0) : ℝ≥0∞) ≠ ⊤ := ENNReal.coe_ne_top
     have hc : (C : ℝ≥0∞) ≠ 0 := by exact_mod_cast hC0
     have hcf : (C : ℝ≥0∞) ≠ ⊤ := by simp
     have hden : (↑(C*b*M) : ℝ≥0∞) = (C : ℝ≥0∞)*((b*M : ℝ≥0) : ℝ≥0∞) := by
@@ -1951,7 +1991,7 @@ theorem common_log_loss [Fintype Cell] [Fintype G]
     rw [hinv]
     calc
       _ = (((b*M : ℝ≥0) : ℝ≥0∞)*((b*M : ℝ≥0) : ℝ≥0∞)⁻¹)*(R*(C : ℝ≥0∞)⁻¹) := by ac_rfl
-      _ = _ := by rw [ENNReal.mul_inv_cancel hz hf,one_mul]
+      _ ≤ _ := by rw [ENNReal.mul_inv_cancel hz hf,one_mul]
 
   calc
     _ ≤ _ := common_cut_bound μ S J d a f (C*b*M) U hT hU hm hlam havg

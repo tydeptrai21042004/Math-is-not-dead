@@ -986,7 +986,7 @@ theorem bessel_unit {g : ℝ → ℂ} (h0 : ∀ w, w ∉ Set.Ico (0 : ℝ) 1 →
     ∑ ℓ ∈ range M, ‖∫ w, g w * ep (ℓ * β * w)‖ ^ 2 ≤ (1 + 1 / |β|) * ∫ w, ‖g w‖ ^ 2 := by
   obtain ⟨T, hT1, hT2, z, hz⟩ := period_exists hβ
   have hT0 : 0 ≤ T := by linarith
-  obtain ⟨c, hc⟩ : ∃ c : ℕ → ℂ, c = fun ℓ => ∫ w, g w * ep (ℓ * β * w) := ⟨_, rfl⟩
+  obtain ⟨c, hc⟩ : ∃ c : ℕ → ℂ, c = fun (ℓ : ℕ) => ∫ w, g w * ep (ℓ * β * w) := ⟨_, rfl⟩
   have hce : ∀ ℓ : ℕ, ∫ w, g w * ep (ℓ * β * w) = c ℓ := fun ℓ => by rw [hc]
   obtain ⟨S, hS⟩ : ∃ S, S = ∑ ℓ ∈ range M, ‖c ℓ‖ ^ 2 := ⟨_, rfl⟩
   obtain ⟨A, hA⟩ : ∃ A, A = ∫ w, ‖g w‖ ^ 2 := ⟨_, rfl⟩
@@ -1085,7 +1085,7 @@ theorem correlate {Φ : ℝ × ℝ → ℂ} (cΦ : Continuous Φ) {S : ℝ} (hS 
   have iG := hG.int
   have iF := hF.int
   -- the coefficients
-  obtain ⟨c, hc⟩ : ∃ c : ℕ → ℝ → ℂ, c = fun ℓ z => ∫ w, G w * Φ (z, w) * ep (ℓ * β * w) := ⟨_, rfl⟩
+  obtain ⟨c, hc⟩ : ∃ c : ℕ → ℝ → ℂ, c = fun (ℓ : ℕ) z => ∫ w, G w * Φ (z, w) * ep (ℓ * β * w) := ⟨_, rfl⟩
   have hce : ∀ ℓ z, c ℓ z = ∫ w, G w * Φ (z, w) * ep (ℓ * β * w) := fun ℓ z => by rw [hc]
   have hce' : ∀ ℓ z, c ℓ z = ∫ w, G w * (Φ (z, w) * ep (ℓ * β * w)) := fun ℓ z => by
     rw [hce]
@@ -1710,7 +1710,8 @@ and translate the source lift indices by `ξ_i m_v, ξ_j m_w`. … The resulting
 
 namespace TrilinearHilbert.Manuscript.Separate
 
-open MeasureTheory Finset Matrix TagPath Cramer Weyl Quasi Reduction
+open MeasureTheory Finset Matrix Cramer Weyl Quasi Reduction
+open TagPath hiding sl
 open Chart (Atom Cx ep ep_norm ep_add termU Supp Gev tsum_term term_norm box_card exists_period bh_mul bh_zero
   bh_neg qf_blocks)
 open VonNeumann (Admissible nrm)

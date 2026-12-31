@@ -339,7 +339,7 @@ theorem sup_cut {X : 𝒱 → GridCell → ℝ≥0∞} {B t : ℝ≥0∞} (hB : 
   rw [k3] at k1
   have k4 : atU U X I g = X g I := if_pos hI
   rw [← k4]
-  exact (single_le_sum (f := fun g => atU U X I g) (fun _ _ => zero_le _) (mem_univ g)).trans k1
+  exact (single_le_sum (f := fun g => atU U X I g) (fun _ _ => bot_le) (mem_univ g)).trans k1
 
 /-- **The form of the four sides**: after a cut the fourth side is bounded by `t B` on the kept cells, so that no other bound for the sides is needed. -/
 theorem four_spl (hc0 : 0 < c0) (hC0 : 1 ≤ C0) (hp : 2 / 3 ≤ p) (hw : ∀ g, ∀ I ∈ U g, AdmissibleKernel L I c0 C0 (w I))
@@ -2029,9 +2029,15 @@ theorem expansion_of_active (hLSS : LengSahSawhney) (H : ActiveBound) : ∃ q A 
       LocalFit.form_expansion (L.scale_pos I.1) (hadm I hI) (hLI I hI) m]
     refine (norm_add_le _ _).trans (add_le_add le_rfl ((norm_sum_le _ _).trans (sum_le_sum fun t _ => ?_)))
     exact pairs_norm _ _ _ _ t
-  refine ⟨{ tuples := fun j => flt (12 + j), cost := fun j s => cst (12 + j) s, remainder := fun n => ∑ I ∈ S, L.scale I.1 *
-      ‖Rem (L.scale I.1) (w I) F (lvv 𝒜 (wo L R I)) (12 + n)‖, count := fun j => ?_, tuple_bound := fun j s hs => hmain j s hs,
-      cutoff_bound := fun n => ?_, residual_limit := ?_ }⟩
+  refine ⟨{
+      tuples := (fun j => flt (12 + j))
+      cost := (fun j s => cst (12 + j) s)
+      remainder := (fun n => ∑ I ∈ S, L.scale I.1 *
+        ‖Rem (L.scale I.1) (w I) F (lvv 𝒜 (wo L R I)) (12 + n)‖)
+      count := (fun j => ?_)
+      tuple_bound := (fun j s hs => hmain j s hs)
+      cutoff_bound := (fun n => ?_)
+      residual_limit := ?_ }⟩
   · have g1 : ((flt (12 + j)).card : ℝ) ≤ ((12 + j : ℕ) : ℝ) := Nat.cast_le.2 (flt_card _)
     rw [one_mul]
     refine g1.trans (le_of_eq ?_)
@@ -2153,7 +2159,6 @@ theorem prt_inh {B₂ B₃ : ℝ} {Q₂ Q₃ : ℕ} (h₂ : Lists L₂ B₂ Q₂
       cases t with
       | false =>
         rw [if_neg (Bool.false_ne_true : ¬ false = true), if_neg (Bool.false_ne_true : ¬ false = true)]
-        exact List.prefix_refl _
       | true =>
         rw [if_pos (rfl : true = true), if_pos (rfl : true = true)]
         exact h₀ i (role_low i h2 h3) b u

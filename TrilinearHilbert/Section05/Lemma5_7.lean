@@ -154,7 +154,10 @@ theorem cell_energy (hr : 0 < r) (mf : Measurable f) (hB : 1 ≤ B) (hL : Lists 
         (cf a r f (v ++ w) (lst L (v ++ w))) -
           syn (vec (ca a r (v ++ w)) (cr r (v ++ w)) (lst L w)) c‖ ^ 2 =
         ∫ y, ‖nw a r (v ++ w) (rol a r f L K w) y‖ ^ 2 ∂ν0 := by
-      rw [syn_vec (hc (v ++ w)), syn_vec (hc w), cls_sub hp2 hp1, cls_norm_sq (hp2.sub hp1)]
+      rw [syn_vec (hc (v ++ w)), syn_vec (hc w), cls_sub hp2 hp1, show (fun y => nrm (ca a r (v ++ w)) (cr r (v ++ w)) (phys (lst L (v ++ w)) (cf a r f (v ++ w) (lst L (v ++ w)))) y -
+            nrm (ca a r (v ++ w)) (cr r (v ++ w)) (phys (lst L w) c) y) =
+          nrm (ca a r (v ++ w)) (cr r (v ++ w)) (phys (lst L (v ++ w)) (cf a r f (v ++ w) (lst L (v ++ w)))) -
+            nrm (ca a r (v ++ w)) (cr r (v ++ w)) (phys (lst L w) c) from rfl, cls_norm_sq (hp2.sub hp1)]
       refine integral_congr_ae ?_
       filter_upwards [ae_restrict_mem (measurableSet_Ico : MeasurableSet (Set.Ico (0 : ℝ) 1))] with y hy
       have hp := cr_pos hr (v ++ w)
@@ -250,7 +253,7 @@ theorem rolling_cells (hr : 0 < r) (mf : Measurable f) (hB : 1 ≤ B) (hL : List
   have hm := fun u => nil_app_mem mf h0 u
   obtain ⟨e, he⟩ : ∃ e : List Bool → ℝ, e = fun w =>
       cr r w * (dfc a r f w (lst L w) - av K w fun u => dfc a r f u (lst L u)) := ⟨_, rfl⟩
-  obtain ⟨Φ, hΦ⟩ : ∃ Φ : ℕ → ℝ, Φ = fun s => ∑ w ∈ TreeFit.lev s, cr r w * dfc a r f w (lst L w) :=
+  obtain ⟨Φ, hΦ⟩ : ∃ Φ : ℕ → ℝ, Φ = fun (s : ℕ) => ∑ w ∈ TreeFit.lev s, cr r w * dfc a r f w (lst L w) :=
     ⟨_, rfl⟩
   have h1 : ∀ w, cr r w * ∫ y, ‖nw a r w (rol a r f L K w) y‖ ^ 2 ∂ν0 ≤ e w := by
     intro w
@@ -1032,7 +1035,6 @@ theorem lemma_5_7_count {g : ℕ} (hg : 5 ≤ g) {c D : ℝ} (hc : 0 < c) (hD : 
   intro H hH σ φ hφ y q hq0 hq N a w hyN hwN δ hδ hδ1
   -- the six atoms
   choose ιι hιι b hb hbe using fun k => col_translate hg1 (hφ k) y
-  haveI : ∀ k, Fintype (ιι k) := hιι
   obtain ⟨T, hT⟩ : ∃ T, T = trH H := ⟨_, rfl⟩
   rw [← hT] at hb
   have hT2 : 2 ≤ T := (hb 0).base
@@ -1254,8 +1256,7 @@ theorem form_le_trn (hr : 0 < r) (hc : 0 < c) (hw : SK a r c D w) (hy : y ∈ Se
     (cφ : ∀ k, Continuous (φ k)) {G : ℝ → ℂ} (mG : Measurable G) (hG : eLpNorm (nrm a r G) 2 ν0 ≤ 1) :
     ‖FF r w σ G (φ 0) (φ 1) (φ 2)‖ ≤ trn r y σ w φ := by
   have hGm : MemLp (nrm a r G) 2 ν0 :=
-    ⟨(mG.comp (measurable_const.add (measurable_const.mul measurable_id))).aestronglyMeasurable,
-      hG.trans_lt ENNReal.one_lt_top⟩
+    hG.trans_lt ENNReal.one_lt_top
   have hgs := gsh_mem (y := y) hGm
   have hD := hw.D_nonneg
   -- the kernel times the columns
@@ -1326,7 +1327,7 @@ theorem form_le_trn (hr : 0 < r) (hc : 0 < c) (hw : SK a r c D w) (hy : y ∈ Se
         (integrableOn_const (hs := isCompact_Icc.measure_lt_top.ne))
     have hm : AEStronglyMeasurable Q ((volume : Measure ℝ).prod volume) := by
       rw [hQ]
-      exact (hgs.1.comp_fst (ν := (volume : Measure ℝ))).mul cK.aestronglyMeasurable
+      exact (hgs.aestronglyMeasurable.comp_fst (ν := (volume : Measure ℝ))).mul cK.aestronglyMeasurable
     refine (i1.norm.mul_prod i2).mono' hm (ae_of_all _ fun p => ?_)
     obtain ⟨h, t⟩ := p
     rw [hQ]
@@ -1421,6 +1422,7 @@ theorem form_le_trn (hr : 0 < r) (hc : 0 < c) (hw : SK a r c D w) (hy : y ∈ Se
       _ = ∫ h, ∫ t, Q (h, t) := (integral_integral_swap (f := fun h t => Q (h, t)) iQ).symm
       _ = ∫ h, gsh a r y G h * Tn r y σ w φ h := integral_congr_ae (ae_of_all _ fun h => by
           show ∫ t, Q (h, t) = _
+          beta_reduce
           rw [hT, ← integral_const_mul, hQ]
           first
             | done

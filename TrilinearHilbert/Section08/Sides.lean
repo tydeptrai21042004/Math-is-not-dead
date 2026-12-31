@@ -188,7 +188,7 @@ theorem vs_sd (H : 𝔦.Ok p X nB S) {g : 𝒢} {s : ℕ} {x : ℝ} (hx : 𝔦.A
   rw [h2]
 
 /-- The output of a group at its own depth. -/
-def LiftIn.own (𝔩 : LiftIn d' l w 𝒢) (g : 𝒢) (s : ℕ) : LV 𝔩.d l w := Zfr 𝔩.hΦ 𝔩.θ 𝔩.bm 𝔩.mk 𝔩.u 𝔩.F g s
+def LiftIn.own (𝔩 : LiftIn d' l w 𝒢) (g : 𝒢) (s : ℕ) : LV 𝔩.d l w := Zfr 𝔩.hΦ 𝔩.θ 𝔩.bm 𝔩.mkf 𝔩.u 𝔩.F g s
 
 /-- The output frozen at the start of the block of the depth `s`. -/
 def LiftIn.fz (𝔩 : LiftIn d' l w 𝒢) (K : ℕ) (g : 𝒢) (s : ℕ) : LV 𝔩.d l w := 𝔩.own g ((stdS K).ub (stdB K s))
@@ -265,7 +265,7 @@ omit [Fintype 𝒢] in
 /-- The side along the paths is measurable. -/
 theorem sdP_meas (H : 𝔦.Ok p X nB S) {V : 𝒢 → ℕ → ℝ → ℂ} (hV : ∀ g s, Measurable (V g s)) (j : Fin 4) (g : 𝒢) (s : ℕ) :
     Measurable (𝔦.sdP H V j g s) := by
-  obtain ⟨G, hG⟩ : ∃ G : ℤ → ℝ → ℂ, G = fun c y => if 𝔦.Ac g s c then V g s y - 𝔦.A H g s (lpt l w s c) j y else 0 := ⟨_, rfl⟩
+  obtain ⟨G, hG⟩ : ∃ G : ℤ → ℝ → ℂ, G = fun (c : ℤ) y => if 𝔦.Ac g s c then V g s y - 𝔦.A H g s (lpt l w s c) j y else 0 := ⟨_, rfl⟩
   have h1 : ∀ c, Measurable (G c) := by
     intro c
     rw [hG]
@@ -305,7 +305,7 @@ theorem cut1_ok (H : 𝔦.Ok p X nB S) (fo : ∀ g, (Fin 4 → Fin (𝔦.dg g) �
   by_cases h : gi l w s y = c
   · rw [if_pos h]
   · rw [if_neg h, enorm_zero, zero_pow two_ne_zero]
-    exact zero_le _
+    exact bot_le
 
 /-! ### The square budget -/
 
@@ -354,11 +354,11 @@ theorem sdP_energy {𝔩 : LiftIn d' l w 𝒢} {H : 𝔦.Ok p X nB S} {j : Fin 4
       exact three_sq _ _ _
     · have e : 𝔦.sdP H (fun g s => Near.ph (W g s)) j g s y = 0 := if_neg hA
       rw [e, enorm_zero, zero_pow two_ne_zero]
-      exact zero_le _
+      exact bot_le
   calc ∫⁻ y, ‖𝔦.sdP H (fun g s => Near.ph (W g s)) j g s y‖ₑ ^ 2
       ≤ ∫⁻ y, 3 * (‖Near.ph (Cu 𝔩.d l w s U (W g s - F)) y‖ₑ ^ 2 + (uS l w s U).indicator f₂ y + ‖Near.ph Q y‖ₑ ^ 2) := lintegral_mono_ae h2
-    _ = 3 * (∫⁻ y, ‖Near.ph (Cu 𝔩.d l w s U (W g s - F)) y‖ₑ ^ 2 + ∫⁻ y in uS l w s U, f₂ y + ∫⁻ y, ‖Near.ph Q y‖ₑ ^ 2) := by
-        rw [lintegral_const_mul _ ((m1.add m2').add m3), lintegral_add_left (m1.add m2'), lintegral_add_left m1,
+    _ = 3 * ((∫⁻ y, ‖Near.ph (Cu 𝔩.d l w s U (W g s - F)) y‖ₑ ^ 2) + (∫⁻ y in uS l w s U, f₂ y) + ∫⁻ y, ‖Near.ph Q y‖ₑ ^ 2) := by
+        rw [lintegral_const_mul' _ _ ENNReal.ofNat_ne_top, lintegral_add_right _ m3, lintegral_add_right _ m2',
           lintegral_indicator (uS_meas l w s U)]
     _ ≤ _ := mul_le_mul_right (add_le_add (add_le_add (Near.ph_sq _) le_rfl) (Near.ph_sq _)) 3
 
@@ -437,7 +437,7 @@ theorem lin_total {𝔩 : LiftIn d' l w 𝒢} {H : 𝔦.Ok p X nB S} {j : Fin 4}
   refine le_trans ?_ h1
   rw [mul_sum]
   refine sum_le_sum fun g _ => ?_
-  obtain ⟨f, hf⟩ : ∃ f : ℕ → ℝ, f = fun i => ‖Vs ((𝔦.cat j g).md H.O H.w0 (𝔦.gau g).ϑ) (𝔦.ret p.K S g) p.J (1 / 8192) (H.mΨ j) (𝔦.β j g) i‖ ^ 2 :=
+  obtain ⟨f, hf⟩ : ∃ f : ℕ → ℝ, f = fun (i : ℕ) => ‖Vs ((𝔦.cat j g).md H.O H.w0 (𝔦.gau g).ϑ) (𝔦.ret p.K S g) p.J (1 / 8192) (H.mΨ j) (𝔦.β j g) i‖ ^ 2 :=
     ⟨_, rfl⟩
   have hf0 : ∀ i, 0 ≤ f i := fun i => by
     rw [hf]
@@ -530,7 +530,7 @@ theorem qer_le {δc Dm W : ℝ} (H : LBound 𝔏 δc Dm W) (hW : 0 ≤ W) (x : �
 
 /-- **The error of the lift**: near the branch cuts it is at most the function itself, elsewhere it has the factor `δc`. -/
 theorem lf_off {δc Dm W : ℝ} (H : LBound 𝔏 δc Dm W) (hW : 0 ≤ W) (F : LV d l w) :
-    ∫⁻ y, ‖Near.ph F y - Near.ph (RG l w H F) y‖ₑ ^ 2 ≤ 2 * (∫⁻ y, ENNReal.ofReal ((1 - 𝔏.ζ y ^ 2) ^ 2) * ‖Near.ph F y‖ₑ ^ 2 +
+    ∫⁻ y, ‖Near.ph F y - Near.ph (RG l w H F) y‖ₑ ^ 2 ≤ 2 * ((∫⁻ y, ENNReal.ofReal ((1 - 𝔏.ζ y ^ 2) ^ 2) * ‖Near.ph F y‖ₑ ^ 2) +
       ENNReal.ofReal (δc ^ 2 * W * Dm) * ENNReal.ofReal (‖F‖ ^ 2)) := by
   have hI : MeasurableSet (Ro l w) := measurableSet_Ico
   obtain ⟨q, hq⟩ : ∃ q : ℝ → ColumnValue d → ℂ, q = fun x v =>
@@ -562,11 +562,11 @@ theorem lf_off {δc Dm W : ℝ} (H : LBound 𝔏 δc Dm W) (hW : 0 ≤ W) (F : L
         exact qer_le H hW y (F y)
     · rw [Set.indicator_of_notMem hR] at e1 e2 ⊢
       rw [e1, e2, sub_zero, enorm_zero, zero_pow two_ne_zero]
-      exact zero_le _
+      exact bot_le
   calc ∫⁻ y, ‖Near.ph F y - Near.ph (RG l w H F) y‖ₑ ^ 2
       ≤ ∫⁻ y, 2 * (ENNReal.ofReal ((1 - 𝔏.ζ y ^ 2) ^ 2) * ‖Near.ph F y‖ₑ ^ 2 +
         (Ro l w).indicator (fun y => ENNReal.ofReal (δc ^ 2 * W * Dm) * ENNReal.ofReal (‖F y‖ ^ 2)) y) := lintegral_mono_ae h1
-    _ = 2 * (∫⁻ y, ENNReal.ofReal ((1 - 𝔏.ζ y ^ 2) ^ 2) * ‖Near.ph F y‖ₑ ^ 2 +
+    _ = 2 * ((∫⁻ y, ENNReal.ofReal ((1 - 𝔏.ζ y ^ 2) ^ 2) * ‖Near.ph F y‖ₑ ^ 2) +
         ∫⁻ y in Ro l w, ENNReal.ofReal (δc ^ 2 * W * Dm) * ENNReal.ofReal (‖F y‖ ^ 2)) := by
         rw [lintegral_const_mul' _ _ ENNReal.ofNat_ne_top, lintegral_add_left m1, lintegral_indicator hI]
     _ = _ := by rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top, lv_sq]
@@ -639,7 +639,7 @@ theorem use_len (hw : 0 < w) {S : Finset ℕ} {Ac : 𝒢 → ℕ → ℤ → Pro
 
 /-- **The density of the frozen outputs** of a role over the uses of `g`. -/
 def LocIn.den (𝔏 : LocIn l w 𝒢) (K : ℕ) (S : Finset ℕ) (Ac : 𝒢 → ℕ → ℤ → Prop) (g : 𝒢) (y : ℝ) : ℝ≥0∞ :=
-  ∑ s ∈ S, ‖Near.ph (Cu 𝔏.d l w s {c | Ac g s c} (Zfr 𝔏.hΦ 𝔏.θ 𝔏.bm 𝔏.mk 𝔏.u 𝔏.F g ((stdS K).ub (stdB K s)))) y‖ₑ ^ 2
+  ∑ s ∈ S, ‖Near.ph (Cu 𝔏.d l w s {c | Ac g s c} (Zfr 𝔏.hΦ 𝔏.θ 𝔏.bm 𝔏.mkf 𝔏.u 𝔏.F g ((stdS K).ub (stdB K s)))) y‖ₑ ^ 2
 
 omit [Fintype 𝒢] in
 theorem den_meas (𝔏 : LocIn l w 𝒢) (K : ℕ) (S : Finset ℕ) (Ac : 𝒢 → ℕ → ℤ → Prop) (g : 𝒢) : Measurable (𝔏.den K S Ac g) :=
@@ -704,7 +704,7 @@ theorem off_total (hW : 0 ≤ WΦ) {κ : ℝ} (hO : OfsOk 𝔪 p.K S Ac j κ) :
     rw [ENNReal.ofReal_sum_of_nonneg fun g _ => sum_nonneg fun s _ => sq_nonneg _, hF]
     exact sum_congr rfl fun g _ => ENNReal.ofReal_sum_of_nonneg fun s _ => sq_nonneg _
   -- one use
-  have h1 : ∀ g s, (lift H j).off p.K Ac g s ≤ 2 * (∫⁻ y, ENNReal.ofReal ((1 - (𝔪.gau g).ζ j y ^ 2) ^ 2) * ‖Near.ph (F g s) y‖ₑ ^ 2 +
+  have h1 : ∀ g s, (lift H j).off p.K Ac g s ≤ 2 * ((∫⁻ y, ENNReal.ofReal ((1 - (𝔪.gau g).ζ j y ^ 2) ^ 2) * ‖Near.ph (F g s) y‖ₑ ^ 2) +
       ε * ENNReal.ofReal (‖F g s‖ ^ 2)) := by
     intro g s
     have hU := uS_meas l w s {c | Ac g s c}
@@ -735,7 +735,7 @@ theorem off_total (hW : 0 ≤ WΦ) {κ : ℝ} (hO : OfsOk 𝔪 p.K S Ac j κ) :
     have h3 := hO g
     have e1 : ∫⁻ y, ENNReal.ofReal ((1 - (𝔪.gau g).ζ j y ^ 2) ^ 2) * (𝔪.loc j).den p.K S Ac g y =
         ∑ s ∈ S, ∫⁻ y, ENNReal.ofReal ((1 - (𝔪.gau g).ζ j y ^ 2) ^ 2) * ‖Near.ph (F g s) y‖ₑ ^ 2 := by
-      rw [← lintegral_finsetSum S fun s _ => mz.mul (mF s)]
+      rw [← lintegral_finsetSum S (f := fun s y => ENNReal.ofReal ((1 - (𝔪.gau g).ζ j y ^ 2) ^ 2) * ‖Near.ph (F g s) y‖ₑ ^ 2) fun s _ => mz.mul (mF s)]
       exact lintegral_congr fun y => by rw [hden g y, mul_sum]
     have e2 : ∫⁻ y, (𝔪.loc j).den p.K S Ac g y = ∑ s ∈ S, ∫⁻ y, ‖Near.ph (F g s) y‖ₑ ^ 2 := by
       rw [← lintegral_finsetSum S fun s _ => mF s]
@@ -743,9 +743,9 @@ theorem off_total (hW : 0 ≤ WΦ) {κ : ℝ} (hO : OfsOk 𝔪 p.K S Ac j κ) :
     rw [e1, e2] at h3
     exact h3.trans (mul_le_mul_right (sum_le_sum fun s _ => Near.ph_sq (F g s)) _)
   calc ∑ g, ∑ s ∈ S, (lift H j).off p.K Ac g s
-      ≤ ∑ g, ∑ s ∈ S, 2 * (∫⁻ y, ENNReal.ofReal ((1 - (𝔪.gau g).ζ j y ^ 2) ^ 2) * ‖Near.ph (F g s) y‖ₑ ^ 2 + ε * ENNReal.ofReal (‖F g s‖ ^ 2)) :=
+      ≤ ∑ g, ∑ s ∈ S, 2 * ((∫⁻ y, ENNReal.ofReal ((1 - (𝔪.gau g).ζ j y ^ 2) ^ 2) * ‖Near.ph (F g s) y‖ₑ ^ 2) + ε * ENNReal.ofReal (‖F g s‖ ^ 2)) :=
         sum_le_sum fun g _ => sum_le_sum fun s _ => h1 g s
-    _ = 2 * (∑ g, ∑ s ∈ S, ∫⁻ y, ENNReal.ofReal ((1 - (𝔪.gau g).ζ j y ^ 2) ^ 2) * ‖Near.ph (F g s) y‖ₑ ^ 2 +
+    _ = 2 * (∑ g, ∑ s ∈ S, (∫⁻ y, ENNReal.ofReal ((1 - (𝔪.gau g).ζ j y ^ 2) ^ 2) * ‖Near.ph (F g s) y‖ₑ ^ 2) +
           ε * ∑ g, ∑ s ∈ S, ENNReal.ofReal (‖F g s‖ ^ 2)) := by
         rw [mul_sum (univ : Finset 𝒢) _ ε, ← sum_add_distrib, mul_sum]
         refine sum_congr rfl fun g _ => ?_
@@ -994,8 +994,8 @@ theorem sdP_fin [Fintype 𝒢] (hP : PSide S P) {E : ℝ≥0∞} (hE : ∑ g, �
   by_cases hs : s ∈ S
   · refine ne_top_of_le_ne_top hE' (le_trans ?_ hE)
     have h1 : ∫⁻ y, ‖P g s y‖ₑ ^ 2 ≤ ∑ s ∈ S, ∫⁻ y, ‖P g s y‖ₑ ^ 2 :=
-      single_le_sum (f := fun s => ∫⁻ y, ‖P g s y‖ₑ ^ 2) (fun _ _ => zero_le _) hs
-    exact h1.trans (single_le_sum (f := fun g => ∑ s ∈ S, ∫⁻ y, ‖P g s y‖ₑ ^ 2) (fun _ _ => zero_le _) (mem_univ g))
+      single_le_sum (f := fun s => ∫⁻ y, ‖P g s y‖ₑ ^ 2) (fun _ _ => bot_le) hs
+    exact h1.trans (single_le_sum (f := fun g => ∑ s ∈ S, ∫⁻ y, ‖P g s y‖ₑ ^ 2) (fun _ _ => bot_le) (mem_univ g))
   · have h0 : ∀ y, ‖P g s y‖ₑ ^ 2 = 0 := fun y => by rw [hP.van g s hs y, enorm_zero, zero_pow two_ne_zero]
     rw [lintegral_congr h0, lintegral_zero]
     exact ENNReal.zero_ne_top
@@ -1008,7 +1008,7 @@ theorem sdC_ok (hP : PSide S P) (h2 : ∀ g s, ∫⁻ y, ‖P g s y‖ₑ ^ 2 �
   by_cases h : y ∈ cellInterval L I
   · rw [Set.indicator_of_mem h]
   · rw [Set.indicator_of_notMem h, enorm_zero, zero_pow two_ne_zero]
-    exact zero_le _
+    exact bot_le
 
 theorem ind_ok {f : ℝ → ℂ} (hf : Ok2 f) (I : GridCell) : Ok2 ((cellInterval L I).indicator f) :=
   ok2_of (hf.1.indicator (ShortBlock.cell_meas L I)) (hf.memLp.indicator (ShortBlock.cell_meas L I).nullMeasurableSet)
@@ -1127,7 +1127,7 @@ theorem side_cut {d' : ℕ} {Prim : Type*} {𝔦 : ModeIn d' Prim (cellLeft L Rt
   have h5 : ∀ g, ∑ s ∈ R g, a g (cel L Rt s (gi (cellLeft L Rt) (L.scale Rt.1) s x)) ≤
       ∑ I ∈ T'.filter (fun I => x ∈ cellInterval L I), atU (useC L Rt S 𝔦.Ac) a I g := by
     intro g
-    obtain ⟨e, he⟩ : ∃ e : ℕ → GridCell, e = fun s => cel L Rt s (gi (cellLeft L Rt) (L.scale Rt.1) s x) := ⟨_, rfl⟩
+    obtain ⟨e, he⟩ : ∃ e : ℕ → GridCell, e = fun (s : ℕ) => cel L Rt s (gi (cellLeft L Rt) (L.scale Rt.1) s x) := ⟨_, rfl⟩
     have hinj : ∀ s ∈ R g, ∀ s' ∈ R g, e s = e s' → s = s' := by
       intro s _ s' _ h
       rw [he] at h
@@ -1153,7 +1153,7 @@ theorem side_cut {d' : ℕ} {Prim : Type*} {𝔦 : ModeIn d' Prim (cellLeft L Rt
           sum_congr rfl fun s hs => by
             unfold atU
             rw [if_pos (hmem s hs).1, he]
-      _ = ∑ I ∈ (R g).image e, atU (useC L Rt S 𝔦.Ac) a I g := (sum_image hinj).symm
+      _ = ∑ I ∈ (R g).image e, atU (useC L Rt S 𝔦.Ac) a I g := by rw [sum_image hinj]
       _ ≤ _ := sum_le_sum_of_subset fun I hI => by
           obtain ⟨s, hs, rfl⟩ := mem_image.1 hI
           exact (hmem s hs).2
@@ -1183,7 +1183,7 @@ theorem side_cut {d' : ℕ} {Prim : Type*} {𝔦 : ModeIn d' Prim (cellLeft L Rt
 theorem sT0_sd (hP : PSide S P) (h2 : ∀ g s, ∫⁻ y, ‖P g s y‖ₑ ^ 2 ≠ ⊤) {g : 𝒢} {s : ℕ} {c : ℤ} (x : ℝ) {m : ℝ}
     (hm0 : 0 ≤ m) (hm : s1 L (sdC L Rt P g (cel L Rt s c)) (cel L Rt s c) ≤ ENNReal.ofReal m) :
     sT0 x (gs (L.scale Rt.1) s) (cut1 (cellLeft L Rt) (L.scale Rt.1) P g s c) ≤ 4 * Real.sqrt m := by
-  have h1 := sz3_sd hP h2 g s c x
+  have h1 := sz3_sd (L := L) (Rt := Rt) hP h2 g s c x
   have h3 : ENNReal.ofReal (sz3 x (gs (L.scale Rt.1) s) (cut1 (cellLeft L Rt) (L.scale Rt.1) P g s c)) ≤ ENNReal.ofReal (16 * m) := by
     rw [h1, ENNReal.ofReal_mul (by norm_num : (0 : ℝ) ≤ 16), ENNReal.ofReal_ofNat]
     exact mul_le_mul_right hm 16
@@ -1226,7 +1226,7 @@ theorem basic_split {c0 C0 q : ℝ} (hc0 : 0 < c0) (hC0 : 1 ≤ C0) (hq : 2 / 3 
   have hS2 : ∀ g I k, Ok2 (sdC L Rt (P k) g I) := fun g I k => sdC_ok (hP k) (hfin k) g I
   have hA2 : ∀ g I k, Ok2 (coC L Rt (V k) (P k) g I) := fun g I k => coC_ok (hV k) (hP k) (hfin k) g I
   have hmV : ∀ k g, ∀ I ∈ useC L Rt S Ac g, s1 L (V k g (dpt Rt I)) I ≤ m := fun k g I hI => (hmO k g I hI).trans hmo
-  have hm4 : m ≤ 4 * m := le_mul_of_one_le_left (zero_le _) (by norm_num)
+  have hm4 : m ≤ 4 * m := le_mul_of_one_le_left (bot_le) (by norm_num)
   constructor
   · obtain ⟨Ze, h1, h2⟩ := gsm_split (L := L) (U := useC L Rt S Ac) (w := wt) hc0 hC0 hw (S := fun g I k => sdC L Rt (P k) g I)
       (V := fun g I k => V k g (dpt Rt I)) (A := fun g I k => coC L Rt (V k) (P k) g I) hS2 (fun g I k => hV k g (dpt Rt I)) hA2 (m := 4 * m) (ε := 0)
@@ -1241,7 +1241,7 @@ theorem basic_split {c0 C0 q : ℝ} (hc0 : 0 < c0) (hC0 : 1 ≤ C0) (hq : 2 / 3 
     have h3 : Ze I = 0 := by
       have h4 := h2 I
       rw [ENNReal.zero_rpow_of_pos (by norm_num : (0 : ℝ) < 1 / 2), zero_mul, mul_zero, mul_zero, mul_zero] at h4
-      exact enorm_eq_zero.1 (le_antisymm h4 (zero_le _))
+      exact enorm_eq_zero.1 (le_antisymm h4 (bot_le))
     have h5 := h1 I
     rw [h3, add_zero] at h5
     exact h5
@@ -1401,7 +1401,7 @@ theorem sup_bd (L' : 𝔪.Loc H.w0 p nB S Ac j b Az) (HM : (𝔪.mode H.w0 p.K A
       refine (three_sq _ _ _).trans (le_of_eq ?_)
       rw [enorm_neg]
     refine h5.trans ?_
-    rw [lintegral_const_mul _ ((m1.add m2).add m3), lintegral_add_left (m1.add m2), lintegral_add_left m1]
+    rw [lintegral_const_mul' _ _ ENNReal.ofNat_ne_top, lintegral_add_right _ m3, lintegral_add_right _ m2]
     have h6 := mul_le_mul_right (add_le_add (add_le_add b0 b1) b2) (3 : ℝ≥0∞)
     refine h6.trans (le_of_eq ?_)
     rw [← ENNReal.ofReal_add (mul_nonneg n1 hr.le) (mul_nonneg n2 hr.le),
@@ -1494,7 +1494,7 @@ section Outputs
 variable {l w : ℝ} {𝒢 : Type*}
 
 /-- **The output of a rolling role** at the depth `s`; the input `U s` is the one of this depth. -/
-def LocIn.rlO (𝔏 : LocIn l w 𝒢) (U : ℕ → LV 𝔏.d l w) (g : 𝒢) (s : ℕ) : LV 𝔏.d l w := Zfr 𝔏.hΦ 𝔏.θ 𝔏.bm 𝔏.mk 𝔏.u (U s) g s
+def LocIn.rlO (𝔏 : LocIn l w 𝒢) (U : ℕ → LV 𝔏.d l w) (g : 𝒢) (s : ℕ) : LV 𝔏.d l w := Zfr 𝔏.hΦ 𝔏.θ 𝔏.bm 𝔏.mkf 𝔏.u (U s) g s
 
 /-- The output of a rolling role at the actual uses, as a side. -/
 def LocIn.rlP (𝔏 : LocIn l w 𝒢) (U : ℕ → LV 𝔏.d l w) (S : Finset ℕ) (Ac : 𝒢 → ℕ → ℤ → Prop) (g : 𝒢) (s : ℕ) (y : ℝ) : ℂ :=
@@ -1508,7 +1508,7 @@ variable {𝔏 : LocIn l w 𝒢} {U : ℕ → LV 𝔏.d l w} {S : Finset ℕ} {A
 theorem rlP_side : PSide S (𝔏.rlP U S Ac) where
   ms := fun g s => by
     by_cases hs : s ∈ S
-    · obtain ⟨G, hG⟩ : ∃ G : ℤ → ℝ → ℂ, G = fun c y => if s ∈ S ∧ Ac g s c then Near.ph (𝔏.rlO U g s) y else 0 := ⟨_, rfl⟩
+    · obtain ⟨G, hG⟩ : ∃ G : ℤ → ℝ → ℂ, G = fun (c : ℤ) y => if s ∈ S ∧ Ac g s c then Near.ph (𝔏.rlO U g s) y else 0 := ⟨_, rfl⟩
       have h1 : ∀ c, Measurable (G c) := by
         intro c
         rw [hG]
@@ -1538,7 +1538,7 @@ theorem rlP_whole {g : 𝒢} {s : ℕ} {c : ℤ} (hs : s ∈ S) (hA : Ac g s c) 
   exact if_pos h
 
 /-- **The square budget of a rolling role**, in terms of the energies of the inputs on the actual cells. -/
-theorem roll_total [Fintype 𝒢] (hw : 0 < w) (hmk : ∀ a j h m, 𝔏.mk a j h (m / 2) ⊆ 𝔏.mk a j (h + 1) m)
+theorem roll_total [Fintype 𝒢] (hw : 0 < w) (hmk : ∀ a j h m, 𝔏.mkf a j h (m / 2) ⊆ 𝔏.mkf a j (h + 1) m)
     (hS : ∃ (Sep : ℕ → Fin 𝔏.d → Fin 𝔏.d → Prop) (B W τ Dm : ℝ), ∀ a, Sepd l w 𝔏.birthΦ 𝔏.φΦ 𝔏.αΦ (𝔏.bm a) 𝔏.Use Sep B W τ Dm) {Θ : ℝ}
     (hθ : ∑ a, ‖𝔏.θ a‖ ≤ Θ) (hU : ∀ g s c, Ac g s c → 𝔏.Use g s c) {Q : ℝ}
     (hQ : ∑ s ∈ S, ‖Cu 𝔏.d l w s (actC Ac s) (U s)‖ ^ 2 ≤ Q) :
@@ -1554,7 +1554,7 @@ theorem roll_total [Fintype 𝒢] (hw : 0 < w) (hmk : ∀ a j h m, 𝔏.mk a j h
       rw [e, k1 h.2]
     · have e : 𝔏.rlP U S Ac g s y = 0 := if_neg h
       rw [e, enorm_zero, zero_pow two_ne_zero]
-      exact zero_le _
+      exact bot_le
   have h2 : ∀ s, ∑ g, ‖Cu 𝔏.d l w s {c | Ac g s c} (𝔏.rlO U g s)‖ ^ 2 ≤ 2 * Θ ^ 2 * ‖Cu 𝔏.d l w s (actC Ac s) (U s)‖ ^ 2 := by
     intro s
     refine (roll_bess 𝔏.hΦ hw 𝔏.θ hmk hS 𝔏.u (U s) s (E := fun g => {c | Ac g s c}) (fun g c hc => hU g s c hc) (A := actC Ac s)
@@ -1576,7 +1576,7 @@ theorem roll_total [Fintype 𝒢] (hw : 0 < w) (hmk : ∀ a j h m, 𝔏.mk a j h
   exact mul_le_mul_of_nonneg_left hQ (mul_nonneg zero_le_two (sq_nonneg _))
 
 /-- **The output of a rolling role on one cell** is bounded by its input there. -/
-theorem roll_cell (hw : 0 < w) (hbm : ∀ a G h m, 𝔏.bm a G h (m / 2) ⊆ 𝔏.bm a G (h + 1) m) (hmk : ∀ a j h m, 𝔏.mk a j h (m / 2) ⊆ 𝔏.mk a j (h + 1) m)
+theorem roll_cell (hw : 0 < w) (hbm : ∀ a G h m, 𝔏.bm a G h (m / 2) ⊆ 𝔏.bm a G (h + 1) m) (hmk : ∀ a j h m, 𝔏.mkf a j h (m / 2) ⊆ 𝔏.mkf a j (h + 1) m)
     {Θ : ℝ} (hθ : ∑ a, ‖𝔏.θ a‖ ≤ Θ) (g : 𝒢) (s : ℕ) (c : ℤ) {Q : ℝ} (hQ : ‖Cu 𝔏.d l w s {c} (U s)‖ ^ 2 ≤ Q) :
     ‖Cu 𝔏.d l w s {c} (𝔏.rlO U g s)‖ ^ 2 ≤ Θ ^ 2 * Q := by
   have h0 : 0 ≤ ∑ a, ‖𝔏.θ a‖ := sum_nonneg fun _ _ => norm_nonneg _
@@ -1662,7 +1662,6 @@ theorem roll_in (hr : 0 < r) (mf : Measurable f) (hB : 1 ≤ B) (hL : Lists L B 
     rw [← cell_energy hr s]
     refine le_of_eq (sum_congr rfl fun c hc => ?_)
     rw [glu_sq hr hv s hc d, hF]
-    rfl
   -- all words of the depths in `S`
   obtain ⟨T, hT⟩ : ∃ T : Finset (Σ _ : ℕ, ℤ), T = S.sigma fun s => Finset.Ico (0 : ℤ) (2 ^ s) := ⟨_, rfl⟩
   have hinj : ∀ x ∈ T, ∀ y ∈ T, wd x.1 x.2 = wd y.1 y.2 → x = y := by
@@ -1953,16 +1952,16 @@ theorem lin_one {𝔩 : LiftIn d' l w 𝒢} {H : 𝔦.Ok p X nB S} {j : Fin 4} {
       have h2 : (uS l w s {c | 𝔦.Ac g s c}).indicator f y = f y := Set.indicator_of_mem hyU f
       have h3 : f y ≤ ∑ s ∈ S.filter (fun s => stdB p.K s = i), (uS l w s {c | 𝔦.Ac g s c}).indicator f y := by
         rw [← h2]
-        exact single_le_sum (f := fun s => (uS l w s {c | 𝔦.Ac g s c}).indicator f y) (fun _ _ => zero_le _) (mem_filter.2 ⟨hs, hb⟩)
+        exact single_le_sum (f := fun s => (uS l w s {c | 𝔦.Ac g s c}).indicator f y) (fun _ _ => bot_le) (mem_filter.2 ⟨hs, hb⟩)
       rw [hf] at h3 ⊢
       exact h3
     · rw [Set.indicator_of_notMem hW, enorm_zero, zero_pow two_ne_zero]
-      exact zero_le _
+      exact bot_le
   refine (lintegral_mono_ae h1).trans ?_
   have mQ : Measurable fun y => ‖Near.ph Q y‖ₑ ^ 2 := (Near.ph_ok Q).1.enorm.pow_const 2
   have ms : Measurable fun y => ∑ s ∈ S.filter (fun s => stdB p.K s = i), (uS l w s {c | 𝔦.Ac g s c}).indicator f y :=
     Finset.measurable_fun_sum _ fun s _ => mi s
-  rw [lintegral_const_mul _ (ms.add mQ), lintegral_add_left ms, lintegral_finsetSum _ fun s _ => mi s, ← hQ]
+  rw [lintegral_const_mul' _ _ ENNReal.ofNat_ne_top, lintegral_add_left ms, lintegral_finsetSum _ fun s _ => mi s, ← hQ]
   refine mul_le_mul_right (add_le_add (le_of_eq (sum_congr rfl fun s hs => ?_)) (Near.ph_sq Q)) 2
   rw [lintegral_indicator (uS_meas l w s _), hf]
   unfold LiftIn.off LiftIn.fz
@@ -2003,8 +2002,9 @@ theorem lin_energy {𝔩 : LiftIn d' l w 𝒢} {H : 𝔦.Ok p X nB S} {j : Fin 4
       ENNReal.ofReal (∑ g, ∑ i : Fin nB, ‖emt 𝔩.d l w (linF 𝔩 H j g i)‖ ^ 2) := by
     rw [ENNReal.ofReal_sum_of_nonneg fun g _ => sum_nonneg fun i _ => sq_nonneg _]
     exact sum_congr rfl fun g _ => (ENNReal.ofReal_sum_of_nonneg fun i _ => sq_nonneg _).symm
-  rw [h5, ← ENNReal.ofReal_add her hsd, ← ENNReal.ofReal_ofNat 2, ← ENNReal.ofReal_mul (by norm_num : (0 : ℝ) ≤ 2)] at h2
-  exact (ENNReal.ofReal_le_ofReal_iff (mul_nonneg zero_le_two (add_nonneg her hsd))).1 h2
+  rw [h5, ← ENNReal.ofReal_add her hsd] at h2
+  refine (ENNReal.ofReal_le_ofReal_iff (mul_nonneg zero_le_two (add_nonneg her hsd))).1 (h2.trans (le_of_eq ?_))
+  rw [ENNReal.ofReal_mul (by norm_num : (0 : ℝ) ≤ 2), ENNReal.ofReal_ofNat]
 
 /-! ### The sides -/
 
@@ -2050,7 +2050,7 @@ theorem side_basicB {𝔩 : LiftIn d' l w 𝒢} {H : 𝔦.Ok p X nB S} {j : Fin 
   obtain ⟨Sep, BΦ, WΦ, τ, Dm, hS⟩ := L.sepd
   have hvb : VarB 𝔩.Use 𝔩.own ((∑ a, ‖𝔩.θ a‖) ^ 2 * (2 * (vwD b.D (b.m + 1) * ‖𝔩.F‖) ^ 2)) :=
     varB_73 (Use := 𝔩.Use) H.w0 L.D2 𝔩.hΦ 𝔩.θ L.msk hS L.len 𝔩.F
-  refine SideC.basicB 𝔩.own (fun g i => emt 𝔩.d l w (linF 𝔩 H j g i)) _ hvb (le_trans ?_ h2) ((lin_energy L her hEr).trans h1)
+  refine SideC.basicB 𝔩.own (fun g (i : Fin nB) => emt 𝔩.d l w (linF 𝔩 H j g i)) _ hvb (le_trans ?_ h2) ((lin_energy L her hEr).trans h1)
   have hc : (0 : ℝ) ≤ 2 * vwD b.D (b.m + 1) ^ 2 := mul_nonneg zero_le_two (sq_nonneg _)
   have h3 := mul_le_mul_of_nonneg_left (th_sq L hc) (by norm_num : (0 : ℝ) ≤ 5)
   refine le_trans (le_of_eq ?_) h3
@@ -2059,7 +2059,7 @@ theorem side_basicB {𝔩 : LiftIn d' l w 𝒢} {H : 𝔦.Ok p X nB S} {j : Fin 
 
 /-- **The rolling role satisfies the hypothesis of Lemma 7.4.** -/
 theorem side_basicU (hw : 0 < w) {𝔏 : LocIn l w 𝒢} {U : ℕ → LV 𝔏.d l w} {Ac : 𝒢 → ℕ → ℤ → Prop}
-    (hmk : ∀ a j h m, 𝔏.mk a j h (m / 2) ⊆ 𝔏.mk a j (h + 1) m)
+    (hmk : ∀ a j h m, 𝔏.mkf a j h (m / 2) ⊆ 𝔏.mkf a j (h + 1) m)
     (hS : ∃ (Sep : ℕ → Fin 𝔏.d → Fin 𝔏.d → Prop) (B W τ Dm : ℝ), ∀ a, Sepd l w 𝔏.birthΦ 𝔏.φΦ 𝔏.αΦ (𝔏.bm a) 𝔏.Use Sep B W τ Dm) {Θ : ℝ}
     (hθ : ∑ a, ‖𝔏.θ a‖ ≤ Θ) (hU : ∀ g s c, Ac g s c → 𝔏.Use g s c) {Q E₀ : ℝ} {K : ℕ}
     (hQ : ∀ S : Finset ℕ, ∑ s ∈ S, ‖Cu 𝔏.d l w s (actC Ac s) (U s)‖ ^ 2 ≤ Q) (hE : 2 * Θ ^ 2 * Q ≤ E₀) (Mw : ℕ) :
@@ -2120,8 +2120,8 @@ theorem std_blocks {Ac Use : 𝒢 → ℕ → ℤ → Prop} {K : ℕ} (hK : 1 �
     ring)
   win := by
     intro n
-    have h1 : ((univ : Finset (Fin nB)).filter fun i => (stdS K).ub i ≤ n ∧ n < (stdS K).ub i + 5 * K).card ≤ (Finset.Icc (n / K - 4) (n / K)).card := by
-      refine card_le_card_of_injOn (fun i => i.val) (fun i hi => ?_) fun i _ i' _ h => Fin.ext h
+    have h1 : ((univ : Finset (Fin nB)).filter fun i : Fin nB => (stdS K).ub i ≤ n ∧ n < (stdS K).ub i + 5 * K).card ≤ (Finset.Icc (n / K - 4) (n / K)).card := by
+      refine card_le_card_of_injOn (fun i : Fin nB => i.val) (fun (i : Fin nB) hi => ?_) fun (i : Fin nB) _ (i' : Fin nB) _ h => Fin.ext h
       obtain ⟨_, h2, h3⟩ := mem_filter.1 (mem_coe.1 hi)
       have h4 : i.val * K ≤ n := h2
       have h5 : n < (i.val + 5) * K := by
@@ -2130,7 +2130,7 @@ theorem std_blocks {Ac Use : 𝒢 → ℕ → ℤ → Prop} {K : ℕ} (hK : 1 �
         exact h6
       have h7 : i.val ≤ n / K := (Nat.le_div_iff_mul_le hK).2 h4
       have h8 : n / K < i.val + 5 := (Nat.div_lt_iff_lt_mul hK).2 h5
-      exact mem_coe.2 (Finset.mem_Icc.2 ⟨by omega, h7⟩)
+      exact mem_coe.2 (Finset.mem_Icc.2 ⟨show n / K - 4 ≤ i.val by omega, h7⟩)
     refine h1.trans ?_
     rw [Nat.card_Icc]
     omega

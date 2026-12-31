@@ -373,6 +373,7 @@ theorem hs_x : QP Ix.x fun i => (Hs m i.K : ℝ) := ⟨m + 10, fun i => (sizes m
 
 theorem ms_x : QP Ix.x fun i => (Ms m i.K : ℝ) := ⟨m + 10, fun i => (sizes m i.K1 i.Kx).2.2.1⟩
 
+include m in
 theorem ek_x : QP Ix.x fun i => Real.exp (i.K : ℝ) := ⟨m + 10, fun i => (sizes m i.K1 i.Kx).2.2.2.1⟩
 
 theorem nv_x : QP Ix.x fun i => (nV (Hs m i.K) : ℝ) := ⟨m + 10 + 7, fun i => nV_qp i.x0 (sizes m i.K1 i.Kx).2.1⟩
@@ -2181,7 +2182,8 @@ open Finset
 open Modes MeanZero Components
 open Catalog (Leaf srch srch_inv srch_init)
 open Side (vwD vwD_mono vwD_nonneg nst)
-open Near (cost3 nb19 Ucap lgc jw jw_mono jw_nonneg)
+open Near (cost3 nb19 Ucap lgc)
+open Side (jw jw_mono jw_nonneg)
 open Quasi (qp qp_mono qp_mul one_le_qp qp_pos)
 open Sec6 (dL dM nV)
 open Sec7 (lnn)
@@ -2415,7 +2417,7 @@ theorem bud_facts (hr : 0 ≤ Cres) (i : Ix) {ν WΦ δc : ℝ} (hν0 : 0 ≤ ν
     linarith
   have b0 : (0 : ℝ) ≤ ((pI m d1 K₁ c₀ C Cres B i).K : ℝ) := Nat.cast_nonneg _
   refine ⟨n1, az0, az1, ?_, eBa_le zero_le_one of1 hs, ?_, eEa_le of1 hs⟩
-  · have e1 : 0 ≤ eSide (pI m d1 K₁ c₀ C Cres B i) (bd m d1 K₁ c₀ C i) Dm WΦ δc (κ m K₁ c₀ i) (Mt m i) :=
+  · have e1 : 0 ≤ MSrc.eSide (pI m d1 K₁ c₀ C Cres B i) (bd m d1 K₁ c₀ C i) Dm WΦ δc (κ m K₁ c₀ i) (Mt m i) :=
       mul_nonneg (by norm_num) (add_nonneg (add_nonneg hf0 of0) (mul_nonneg b0 hs0))
     have e2 : 0 ≤ 2 * (eFz (pI m d1 K₁ c₀ C Cres B i) (bd m d1 K₁ c₀ C i) + (pI m d1 K₁ c₀ C Cres B i).K * (2 *
         (MSrc.eOf Dm WΦ δc (κ m K₁ c₀ i) (bd m d1 K₁ c₀ C i) (Mt m i) + eSd (pI m d1 K₁ c₀ C Cres B i) (bd m d1 K₁ c₀ C i)))) :=
@@ -2777,8 +2779,8 @@ theorem leaf_num (hr : 0 ≤ Cres) (hC0 : 1 ≤ C0) {C₁ C₂ c0 : ℝ} (hB : �
     Cp1 := cp1 m d1 K₁ c₀ C Cres B hr i
     dd := by
       show (NT m d1 K₁ C i : ℝ) ≤ tw (2 * (Dd m d1 K₁ C i : ℝ))
-      have g1 : (NT m d1 K₁ C i : ℝ) ≤ 2 ^ c2 (NT m d1 K₁ C i : ℝ) := c2_le _
-      have g2 : (2 : ℝ) ^ c2 (NT m d1 K₁ C i : ℝ) = tw ((Dd m d1 K₁ C i : ℕ) : ℝ) := (Real.rpow_natCast 2 _).symm
+      have g1 : (NT m d1 K₁ C i : ℝ) ≤ 2 ^ Core.c2 (NT m d1 K₁ C i : ℝ) := c2_le _
+      have g2 : (2 : ℝ) ^ Core.c2 (NT m d1 K₁ C i : ℝ) = tw ((Dd m d1 K₁ C i : ℕ) : ℝ) := (Real.rpow_natCast 2 _).symm
       rw [g2] at g1
       exact g1.trans (tw_mono (by linarith [(Nat.cast_nonneg _ : (0 : ℝ) ≤ ((Dd m d1 K₁ C i : ℕ) : ℝ))]))
     θ0 := by
@@ -2952,7 +2954,7 @@ namespace TrilinearHilbert.Manuscript.Core
 open Finset
 open Quasi (qp qp_mono one_le_qp qp_pos)
 open Side (vwD vwD_nonneg nst)
-open Near (jw jw_nonneg)
+open Side (jw jw_nonneg)
 open Sec10 (Hs Ms Ys)
 open scoped Classical ENNReal NNReal
 
@@ -3222,7 +3224,7 @@ theorem BB_le (hC0 : 1 ≤ C0) {g : Ix → ℝ} (g0 : ∀ i, 0 ≤ g i) (i : Ix)
     rw [← hF, ← hE, ← hT, ← hn, en]
   have e2 : ENNReal.ofReal (h * R1 m d1 K₁ c₀ C Cres C0 B g i) = ENNReal.ofReal (h * (16 * g i + 1)) +
       (ENNReal.ofReal (h * (6 * ((n * ((i.pr + 1) ^ 2 * 12) + n) * E))) + ENNReal.ofReal (h * (16 * ((6 * n + 11) * F)))) := by
-    rw [hR, mul_add, mul_add, ENNReal.ofReal_add r1 (add_nonneg r2 r3), ENNReal.ofReal_add r2 r3]
+    rw [hR, mul_add h (16 * g i + 1) _, mul_add h (6 * ((n * ((i.pr + 1) ^ 2 * 12) + n) * E)) _, ENNReal.ofReal_add r1 (add_nonneg r2 r3), ENNReal.ofReal_add r2 r3]
   rw [eB, ← hh, ← hT, e2]
   calc _ = ENNReal.ofReal ((16 * η) ^ (1 / 240 * (1 - Freq.p0) : ℝ) * g i + Real.exp (-i.y)) +
         (6 * ENNReal.ofReal ((epm m d1 i + n * η) * E) + ENNReal.ofReal (16 * η) ^ (1 - 2 / 3 : ℝ) *
@@ -3298,7 +3300,11 @@ theorem G0_l (hr : 0 ≤ Cres) : QP Ix.l (G0 m d1 K₁ c₀ C Cres B) :=
 theorem near_real (i : Ix) (q : ℝ) {Cq CN : ℝ≥0∞} (hq : Cq ≠ ⊤) (hN : CN ≠ ⊤) : ((12 * Ls m d1 i * nl m d1 i : ℕ) : ℝ≥0∞) * NB m d1 K₁ c₀ C Cres B q Cq CN i =
     ENNReal.ofReal (4096 * Cq.toReal * ((1 + CN.toReal) * (i.P : ℝ) ^ (-(1 / 2) : ℝ) * G0 m d1 K₁ c₀ C Cres B i *
       (((pI m d1 K₁ c₀ C Cres B i).K : ℝ) + 2) ^ (11 * (q - 2)))) := by
-  have p0 : (0 : ℝ) < (i.P : ℝ) := by linarith [i.pr2, (rfl : i.pr = (i.P : ℝ))]
+  have p0 : (0 : ℝ) < (i.P : ℝ) := by
+    have h2 := i.pr2
+    have e2 : i.pr = (i.P : ℝ) := rfl
+    rw [e2] at h2
+    linarith
   obtain ⟨a, ha⟩ : ∃ a, a = (i.P : ℝ) ^ (-(1 / 2) : ℝ) := ⟨_, rfl⟩
   obtain ⟨b, hb⟩ : ∃ b, b = Gn m d1 K₁ c₀ C Cres B i ^ 2 := ⟨_, rfl⟩
   obtain ⟨c, hc⟩ : ∃ c, c = (((pI m d1 K₁ c₀ C Cres B i).K : ℝ) + 2) ^ (11 * (q - 2)) := ⟨_, rfl⟩

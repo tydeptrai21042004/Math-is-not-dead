@@ -183,12 +183,13 @@ theorem FF_prod (r : ℝ) (w : ℝ → ℝ → ℂ) (σ : Equiv.Perm (Fin 4)) (P
 
 theorem FF_mul_right (r : ℝ) (w : ℝ → ℝ → ℂ) (σ : Equiv.Perm (Fin 4)) (P Q u v : ℝ → ℂ) (s : ℂ) :
     FF r w σ P (fun y => s * Q y) u v = s * FF r w σ P Q u v := by
-  rw [FF_prod, FF_prod, mul_left_comm, ← integral_const_mul]
+  rw [FF_prod, FF_prod, mul_left_comm]
   congr 1
-  refine integral_congr_ae (ae_of_all _ fun x => ?_)
+  rw [← MeasureTheory.integral_const_mul]
+  refine congrArg _ (funext fun x => ?_)
   show ∫ t, _ = s * ∫ t, _
-  rw [← integral_const_mul]
-  refine integral_congr_ae (ae_of_all _ fun t => ?_)
+  rw [← MeasureTheory.integral_const_mul]
+  refine congrArg _ (funext fun t => ?_)
   show w x t * (P (x + ((σ 0 : ℕ) : ℝ) * t) * (s * Q (x + ((σ 1 : ℕ) : ℝ) * t)) *
       u (x + ((σ 2 : ℕ) : ℝ) * t) * v (x + ((σ 3 : ℕ) : ℝ) * t)) =
     s * (w x t * (P (x + ((σ 0 : ℕ) : ℝ) * t) * Q (x + ((σ 1 : ℕ) : ℝ) * t) *
@@ -1025,7 +1026,7 @@ theorem rem_step (hr : 0 < r) (hw : Admissible a r D₀ w) (hL : Levels a r q D�
       have e : Function.update (Function.update R i (Z i)) j (fun y => R j y) =
           Function.update R i (Z i) := by
         have e1 : (fun y => R j y) = Function.update R i (Z i) j :=
-          (Function.update_of_ne (Ne.symm hij) _ _).symm
+          (Function.update_of_ne (Ne.symm hij) (Z i) R).symm
         rw [e1]
         exact Function.update_eq_self j _
       rw [e, sub_eq_add_neg]
@@ -1080,12 +1081,13 @@ theorem form_expansion (hr : 0 < r) (hw : Admissible a r D₀ w) (hL : Levels a 
 /-- Rescaling both opponents. -/
 theorem FF_opp (r : ℝ) (w : ℝ → ℝ → ℂ) (σ : Equiv.Perm (Fin 4)) (P Q u v : ℝ → ℂ) (s : ℂ) :
     FF r w σ P Q (fun y => s * u y) (fun y => s * v y) = s * s * FF r w σ P Q u v := by
-  rw [FF_prod, FF_prod, mul_left_comm, ← integral_const_mul]
+  rw [FF_prod, FF_prod, mul_left_comm]
   congr 1
-  refine integral_congr_ae (ae_of_all _ fun x => ?_)
+  rw [← MeasureTheory.integral_const_mul]
+  refine congrArg _ (funext fun x => ?_)
   show ∫ t, _ = s * s * ∫ t, _
-  rw [← integral_const_mul]
-  refine integral_congr_ae (ae_of_all _ fun t => ?_)
+  rw [← MeasureTheory.integral_const_mul]
+  refine congrArg _ (funext fun t => ?_)
   show w x t * (P (x + ((σ 0 : ℕ) : ℝ) * t) * Q (x + ((σ 1 : ℕ) : ℝ) * t) *
       (s * u (x + ((σ 2 : ℕ) : ℝ) * t)) * (s * v (x + ((σ 3 : ℕ) : ℝ) * t))) =
     s * s * (w x t * (P (x + ((σ 0 : ℕ) : ℝ) * t) * Q (x + ((σ 1 : ℕ) : ℝ) * t) *
@@ -1111,6 +1113,7 @@ theorem pair_scale (hr : 0 < r) (hw : Admissible a r D₀ w) {P Q u v : ℝ → 
     (h : ∀ u' v', Opp a r D₀ w u' v' → ‖FF r w σ P Q u' v'‖ ≤ η) : ‖FF r w σ P Q u v‖ ≤ 4 * η := by
   have h1 := h _ _ ⟨hr, hw, measurable_const.mul mu, measurable_const.mul mv, half_two hu,
     half_two hv⟩
+  change ‖FF r w σ P Q (fun y => (1 / 2 : ℂ) * u y) (fun y => (1 / 2 : ℂ) * v y)‖ ≤ η at h1
   rw [FF_opp, norm_mul] at h1
   have e : ‖(1 / 2 : ℂ) * (1 / 2)‖ = 1 / 4 := by
     rw [norm_mul]
@@ -1494,7 +1497,7 @@ theorem terminal_pair (B : X →ₗ[ℂ] Y →ₗ[ℂ] ℂ)
     (f p : X) (g q : Y) (e M : ℝ)
     (hf : ‖B f (g-q)‖ ≤ e) (hp : ‖B p (g-q)‖ ≤ e*M) :
     ‖B (f-p) (g-q)‖ ≤ e*(1+M) := by
-  rw [map_sub, LinearMap.sub_apply]
+  rw [LinearMap.map_sub B, LinearMap.sub_apply]
   calc
     _ ≤ ‖B f (g-q)‖+‖B p (g-q)‖ := norm_sub_le _ _
     _ ≤ e+e*M := add_le_add hf hp

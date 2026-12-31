@@ -65,6 +65,9 @@ partial sums, with an explicit admissible interpolation parameter.
 
 namespace TrilinearHilbert
 
+theorem card_product' {A B : Type*} (s : Finset A) (t : Finset B) : (s.product t).card = s.card * t.card :=
+  Finset.card_product s t
+
 theorem amplitude_exponents (p0 θ : ℝ) (hp0 : 0 < p0) (hp1 : p0 < 1)
     (hθ : 0 < θ) (hθ1 : θ < 1/4) :
     let p := 1-θ+θ*p0
@@ -233,7 +236,10 @@ theorem density_to_power {I : Type*} (s : Finset I) (x : I → ℝ)
       have hjm : i ∈ band j := Finset.mem_filter.mpr ⟨hi, hlo, hhi⟩
       have hh := Finset.single_le_sum
         (f := fun j => if i ∈ band j then (x i)^p else 0)
-        (fun k _ => by split_ifs <;> positivity) (Finset.mem_range.mpr hj)
+        (fun k _ => by
+          split_ifs
+          · first | exact Real.rpow_nonneg (hx i hi).1 _ | exact Real.rpow_nonneg (hx i hi).1.le _
+          · exact le_rfl) (Finset.mem_range.mpr hj)
       simpa only [if_pos hjm] using hh
   have hsum : (∑ i ∈ s, (x i)^p) ≤ ∑ j ∈ Finset.range N, (K/b)*r^j := by
     calc
@@ -285,7 +291,7 @@ theorem scale_density_power {I : Type*} (s : Finset I) (N : I → ℝ)
       ext i
       simp [x, div_le_iff₀ hM2]
     change (∑ i ∈ s.filter (fun i => x i ≤ δ), N i/M^2) ≤ _
-    rw [heq, Finset.sum_div, ← half_rpow_nat]
+    rw [heq, ← Finset.sum_div, ← half_rpow_nat]
     apply (div_le_iff₀ hM2).mpr
     exact hmass δ hδ hδ1
   have h := density_to_power s x p c K hp hp1 hc hK hx hmass'
@@ -332,6 +338,7 @@ theorem finite_incidence_mass_bound
       exact hper x
     _ = L * Fintype.card α := by simp [mul_comm]
 
+open Classical in
 /-- A pair test for `M` labels in two distinct roles occurs in at most
 `L` scales: all such pair incidences together have mass at most `L*M²`. This is the counting bound used at the
 start of Lemma 9.1. -/
@@ -360,6 +367,7 @@ theorem ordered_pair_occurrences_le
     _ = L * M * M := by
         simp [mul_assoc, mul_comm, mul_left_comm]
 
+open Classical in
 /-- After discarding any set of scales, the same pair mass budget still
 holds. This is the initial reduction to `N_s ≤ δ M²` in paper p. 83. -/
 theorem retained_pair_occurrences_le
@@ -528,7 +536,7 @@ theorem scale_count {d : ℕ} (D : ProgressionFamily d) (Cres : ℝ)
     (hi : i ∈ D.core) (hj : j ∈ D.core) (hij : i ≠ j)
     (s : ℤ) (hs : s ∈ D.scales) : (D.count s:ℝ) ≤ D.M^2 := by
   have hc := Finset.card_le_card (progression_pair_subset D Cres H i j hi hj s hs)
-  rw [pair_card D Cres H i j hi hj hij s hs, Finset.card_product] at hc
+  rw [pair_card D Cres H i j hi hj hij s hs, card_product'] at hc
   have hc' : (D.count s:ℝ) ≤ ((D.labels i).card:ℝ)*((D.labels j).card:ℝ) := by exact_mod_cast hc
   calc
     _ ≤ _ := hc'
@@ -565,7 +573,7 @@ theorem progression_total_mass {d : ℕ} (D : ProgressionFamily d) (Cres : ℝ)
     _ ≤ D.M^2*D.L := by
       apply mul_le_mul_of_nonneg_right _ (by linarith [H.L_ge])
       dsimp [P]
-      rw [Finset.card_product, Nat.cast_mul]
+      rw [show (D.labels i ×ˢ D.labels j).card = _ from card_product' _ _, Nat.cast_mul]
       simpa [pow_two] using mul_le_mul (H.label_bound i hi) (H.label_bound j hj)
         (by positivity : 0 ≤ ((D.labels j).card:ℝ)) (by linarith [H.M_ge] : 0 ≤ D.M)
     _ = _ := by ring
@@ -631,7 +639,7 @@ theorem greedy_block_count_bound
   have hweighted : (((blocks : ℝ) - 1) * (α - δ)) * M ^ 2 <
       L * M ^ 2 := by simpa only [mul_assoc] using htotal
   have hstep : ((blocks : ℝ) - 1) * (α - δ) < L :=
-    (mul_lt_mul_right hsquare).mp hweighted
+    lt_of_mul_lt_mul_right hweighted hsquare.le
   have hquot : (blocks : ℝ) - 1 < L / (α - δ) :=
     (lt_div_iff₀ hαδ).2 hstep
   linarith
@@ -650,7 +658,7 @@ theorem half_density_block_count
       L * M ^ 2 := by
     convert hbudget using 1 <;> ring
   have hstep : ((blocks : ℝ) - 1) * (α / 2) < L :=
-    (mul_lt_mul_right hsquare).mp hweighted
+    lt_of_mul_lt_mul_right hweighted hsquare.le
   have hquot : (blocks : ℝ) - 1 < L / (α / 2) :=
     (lt_div_iff₀ hαhalf).2 hstep
   have hEq : L / (α / 2) = 2 * L / α := by
@@ -699,6 +707,7 @@ theorem greedy_flatten {S : Type*} (w : S → ℝ) (cap : ℝ) (xs : List S) :
       simpa using congrArg (List.cons x) ih
     | cons b bs =>
       try rw [h] at ih
+      dsimp only
       split_ifs <;> simpa using congrArg (List.cons x) ih
 
 /-- Every block has mass at most cap, and every completed block has mass
@@ -725,6 +734,7 @@ theorem greedy_mass_bounds {S : Type*} (w : S → ℝ) (cap δ : ℝ)
       · simp
     | cons b bs =>
       try rw [h] at ht
+      dsimp only
       split_ifs with hfit
       · constructor
         · intro a ha
@@ -738,7 +748,7 @@ theorem greedy_mass_bounds {S : Type*} (w : S → ℝ) (cap δ : ℝ)
           simp only [List.mem_cons] at ha
           rcases ha with rfl | ha
           · simpa using hx.trans hδ
-          · exact ht.1 a ha
+          · exact ht.1 a (List.mem_cons.mpr ha)
         · intro a ha
           change a ∈ b :: bs at ha
           simp only [List.mem_cons] at ha
@@ -953,7 +963,7 @@ theorem pruned_card {U : Type*} (Y : Finset U) (c : U → U → ℝ) (t : ℝ)
     nlinarith only [hmass]
   have hc : R.card + B.card = Y.card := by
     dsimp [R]
-    rw [Finset.card_sdiff hBY]
+    rw [Finset.card_sdiff_of_subset hBY]
     have hle := Finset.card_le_card hBY
     omega
   have hc' : (R.card : ℝ) + (B.card : ℝ) = (Y.card : ℝ) := by exact_mod_cast hc
@@ -974,7 +984,7 @@ theorem pruned_walks {U : Type*} (Y : Finset U) (c : U → U → ℝ)
       t^2*(1-(if c u z < t then (1:ℝ) else 0)-
         (if c w z < t then (1:ℝ) else 0)) ≤ c u z*c z w := by
     rw [hsym z w]
-    split_ifs with h1 h2
+    split_ifs with h1 h2 h2
     · nlinarith [sq_nonneg t, mul_nonneg (hc u z) (hc w z)]
     · norm_num <;> exact mul_nonneg (hc u z) (hc w z)
     · norm_num <;> exact mul_nonneg (hc u z) (hc w z)
@@ -1012,9 +1022,6 @@ theorem sparse_neighborhood_neighborhood {U V : Type*} [Fintype U] [Fintype V]
     calc
       _ = ∑ _u ∈ (Finset.univ.filter (fun u : U => edge u v = true)), (1:ℝ) := by
         rw [Finset.sum_filter]
-        apply Finset.sum_congr rfl
-        intro u _
-        cases edge u v <;> simp
       _ = _ := by simp
   · unfold badAt badPartners
     rw [Finset.sum_filter]
@@ -1492,12 +1499,12 @@ theorem role_divisor (i l : ProgressionRole) (h : i ≠ l) :
       ((i.val:ℝ)-(l.val:ℝ))*(m:ℝ)=6 ∧ 1 ≤ |(i.val:ℝ)-(l.val:ℝ)| := by
   fin_cases i <;> fin_cases l <;>
     first | exact (h rfl).elim
-          | exact ⟨6, by norm_num, by norm_num, by norm_num⟩
-          | exact ⟨-6, by norm_num, by norm_num, by norm_num⟩
-          | exact ⟨3, by norm_num, by norm_num, by norm_num⟩
-          | exact ⟨-3, by norm_num, by norm_num, by norm_num⟩
-          | exact ⟨2, by norm_num, by norm_num, by norm_num⟩
-          | exact ⟨-2, by norm_num, by norm_num, by norm_num⟩
+          | (refine ⟨6, ?_, ?_, ?_⟩ <;> norm_num <;> done)
+          | (refine ⟨-6, ?_, ?_, ?_⟩ <;> norm_num <;> done)
+          | (refine ⟨3, ?_, ?_, ?_⟩ <;> norm_num <;> done)
+          | (refine ⟨-3, ?_, ?_, ?_⟩ <;> norm_num <;> done)
+          | (refine ⟨2, ?_, ?_, ?_⟩ <;> norm_num <;> done)
+          | (refine ⟨-2, ?_, ?_, ?_⟩ <;> norm_num <;> done)
 
 end TrilinearHilbert
 
@@ -1607,16 +1614,16 @@ theorem finite_packing {A : Type*} (S : Finset A) (near : A → A → Prop)
         · exact Finset.mem_insert_self _ _
         · exact Finset.mem_insert_of_mem (hPS hx)
       · intro x hx y hy hxy hnear
-        rcases Finset.mem_insert.mp hx with rfl | hx
+        rcases Finset.mem_insert.mp hx with rfl | hx'
         · rcases Finset.mem_insert.mp hy with rfl | hy
           · exact hxy rfl
           · exact hc ⟨y,hy,hnear⟩
         · rcases Finset.mem_insert.mp hy with rfl | hy
-          · exact hc ⟨x,hx,hsym _ _ hnear⟩
-          · exact hsep x hx y hy hxy hnear
+          · exact hc ⟨x,hx',hsym _ _ hnear⟩
+          · exact hsep x hx' y hy hxy hnear
       · intro x hx
         rcases Finset.mem_insert.mp hx with rfl | hx
-        · exact ⟨a,Finset.mem_insert_self _ _,hrefl a⟩
+        · exact ⟨x,Finset.mem_insert_self _ _,hrefl x⟩
         · obtain ⟨y,hy,hxy⟩ := hcover x hx
           exact ⟨y,Finset.mem_insert_of_mem hy,hxy⟩
 
@@ -1702,7 +1709,8 @@ theorem normalize_difference {d : ℕ} (i l : ProgressionRole) (hil : i ≠ l)
   have ha : A ≠ 0 := by
     intro hz
     change 1 ≤ |A| at hA
-    simp [hz] at hA
+    rw [hz] at hA
+    norm_num at hA
   let n' : Fin d → ℤ := fun j => -m*n j
   have hn' : progressionShiftBound n' (24*B) := by
     intro j
@@ -1868,7 +1876,7 @@ theorem nonfuture_pair_mass
   have hX0 : 0 ≤ ∑ b, x b := Finset.sum_nonneg (fun b _ => hx b)
   have hY0 : 0 ≤ ∑ b, y b := Finset.sum_nonneg (fun b _ => hy b)
   have hXY : (∑ b, x b)*(∑ b, y b) ≤ M^2 :=
-    mul_le_mul hX hY hY0 hM
+    (mul_le_mul hX hY hY0 hM).trans_eq (sq M).symm
   have hsx0 : 0 ≤ sx := by
     dsimp [sx]
     exact Finset.sum_nonneg (fun b _ =>
@@ -2026,7 +2034,7 @@ theorem future_choice_spec {A : Type*} {J : ℕ} (cover : Fin J → Finset A)
     b < futureChoice cover b a h hf ∧ a ∈ cover (futureChoice cover b a h hf) := by
   classical
   unfold futureChoice
-  exact Classical.choose_spec _
+  exact @Classical.choose_spec _ (fun c : Fin J => b < c ∧ a ∈ cover c) _
 
 /-- Sparse scales below the cap cannot carry positive mass when
 the number of labels is zero. The generic iteration above also handles
@@ -2126,6 +2134,7 @@ theorem minimal_growth {G : Type*} [Add G] (Z B : Finset G) (hZ : Z.Nonempty) :
     have h := hmax Y hmem
     have hp : 0 < (Y.card:ℝ) := by exact_mod_cast Finset.card_pos.mpr hy
     apply (le_div_iff₀ hp).mp
+    rw [neg_div, neg_div] at h
     linarith
   · have he : Y = ∅ := Finset.not_nonempty_iff_eq_empty.mp hy
     simp [he,iteratedSumset]
@@ -2153,12 +2162,14 @@ theorem translate_increment {G : Type*} [AddCommGroup G] [DecidableEq G]
   have hsub : smallGrowthTranslate (iteratedSumset Y B) c ⊆
       smallGrowthTranslate (iteratedSumset X B) c ∩ iteratedSumset (iteratedSumset X B) C := by
     intro z hz
-    obtain ⟨y,hy,rfl⟩ := Finset.mem_image.mp (show z ∈ (iteratedSumset Y B).image (fun a => a+c) from hz)
+    obtain ⟨y,hy,rfl⟩ : ∃ y ∈ iteratedSumset Y B, y + c = z := by
+      simpa only [smallGrowthTranslate, Finset.mem_image] using hz
     obtain ⟨x,hx,b,hb,rfl⟩ := (mem_sumset Y B y).mp hy
     have hx' := Finset.mem_filter.mp hx
     apply Finset.mem_inter.mpr
     constructor
-    · exact Finset.mem_image.mpr ⟨x+b,(mem_sumset X B _).mpr ⟨x,hx'.1,b,hb,rfl⟩,rfl⟩
+    · simp only [smallGrowthTranslate, Finset.mem_image]
+      exact ⟨x+b,(mem_sumset X B _).mpr ⟨x,hx'.1,b,hb,rfl⟩,rfl⟩
     · obtain ⟨a,ha,t,ht,he⟩ := (mem_sumset X C (x+c)).mp hx'.2
       exact (mem_sumset (iteratedSumset X B) C _).mpr
         ⟨a+b,(mem_sumset X B _).mpr ⟨a,ha,b,hb,rfl⟩,t,ht,by
@@ -2270,7 +2281,7 @@ theorem anchor_packing {G : Type*} [Add G] (A P T : Finset G)
     intro x hx y hy he
     have hx' := Finset.mem_product.mp (show x ∈ A.product P from hx)
     have hy' := Finset.mem_product.mp (show y ∈ A.product P from hy)
-    have hnear : near (x.1+x.2) (y.1+y.2) := by rw [he]; exact hrefl _
+    have hnear : near (x.1+x.2) (y.1+y.2) := by rw [show x.1+x.2 = y.1+y.2 from he]; exact hrefl _
     have ha : x.1 = y.1 := by
       by_contra hn
       exact hacross _ hx'.1 _ hy'.1 hn _ hx'.2 _ hy'.2 hnear
@@ -2280,7 +2291,7 @@ theorem anchor_packing {G : Type*} [Add G] (A P T : Finset G)
       simpa only [ha] using hnear
     exact Prod.ext ha hp
   have hc : (iteratedSumset A P).card = (A.product P).card := Finset.card_image_iff.mpr hi
-  rw [Finset.card_product] at hc
+  rw [card_product'] at hc
   rw [← hc]
   exact Finset.card_le_card hsub
 
@@ -2363,7 +2374,7 @@ theorem box_count {A B K : Type*} (T : Finset A) (F : Finset B) (Boxes : Finset 
     obtain ⟨⟨a,b⟩,hab,rfl⟩ := Finset.mem_image.mp hk
     exact hbox a (Finset.mem_product.mp hab).1 b (Finset.mem_product.mp hab).2
   have hc := Finset.card_le_card hs
-  rw [Finset.card_image_iff.mpr hi,Finset.card_product] at hc
+  rw [Finset.card_image_iff.mpr hi,card_product'] at hc
   exact hc
 
 /-- Combine the two global sumset cover sizes and the local third-box
@@ -2564,6 +2575,8 @@ theorem sparse_log_ge_one {d : ℕ} (D : ProgressionFamily d)
   have harg : 1 ≤ 2+((d:ℝ)+1)^2*D.ν/D.μ := by
     have hn : 0 ≤ ((d:ℝ)+1)^2*D.ν/D.μ := by
       have hν := H.nu_ge
+      have hμ := H.mu_pos
+      have hν0 : 0 ≤ D.ν := by linarith
       positivity
     linarith
   have hh := div_nonneg (Real.log_nonneg harg) (Real.log_nonneg (by norm_num : (1:ℝ) ≤ 2))
@@ -2749,12 +2762,27 @@ theorem restrict_hypotheses {d : ℕ} (D : ProgressionFamily d) (Cres : ℝ)
     (H : SparseHypotheses D Cres gap) (keep : ℤ → ProgressionTuple → Prop) :
     SparseHypotheses (residualDataRestrict D keep) Cres gap := by
   classical
-  refine { core_card := H.core_card, radius_pos := H.radius_pos, M_ge := H.M_ge,
-    L_ge := H.L_ge, B_ge := H.B_ge, mu_pos := H.mu_pos, mu_le := H.mu_le,
-    nu_ge := H.nu_ge, label_bound := H.label_bound, side_nonneg := H.side_nonneg,
-    side_sum := H.side_sum, shift_reserve := H.shift_reserve,
-    separation_reserve := H.separation_reserve, tuple_labels := ?_, pair_unique := ?_,
-    pair_occurs := ?_, side_incidence := ?_, separated := ?_, annular := ?_, pure_shift_gap := ?_ }
+  refine {
+    core_card := H.core_card
+    radius_pos := H.radius_pos
+    M_ge := H.M_ge
+    L_ge := H.L_ge
+    B_ge := H.B_ge
+    mu_pos := H.mu_pos
+    mu_le := H.mu_le
+    nu_ge := H.nu_ge
+    label_bound := H.label_bound
+    side_nonneg := H.side_nonneg
+    side_sum := H.side_sum
+    shift_reserve := H.shift_reserve
+    separation_reserve := H.separation_reserve
+    tuple_labels := ?_
+    pair_unique := ?_
+    pair_occurs := ?_
+    side_incidence := ?_
+    separated := ?_
+    annular := ?_
+    pure_shift_gap := ?_ }
   · intro s hs a ha
     exact H.tuple_labels s hs a ((restrict_mem D keep s a).mp ha).1
   · intro i hi j hj hij s hs t ht a ha b hb h1 h2
@@ -2826,7 +2854,6 @@ theorem edge_matrix_mass {d : ℕ} (D : ProgressionFamily d) (Cres : ℝ)
     _ = _ := by
       simp only [Fintype.sum_prod_type, sparseNeighborhoodDegree, graphMatrix]
       rw [Finset.sum_comm]
-      rfl
 
 end TrilinearHilbert
 
@@ -2863,7 +2890,7 @@ theorem restricted_pair_mass {d : ℕ} (D : ProgressionFamily d)
     have h := ((restrict_mem D _ s a).mp ha).2
     exact Finset.mem_product.mpr ⟨h1 ▸ h.1,h2 ▸ h.2⟩
   have hc := Finset.card_le_card he
-  rw [Finset.card_product] at hc
+  rw [card_product'] at hc
   have hc' : ((coloredProgressionsBlockPairs E S i j).card:ℝ) ≤ (A.card:ℝ)*(B.card:ℝ) := by exact_mod_cast hc
   calc
     _ ≤ D.L*((coloredProgressionsBlockPairs E S i j).card:ℝ) :=
@@ -2898,8 +2925,8 @@ theorem nonfuture_core_pair {d J : ℕ} (D : ProgressionFamily d)
     apply le_trans _ (hcap b)
     apply Finset.sum_le_sum
     intro s _
-    dsimp [m,ProgressionFamily.count,residualDataRestrict]
-    exact_mod_cast Finset.card_filter_le _ _
+    change (((residualDataRestrict D _).tuples s).card:ℝ) ≤ ((D.tuples s).card:ℝ)
+    exact Nat.cast_le.mpr (Finset.card_le_card fun x hx => ((restrict_mem D _ s x).mp hx).1)
   · intro b
     exact restricted_pair_mass D Cres H (S b) (hS b) i j hi hj hij _ _
 
@@ -2946,10 +2973,10 @@ theorem prefix_cut {A : Type*} (w : A → ℝ) (xs : List A) (t δ : ℝ)
 /-- Four ordered ranges, using three prefix cuts. With δ ≤ total/8,
 each of the four ranges carries at least one eighth of the total. This alternative to discarding
 quartile-crossing bins retains all bins. -/
-theorem four_ranges {A : Type*} (w : A → ℝ) (xs : List A) (δ : ℝ)
+theorem four_ranges {α : Type*} (w : α → ℝ) (xs : List α) (δ : ℝ)
     (hδ : 0 ≤ δ) (hw : ∀ a ∈ xs, 0 ≤ w a ∧ w a ≤ δ)
     (hm : 8*δ ≤ rangeMass w xs) :
-    ∃ A B C F : List A, xs = A++B++C++F ∧
+    ∃ A B C F : List α, xs = A++B++C++F ∧
       rangeMass w xs/8 ≤ rangeMass w A ∧ rangeMass w xs/8 ≤ rangeMass w B ∧
       rangeMass w xs/8 ≤ rangeMass w C ∧ rangeMass w xs/8 ≤ rangeMass w F := by
   let T := rangeMass w xs
@@ -2989,7 +3016,7 @@ theorem occupied_count {A : Type*} (w : A → ℝ) (S : Finset A)
       _ ≤ ∑ _s ∈ S, δ*M^2 := Finset.sum_le_sum hw
       _ = _ := by simp
   apply (div_le_iff₀ (show 0 < 8*δ by positivity)).mpr
-  apply (mul_le_mul_right (show 0 < M^2 by positivity)).mp
+  refine le_of_mul_le_mul_right ?_ (show 0 < M^2 by positivity)
   nlinarith only [hm,hc]
 
 end TrilinearHilbert
@@ -3133,7 +3160,7 @@ theorem dilation_card {n : ℕ} (w : Fin n → ℤ) (lam : Fin n → ℝ)
   calc
     _ ≤ (iteratedSumset C (neighborhoodU w lam 1)).card := Finset.card_le_card hsub
     _ ≤ (C.product (neighborhoodU w lam 1)).card := Finset.card_image_le
-    _ ≤ _ := by rw [Finset.card_product]; exact Nat.mul_le_mul_right _ hC
+    _ ≤ _ := by rw [card_product']; exact Nat.mul_le_mul_right _ hC
 
 /-- Select an odd small-growth scale, once the elementary numerical
 cutoff (4N+3)^n ≤ 2^N is established. This premise is explicit. -/
@@ -3155,11 +3182,11 @@ theorem odd_small_growth {n : ℕ} (w : Fin n → ℤ) (lam : Fin n → ℝ)
     simpa using h
   have hcap : a N ≤ (2:ℝ)^N*a 0 := by
     dsimp [a]
-    simp only [Int.cast_ofNat,zero_mul, mul_zero,zero_add]
+    try rw [show (2*((0:ℕ):ℤ)+1) = 1 by norm_num]
     exact_mod_cast hc'
   obtain ⟨j,hj,hg⟩ := small_growth a N h0 hN hcap
   refine ⟨j,hj,?_⟩
-  have he : (2*((j+1:ℕ):ℤ)+1) = 2*(j:ℤ)+3 := by push_cast; ring
+  have he : (2*((j:ℤ)+1)+1) = 2*(j:ℤ)+3 := by ring
   simpa [a,he] using hg
 
 /-- A quadratic search length suffices; the exponential loss is used
@@ -3172,7 +3199,7 @@ theorem numeric_cutoff (d : ℕ) :
     | zero => norm_num
     | succ k ih =>
       calc
-        _ ≤ 4*(200*(k+1)^2+3) := by nlinarith
+        _ ≤ 4*(200*(k+1)^2+3) := by nlinarith [Nat.zero_le (k^2), Nat.zero_le k]
         _ ≤ 4*2^(50*(k+1)) := Nat.mul_le_mul_left 4 ih
         _ ≤ 2^50*2^(50*(k+1)) := Nat.mul_le_mul_right _ (by norm_num)
         _ = _ := by rw [← pow_add]; congr 1 <;> omega
@@ -3323,7 +3350,7 @@ theorem local_third_bound (A P G : Finset ℝ) (r L ρ M c : ℝ)
   have hh := (mul_le_mul_of_nonneg_right hA (show 0 ≤ (P.card:ℝ) by positivity)).trans (hp.trans hG)
   have hfac : 0 < c*ρ*M/L := by positivity
   apply (le_div_iff₀ (show 0 < c*ρ by positivity)).mpr
-  have hmul := (le_div_iff₀ hL).mp (show (c*ρ*M)*(P.card:ℝ)/L ≤ r^3*M by simpa [div_mul_eq_mul_div] using hh)
+  have hmul := (div_le_iff₀ hL).mp (show (c*ρ*M)*(P.card:ℝ)/L ≤ r^3*M by simpa [div_mul_eq_mul_div] using hh)
   refine le_of_mul_le_mul_right ?_ hM
   nlinarith only [hmul]
 
@@ -3661,7 +3688,7 @@ theorem residual_cover {d : ℕ} (D : ProgressionFamily d) (Cres : ℝ)
   have hT : (T.card:ℝ) ≤ D.M^4 := by
     have h := H.label_bound k hk
     have hpow := pow_le_pow_left₀ (show 0 ≤ ((D.labels k).card:ℝ) by positivity) h 4
-    simpa [T,Finset.card_product,pow_succ, mul_assoc] using hpow
+    simpa [T,card_product',pow_succ, mul_assoc] using hpow
   refine ⟨A,P,hPS,hA,?_,?_,hcover⟩
   · rw [hAc]; exact hU
   · exact hp.trans (div_le_div_of_nonneg_right hT hc0.le)
@@ -3890,7 +3917,7 @@ theorem anchor_sumset_card {n : ℕ} (w : Fin n → ℤ) (lam : Fin n → ℝ)
     (iteratedSumset A (neighborhoodU w lam h)).card = A.card*(neighborhoodU w lam h).card := by
   classical
   unfold iteratedSumset
-  rw [Finset.card_image_iff.mpr ?_,Finset.card_product]
+  rw [Finset.card_image_iff.mpr ?_,card_product']
   intro p hp q hq he
   have hp' := Finset.mem_product.mp (show p ∈ A.product (neighborhoodU w lam h) from hp)
   have hq' := Finset.mem_product.mp (show q ∈ A.product (neighborhoodU w lam h) from hq)
@@ -3931,7 +3958,7 @@ theorem Z_growth {n : ℕ} (w : Fin n → ℤ) (lam : Fin n → ℝ)
   have hc := Finset.card_le_card (expansion_cover w lam h A B P hAB hcover)
   have hprod : (iteratedSumset P (neighborhoodU w lam (h+2))).card ≤ P.card*(neighborhoodU w lam (h+2)).card := by
     unfold iteratedSumset
-    exact Finset.card_image_le.trans (by rw [Finset.card_product])
+    exact Finset.card_image_le.trans (by rw [card_product'])
   calc
     _ ≤ (P.card:ℝ)*(neighborhoodU w lam (h+2)).card := by exact_mod_cast hc.trans hprod
     _ ≤ (P.card:ℝ)*(2*(neighborhoodU w lam h).card) := mul_le_mul_of_nonneg_left hg (by positivity)
@@ -3992,7 +4019,7 @@ theorem sumset_covers {n : ℕ} (w : Fin n → ℤ) (lam : Fin n → ℝ)
     (Z_growth w lam h A B P hAB hsep hcover hg r hr hP)) hZp
   obtain ⟨a,ha,Y,hY,hYa,hsize⟩ := anchor_piece A (neighborhoodU w lam h) X hX hXZ
   have hYM : (X.card:ℝ) ≤ M*(Y.card:ℝ) := hsize.trans
-    (mul_le_mul_of_nonneg_right hAM (by positivity))
+    (mul_le_mul_of_nonneg_right hAM (Nat.cast_nonneg _))
   have hdiff : ∀ y ∈ Y, ∀ z ∈ Y, y-z ∈ neighborhoodU w lam (h+h) := by
     intro y hy z hz
     obtain ⟨u,hu,he⟩ := Finset.mem_image.mp (hYa hy)
@@ -4003,7 +4030,7 @@ theorem sumset_covers {n : ℕ} (w : Fin n → ℤ) (lam : Fin n → ℝ)
     intro m
     rw [← neg_iter_sum]
     exact (growth_powers X Bn rX hrX heq (fun C hC => hmin C (hC.trans hXZ)) m).trans
-      (mul_le_mul_of_nonneg_right (pow_le_pow_left₀ hrX hrle m) (by positivity))
+      (mul_le_mul_of_nonneg_right (pow_le_pow_left₀ hrX hrle m) (Nat.cast_nonneg _))
   refine ⟨X,Y,hX,hXZ,hY,hYM,hdiff,hgrowth,?_⟩
   intro m
   exact sumset_cover X Y B (neighborhoodU w lam (h+h)) m r M hX hM hY hYM
@@ -4118,7 +4145,7 @@ theorem centers_count (A B : Finset ℝ) (P : ℝ → ℝ → Finset ℝ) (K : �
       intro ab hab
       exact (show (((P ab.1 ab.2).image (fun z => (ab.1,ab.2,z))).card:ℝ) ≤ (P ab.1 ab.2).card by
         exact_mod_cast Finset.card_image_le).trans (hP ab.1 (Finset.mem_product.mp hab).1 ab.2 (Finset.mem_product.mp hab).2)
-    _ = _ := by simp [Finset.card_product,Nat.cast_mul]
+    _ = _ := by simp [card_product',Nat.cast_mul]
 
 /-- Assemble the dependent finite cover and choose its centers
 only after existence of local fiber covers has been proved. -/
@@ -4177,7 +4204,7 @@ theorem count_from_cover {A B C X : Type*} (T : Finset A) (F : Finset B)
   have hc : ((Finset.univ : Finset {p : A × B // p ∈ S}).image f).card ≤ boxes.card :=
     Finset.card_le_card (by intro c hc; obtain ⟨p,_,rfl⟩ := Finset.mem_image.mp hc; exact (hs p).1)
   rw [Finset.card_image_iff.mpr (fun p _ q _ he => hi he),Finset.card_univ] at hc
-  simpa [S,Finset.card_product] using hc
+  simpa [S,card_product'] using hc
 
 end TrilinearHilbert
 
@@ -4203,9 +4230,10 @@ noncomputable def roundedTuple (h : ℝ) (a : ProgressionTuple) : ProgressionTup
 noncomputable def roundedData {d : ℕ} (D : ProgressionFamily d) (h : ℝ) :
     ProgressionFamily d := by
   classical
-  exact {D with labels := fun i => (D.labels i).image (gridApproximationRound h),
-    tuples := fun s => (D.tuples s).image (roundedTuple h),
-    zeta := fun j => gridApproximationRound h (D.zeta j)}
+  exact { D with
+    labels := fun i => (D.labels i).image (gridApproximationRound h)
+    tuples := fun s => (D.tuples s).image (roundedTuple h)
+    zeta := fun j => gridApproximationRound h (D.zeta j) }
 
 /-- Rounding is injective on a separated label set at a sufficiently
 fine step. The margin is stated for every label, including unused ones. -/
@@ -4360,8 +4388,8 @@ theorem nonfuture_core_side {d J : ℕ} (D : ProgressionFamily d) (Cres α : ℝ
     apply le_trans _ (hcap b)
     apply Finset.sum_le_sum
     intro s _
-    dsimp [m,ProgressionFamily.count,residualDataRestrict]
-    exact_mod_cast Finset.card_filter_le _ _
+    change (((residualDataRestrict D _).tuples s).card:ℝ) ≤ ((D.tuples s).card:ℝ)
+    exact Nat.cast_le.mpr (Finset.card_le_card fun x hx => ((restrict_mem D _ s x).mp hx).1)
   · intro b
     have h := core_side_mass D Cres H hc i hi (S b) (hS b) (futureCoversNonfuture J A b)
       (fun a ha => hA b (Finset.mem_filter.mp ha).1)
@@ -4549,8 +4577,8 @@ theorem annular_error {d : ℕ} (D : ProgressionFamily d) (h : ℝ) (hh : 0 < h)
         apply mul_le_mul _ (round_error h (a i) hh) (abs_nonneg _) (by norm_num)
         have hi3 : (i.val:ℝ) ≤ 3 := by exact_mod_cast (show i.val ≤ 3 by omega)
         have hl3 : (l.val:ℝ) ≤ 3 := by exact_mod_cast (show l.val ≤ 3 by omega)
-        exact abs_le.mpr ⟨by have : 0 ≤ (i.val:ℝ) := by positivity; linarith,
-          by have : 0 ≤ (l.val:ℝ) := by positivity; linarith⟩
+        exact abs_le.mpr ⟨by have := Nat.cast_nonneg (α := ℝ) i.val; linarith,
+          by have := Nat.cast_nonneg (α := ℝ) l.val; linarith⟩
       _ = _ := by simp [hc] <;> ring
   rw [show (∑ i ∈ T, ((i.val:ℝ)-(l.val:ℝ))*gridApproximationRound h (a i)) +
       36*progressionShift n (fun j => gridApproximationRound h (D.zeta j)) -
@@ -4640,13 +4668,27 @@ theorem grid_hypotheses {d : ℕ} (D : ProgressionFamily d) (Cres h : ℝ)
     unfold ProgressionFamily.radius
     have hp := H.radius_pos
     positivity
-  refine { core_card := H.core_card, radius_pos := H.radius_pos, M_ge := H.M_ge,
-    L_ge := H.L_ge, B_ge := H.B_ge, mu_pos := by change 0 < D.μ/2; linarith [H.mu_pos],
-    mu_le := by change D.μ/2 ≤ 1; linarith [H.mu_le],
-    nu_ge := by change 1 ≤ 2*D.ν; linarith [H.nu_ge],
-    label_bound := ?_, tuple_labels := ?_, pair_unique := ?_, pair_occurs := ?_,
-    side_nonneg := H.side_nonneg, side_sum := H.side_sum, side_incidence := ?_,
-    separated := ?_, annular := ?_, pure_shift_gap := ?_, shift_reserve := ?_, separation_reserve := ?_ }
+  refine {
+    core_card := H.core_card
+    radius_pos := H.radius_pos
+    M_ge := H.M_ge
+    L_ge := H.L_ge
+    B_ge := H.B_ge
+    mu_pos := (by change 0 < D.μ/2; linarith [H.mu_pos])
+    mu_le := (by change D.μ/2 ≤ 1; linarith [H.mu_le])
+    nu_ge := (by change 1 ≤ 2*D.ν; linarith [H.nu_ge])
+    label_bound := ?_
+    tuple_labels := ?_
+    pair_unique := ?_
+    pair_occurs := ?_
+    side_nonneg := H.side_nonneg
+    side_sum := H.side_sum
+    side_incidence := ?_
+    separated := ?_
+    annular := ?_
+    pure_shift_gap := ?_
+    shift_reserve := ?_
+    separation_reserve := ?_ }
   · intro i hi
     change (((D.labels i).image (gridApproximationRound h)).card:ℝ) ≤ D.M
     exact (show (((D.labels i).image (gridApproximationRound h)).card:ℝ) ≤ (D.labels i).card by
@@ -5099,6 +5141,7 @@ theorem global_occurrences_cover_card {A I : Type*} (S : Finset A) (Iset : Finse
       exact Finset.mem_biUnion.mpr (h x hx))
     _ ≤ _ := Finset.card_biUnion_le
 
+open Classical in
 /-- The pair family is indexed by the six ordered-increasing pairs. -/
 theorem block_classification_count {d J K : ℕ} (D : ProgressionFamily d)
     (C : Fin J → Fin 4 → Fin K → Finset ℝ) (b : Fin J) (E : Finset ProgressionTuple) :

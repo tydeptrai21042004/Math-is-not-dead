@@ -517,7 +517,8 @@ theorem comp_mul {N : Finset ℤ} {J : ℤ → Finset κ} {S : ℤ → κ → Se
   refine hZ C (fun n ν k => (T n ν k).comp (mulL h)) (fun n ν k g g' hg => ?_) fun g => ?_
   · refine hloc n ν k _ _ ?_
     filter_upwards [mulL_ae h g, mulL_ae h g', hg] with y a1 a2 a3 hy
-    rw [a1, a2, a3 hy]
+    refine Eq.trans a1 (Eq.trans ?_ a2.symm)
+    rw [a3 hy]
   · exact (hT (mulL h g)).trans (pow_le_pow_left₀ (norm_nonneg _) (mulL_norm h g) 2)
 
 /-- Class (2): sequences satisfying the conclusion of Lemma 3.4, such as projections. -/
@@ -578,19 +579,19 @@ theorem form_congr {a r E : ℝ} {W : ℝ → ℝ → ℂ} (hW : Ker a r E W) {i
             LocalForm.HI r W (two i j u' fun y => v y - v' y) := by
       intro u u' v v' mu mu' mv mv' hu hu' hv hv'
       rw [form_prod hW hij mu mv hu hv, form_prod hW hij mu' mv' hu' hv',
-        form_prod hW hij (mu.sub mu') mv (hu.sub hu') hv, form_prod hW hij mu' (mv.sub mv') hu'
+        form_prod (f := fun y => u y - u' y) hW hij (mu.sub mu') mv (hu.sub hu') hv, form_prod (g := fun y => v y - v' y) hW hij mu' (mv.sub mv') hu'
           (hv.sub hv'), ← mul_sub, ← mul_add,
         ← integral_sub (form_int hW hij mu mv hu hv) (form_int hW hij mu' mv' hu' hv'),
-        ← integral_add (form_int hW hij (mu.sub mu') mv (hu.sub hu') hv)
-          (form_int hW hij mu' (mv.sub mv') hu' (hv.sub hv'))]
+        ← integral_add (form_int (f := fun y => u y - u' y) hW hij (mu.sub mu') mv (hu.sub hu') hv)
+          (form_int (g := fun y => v y - v' y) hW hij mu' (mv.sub mv') hu' (hv.sub hv'))]
       congr 1
       refine integral_congr_ae (ae_of_all _ fun p => ?_)
       show W p.1 p.2 * (u _ * v _) - W p.1 p.2 * (u' _ * v' _) =
         W p.1 p.2 * ((u _ - u' _) * v _) + W p.1 p.2 * (u' _ * (v _ - v' _))
       ring
     have h1 := split mf mf' mg mg' hf hf' hg hg'
-    rw [zero_left (mf.sub mf') mg (hf.sub hf') hg (Or.inl (en0 ef)) hr,
-      zero_left mf' (mg.sub mg') hf' (hg.sub hg') (Or.inr (en0 eg)) hr, add_zero] at h1
+    rw [zero_left (u := fun y => f y - f' y) (mf.sub mf') mg (hf.sub hf') hg (Or.inl (en0 ef)) hr,
+      zero_left (v := fun y => g y - g' y) mf' (mg.sub mg') hf' (hg.sub hg') (Or.inr (en0 eg)) hr, add_zero] at h1
     exact sub_eq_zero.1 h1
   · -- an empty interval
     have hempty : ∀ x t, W x t = 0 := by

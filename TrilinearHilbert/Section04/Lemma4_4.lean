@@ -62,9 +62,8 @@ theorem id_deriv_le (i : ℕ) (x : E) : ‖iteratedFDeriv ℝ i (fun y : E => y)
     · rw [norm_iteratedFDeriv_zero]
       exact ContinuousLinearMap.norm_id_le.trans (by linarith)
     · rw [iteratedFDeriv_succ_const]
-      show ‖(0 : ContinuousMultilinearMap ℝ (fun _ : Fin (i + 1) => E) (E →L[ℝ] E))‖ ≤ _
-      rw [norm_zero]
-      linarith
+      refine (le_of_eq ?_).trans (by linarith : (0 : ℝ) ≤ 1 + ‖x‖)
+      simp
 
 theorem quad_contDiff (β : E →L[ℝ] E →L[ℝ] ℝ) (n : ℕ) : ContDiff ℝ n fun y => β y y :=
   β.isBoundedBilinearMap.contDiff.comp (contDiff_id.prodMk contDiff_id)
@@ -81,7 +80,7 @@ theorem one_le_quadK {M R : ℝ} (hM : 0 ≤ M) (hR : 0 ≤ R) : 1 ≤ quadK M R
 theorem quad_at {g : ℕ} (hg : 1 ≤ g) (β : E →L[ℝ] E →L[ℝ] ℝ) {M R : ℝ} (hM : ‖β‖ ≤ M) (hR : 0 ≤ R)
     {x : E} (hx : ‖x‖ ≤ R) (n : ℕ) :
     ‖iteratedFDeriv ℝ n (fun y => ep (β y y)) x‖ ≤ (quadK M R * ((n : ℝ) + 1)) ^ (g * (n + 1)) := by
-  have hM0 : 0 ≤ M := (norm_nonneg _).trans hM
+  have hM0 : 0 ≤ M := (norm_nonneg β).trans hM
   set K : ℝ := (1 + M) * (1 + R) ^ 2 with hK
   have hR2 : (1 : ℝ) ≤ (1 + R) ^ 2 := one_le_pow₀ (by linarith)
   have hK1 : 1 ≤ K := by nlinarith
@@ -275,7 +274,7 @@ theorem trunc_series {D : ℕ} {c : (Fin D → ℤ) → ℂ} {K : ℝ} (hK : 0 �
             (by positivity)
   have hfin : HasSum (fun ν => (if ν ∈ zbox D n₀ then c ν else 0) * e ν)
       (∑ ν ∈ zbox D n₀, c ν * e ν) := by
-    have h1 := hasSum_sum_of_ne_finset_zero (s := zbox D n₀)
+    have h1 := hasSum_sum_of_ne_finset_zero (L := SummationFilter.unconditional _) (s := zbox D n₀)
       (f := fun ν => (if ν ∈ zbox D n₀ then c ν else 0) * e ν) fun ν hν => by
         rw [if_neg hν, zero_mul]
     have h3 : ∑ ν ∈ zbox D n₀, (if ν ∈ zbox D n₀ then c ν else 0) * e ν =
@@ -623,8 +622,12 @@ theorem half_int {C : Matrix ι ι ℚ} {P L : ℕ} (hC : ∀ i j, ∃ z : ℤ, 
     ring
   rw [h2v, bf_smul_right] at h2
   refine ⟨z1 + z2 + z3, ?_⟩
-  rw [hdec, Identities.bf_add_left', Identities.bf_add_right', Identities.bf_add_right',
-    bf_smul_left, bf_smul_left, bf_smul_right, bf_smul_right, h1, h3]
+  have hP : ∀ x y : ι → ℝ, bf C (x + y) (x + y) = bf C x x + bf C x y + (bf C y x + bf C y y) := by
+    intro x y
+    rw [Identities.bf_add_left', Identities.bf_add_right', Identities.bf_add_right']
+  have hs := bf_smul_right C (2:ℝ) ((2:ℝ) • v) v
+  have hs2 := bf_smul_left C (2:ℝ) v v
+  rw [hdec, hP, bf_smul_left C _ v (lat a), bf_smul_right C _ (lat a) v, h1, h3]
   push_cast
   linarith
 

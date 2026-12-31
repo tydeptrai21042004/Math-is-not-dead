@@ -78,7 +78,7 @@ theorem pair_cur (H : MAna 𝔐 birth φ α nB N W Dc δc) {i s : ℕ} (hi : i <
     exact cell_inter hw hvs rfl rfl
   have e1 : ∫ y in Set.Ico u (u + g), (starRingEnd ℂ) (φ y m) * φ y m' = ∫ y in Set.Ico u (u + g),
       (starRingEnd ℂ) (atom ζ χ (𝔐.slope m) (𝔐.offset m) y) * atom ζ χ (𝔐.slope m') (𝔐.offset m') y :=
-    integral_congr_ae (ae_of_all _ fun y => by rw [hat x hx i hi m hml y, hat x hx i hi m' hml' y])
+    integral_congr_ae (ae_of_all _ fun y => by beta_reduce; rw [hat x hx i hi m hml y, hat x hx i hi m' hml' y])
   have hna : ¬ (𝔐.fd x).Adj i h (𝔐.Xi / gt) m' m := fun h3 =>
     hsep m hm m' hm' (by
       have h4 := adj_symm h3
@@ -282,6 +282,9 @@ variable {V : Type*} {L : Finset V} {A : V → V → Prop}
 /-- The components, in the graph on `L`, of the members of `Q`. -/
 def cmps (L : Finset V) (A : V → V → Prop) (Q : Finset V) : Finset (Finset V) := Q.image fun m => comp L A m
 
+theorem mem_cmps {Q D : Finset V} : D ∈ cmps L A Q ↔ ∃ a ∈ Q, comp L A a = D := by
+  unfold cmps
+  exact mem_image
 /-- **Different components are disjoint and have no edges between them.** -/
 theorem cmps_sep {Q : Finset V} {D D' : Finset V} (hD : D ∈ cmps L A Q) (hD' : D' ∈ cmps L A Q) (hne : D ≠ D')
     {m m' : V} (hm : m ∈ D) (hm' : m' ∈ D') : m ≠ m' ∧ ¬ A m m' := by
@@ -302,10 +305,10 @@ theorem cmps_union [DecidableEq V] {Q : Finset V} (hQ : Q ⊆ L) (hcl : ∀ m �
   rw [mem_biUnion]
   constructor
   · rintro ⟨D, hD, hm⟩
-    obtain ⟨a, ha, rfl⟩ := mem_image.1 hD
+    obtain ⟨a, ha, rfl⟩ := mem_cmps.1 hD
     exact hcl a ha hm
   · intro hm
-    exact ⟨comp L A m, mem_image_of_mem _ hm, self_mem_comp _ (hQ hm)⟩
+    exact ⟨comp L A m, mem_cmps.2 ⟨m, hm, rfl⟩, self_mem_comp _ (hQ hm)⟩
 
 end Cmps
 
@@ -945,7 +948,7 @@ theorem tops_at_cell (hw : 0 < w) (HA : ∀ G, MAna (𝔐g G) birth φ α nB N W
       have h1 := 𝔘.mem u
       have e1 : lpt l w (𝔘.dp u) (𝔘.cl u : ℤ) = x := hpt u hu
       rw [e1, a2, a3] at h1
-      refine mem_image.2 ⟨𝔘.rt u, h1, ?_⟩
+      refine mem_cmps.2 ⟨𝔘.rt u, h1, ?_⟩
       show ((𝔐g G).sy x).F i h (𝔘.rt u) = ((𝔐g (𝔘.grp u)).sy (𝔘.pt u)).F (𝔘.blk u) h (𝔘.rt u)
       rw [hpt u hu, a2, a3]
     have hinj : ∀ u ∈ t, ∀ u' ∈ t, 𝔘.cmp u = 𝔘.cmp u' → u = u' := by
@@ -965,7 +968,7 @@ theorem tops_at_cell (hw : 0 < w) (HA : ∀ G, MAna (𝔐g G) birth φ α nB N W
     rw [sum_congr rfl h2]
     have h3 : ∑ u ∈ t, ‖cu hΨ s (gi l w s x) (sdM (𝔐g G) Jm δ i x (𝔘.cmp u)) b‖ ^ 2 =
         ∑ F ∈ t.image 𝔘.cmp, ‖cu hΨ s (gi l w s x) (sdM (𝔐g G) Jm δ i x F) b‖ ^ 2 :=
-      (sum_image fun u hu u' hu' e => hinj u hu u' hu' e).symm
+      by rw [sum_image fun u hu u' hu' e => hinj u hu u' hu' e]
     rw [h3]
     have h4 : t.image 𝔘.cmp ⊆ cmps (((𝔐g G).sy x).list i) (((𝔐g G).sy x).cur i h) (((𝔐g G).sy x).list i) := by
       intro F hF
@@ -1292,7 +1295,7 @@ theorem amp_bound {𝔐 : MData Sc d' Prim l w} (H : MAna 𝔐 birth φ α nB N 
     rw [div_le_iff₀ hg]
     have h4 := side_comps (hΨ := hΨ) (Jm := Jm) (δ := δ) H hsm hi hvs hst hx h β
     have h5 : (𝔐.sy x).F i h m₀ ∈ cmps ((𝔐.sy x).list i) ((𝔐.sy x).cur i h) ((𝔐.sy x).list i) :=
-      mem_image.2 ⟨m₀, hm₀, rfl⟩
+      mem_cmps.2 ⟨m₀, hm₀, rfl⟩
     have h6 := single_le_sum (f := fun F => ‖cu hΨ s (gi l w s x) (sdM 𝔐 Jm δ i x F) β‖ ^ 2) (fun _ _ => sq_nonneg _) h5
     have h7 : ‖cu hΨ s (gi l w s x) (sdM 𝔐 Jm δ i x ((𝔐.sy x).F i h m₀)) β‖ ^ 2 ≤
         ∑ F ∈ cmps ((𝔐.sy x).list i) ((𝔐.sy x).cur i h) ((𝔐.sy x).list i),

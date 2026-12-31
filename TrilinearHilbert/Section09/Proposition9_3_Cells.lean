@@ -39,7 +39,8 @@ noncomputable section
 
 /-! ### Choices from equal predicates -/
 
-theorem dch_congr {α γ : Type*} {P P' : α → Prop} (hP : P = P') {f f' : α → γ} (hf : ∀ a, P a → f a = f' a) (q : γ) :
+theorem dch_congr {α γ : Type*} {P P' : α → Prop} (hP : P = P') {f f' : α → γ} (hf : ∀ a, P a → f a = f' a) (q : γ)
+    {d₁ : Decidable (∃ a, P a)} {d₂ : Decidable (∃ a, P' a)} :
     (if H : ∃ a, P a then f H.choose else q) = if H : ∃ a, P' a then f' H.choose else q := by
   subst hP
   by_cases H : ∃ a, P a
@@ -654,7 +655,7 @@ def Occ (𝒟 : GData Sc d' Prim l w 𝒢) (E : Set ℝ) (x : ℝ) (j : Fin 4) (
 a group and a representative is at most `Cp 2^{-2e}`; and at most `NT` modes are available on a path. -/
 structure GData.Top [Fintype 𝒢] (𝒟 : GData Sc d' Prim l w 𝒢) (nB : ℕ) (hbk : BkOk Sc 𝒟.bk 𝒟.S nB) (Dm : ℕ) (E : Set ℝ)
     (Cp : ℝ) (NT : ℕ) (j : Fin 4) (h : ℕ) (t : ℤ × ℤ) (e : ℤ) : Prop where
-  Dm : ∀ s ∈ 𝒟.S, s < Dm
+  Dmb : ∀ s ∈ 𝒟.S, s < Dm
   C0 : 0 ≤ Cp
   nt : ∀ y, (univ.filter fun p : 𝒢 × Fin d' => ∃ s ∈ 𝒟.S, 𝒟.Ac p.1 s (gi l w s y) ∧
     p.2 ∈ (((𝒟.rl j).𝔐 p.1).sy y).list (𝒟.bk s)).card ≤ NT
@@ -674,7 +675,7 @@ theorem occ_28 [Fintype 𝒢] (H : 𝒟.Ok 𝔅 𝓑) {hbk : BkOk Sc 𝒟.bk �
     (hR : ∀ g, ∀ a ∈ R g, Occ 𝒟 E x j h t e g a) :
     ∑ g, ((R g).card : ℝ) ≤ min (NT : ℝ) (Cp * tw (-2 * (e : ℝ))) := by
   refine reps_point (hΨ := (𝒟.rl j).hΨ) (β := (𝒟.rl j).β) (Jm := 𝒟.Jm) (δ := 𝒟.δ) (e₀ := 𝒟.e₀) (Ac := 𝒟.Ac) (Dm := Dm)
-    (h := h) (t := t) (σ2 := tw (e : ℝ) ^ 2 / 4) H.w0 hbk HT.Dm (fun g s c hc => (H.rg g s c hc).2) HT.C0 HT.nt HT.cnt x R
+    (h := h) (t := t) (σ2 := tw (e : ℝ) ^ 2 / 4) H.w0 hbk HT.Dmb (fun g s c hc => (H.rg g s c hc).2) HT.C0 HT.nt HT.cnt x R
     fun g a ha => ?_
   obtain ⟨s, ⟨h1, h2⟩, h3⟩ := hR g a ha
   exact ⟨s, (H.rg g s _ h1).1, h1, h2, h3⟩
@@ -742,7 +743,8 @@ theorem occ3 (H : 𝒟.Ok 𝔅 𝓑) {o : Fin 4} {sd : 𝒢 → ℕ → ℤ → 
     unfold eB3 sg3 at k3
     rw [ins_s] at k3
     exact k3
-  exact ⟨s, h2, t k, k1, _, rfl, g6 k, congrFun g4 k, am_low H.e00 (lt_of_lt_of_le H.τ0 (g7 k)) k2, (ins_s o _ _ k).symm⟩
+  exact ⟨s, h2, t k, k1, _, rfl, g6 k, congrFun g4 k, am_low H.e00 (lt_of_lt_of_le H.τ0 (g7 k)) k2, (ins_s o (Classical.arbitrary (Fin d'))
+    (fun k => rF ((𝒟.rl (o.succAbove k)).𝔐 g) 𝒟.Jm 𝒟.δ (𝒟.bk s) h x (cT (fun k => (𝒟.rl (o.succAbove k)).𝔐 g) (𝒟.bk s) x h t k)) k).symm⟩
 
 /-- The conditions on the side arguments. -/
 structure SideO (𝒟 : GData Sc d' Prim l w 𝒢) (sd : 𝒢 → ℕ → ℤ → ℝ → ℂ) : Prop where
@@ -779,7 +781,7 @@ theorem SideO.side {sd : 𝒢 → ℕ → ℤ → ℝ → ℂ} (HS : SideO 𝒟 
     have h6 : Measurable fun u : ℝ => sd g s (gi l w s x) (x + gs w s * u) :=
       (HS.ms g s _ hx).comp (measurable_const.add (measurable_const.mul measurable_id))
     refine (memLp_two_iff_integrable_sq_norm h6.aestronglyMeasurable).2 ?_
-    have h7 := (memLp_two_iff_integrable_sq_norm h5.1).1 h5
+    have h7 := (memLp_two_iff_integrable_sq_norm h5.aestronglyMeasurable).1 h5
     exact h7.comp_mul_left' hr.ne'
 
 /-- **The label tuples of three core roles satisfy `Lbl.Ok`.** -/
@@ -842,7 +844,7 @@ theorem fT_sum {Sc : Sched} {d' : ℕ} {Prim : Type*} {l w : ℝ} {k : ℕ} {�
     ∑ F ∈ fT 𝔐 Jm δ i x h, ∏ j, σ F j ≤ (N : ℝ) ^ k * Am ^ k := by
   have h1 : ∀ F ∈ fT 𝔐 Jm δ i x h, ∏ j, σ F j ≤ Am ^ k := by
     intro F hF
-    refine (prod_le_prod (fun j _ => h0 F j) fun j _ => hσ F hF j).trans (le_of_eq ?_)
+    refine (prod_le_prod₀ (fun j _ => h0 F j) fun j _ => hσ F hF j).trans (le_of_eq ?_)
     rw [prod_const, card_univ, Fintype.card_fin]
   have h2 : (fT 𝔐 Jm δ i x h).card ≤ N ^ k := fT_card hc
   refine (sum_le_sum h1).trans ?_
@@ -1044,7 +1046,8 @@ theorem cells_four : ∃ C Cres : ℝ, 0 < C ∧ 0 < Cres ∧ ∀ {Sc : Sched} {
             show (((𝒟.L4 E x h ty e b g).Tp s).card : ℝ) = _
             rw [q1, lblT_card]
           unfold prin
-          rw [q2]
+          beta_reduce
+          rw [← q2]
           ring
         have g4 : 4 * (cK L D * ∑ ty ∈ Fintype.piFinset fun _ : Fin 4 => tyS, ∑ e ∈ 𝓔, ∑ b ∈ 𝓑,
             prin 32 L (fun e b _ => ((fB (fun j => (𝒟.rl j).𝔐 g) 𝒟.Jm 𝒟.δ (𝒟.bk s) x
@@ -1080,7 +1083,7 @@ theorem cells_four : ∃ C Cres : ℝ, 0 < C ∧ 0 < Cres ∧ ∀ {Sc : Sched} {
         have q1 : ∀ j ∈ (univ : Finset (Fin 4)),
             ∑ m ∈ cL (fun j => (𝒟.rl j).𝔐 g) 𝒟.Jm 𝒟.δ (𝒟.bk s) x j, ‖𝒟.co g s x j m‖ ≤ Bβ := fun j _ =>
           (sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun _ _ _ => norm_nonneg _).trans (hβ g s x hAc j)
-        refine (prod_le_prod (fun j _ => sum_nonneg fun _ _ => norm_nonneg _) q1).trans (le_of_eq ?_)
+        refine (prod_le_prod₀ (fun j _ => sum_nonneg fun _ _ => norm_nonneg _) q1).trans (le_of_eq ?_)
         rw [prod_const, card_univ, Fintype.card_fin]
       have h5 : 0 ≤ 124 * D * (𝔅.e + 𝔅.e') + errF L D 𝔅.ε 𝒟.U * 𝔅.Cf ^ 5 := by
         have q1 : 0 ≤ errF L D 𝔅.ε 𝒟.U := by
@@ -1395,7 +1398,8 @@ theorem cells_three : ∃ C Cres : ℝ, 0 < C ∧ 0 < Cres ∧ ∀ {Sc : Sched} 
             show (((𝒟.L3 o sd I₀ E x h ty e b g).Tp s).card : ℝ) = _
             rw [q1, lblT3_card]
           unfold prin
-          rw [q2]
+          beta_reduce
+          rw [← q2]
           ring
         have g4 : 8 * (cE3 (A + 1) A D * ∑ ty ∈ Fintype.piFinset fun _ : Fin 3 => tyS, ∑ e ∈ 𝓔, ∑ b ∈ 𝓑,
             prin 32 (A + 1) (fun e b _ => ((fB3 (fun k => (𝒟.rl (o.succAbove k)).𝔐 g) (𝒟.gau g) o 𝒟.Jm 𝒟.δ (𝒟.bk s) x
@@ -1454,7 +1458,7 @@ theorem cells_three : ∃ C Cres : ℝ, 0 < C ∧ 0 < Cres ∧ ∀ {Sc : Sched} 
         have q1 : ∀ k ∈ (univ : Finset (Fin 3)), ∑ m ∈ cL (fun k => (𝒟.rl (o.succAbove k)).𝔐 g) 𝒟.Jm 𝒟.δ (𝒟.bk s) x k,
             ‖𝒟.co g s x (o.succAbove k) m‖ ≤ Bβ := fun k _ =>
           (sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun _ _ _ => norm_nonneg _).trans (hβ g s x hAc (o.succAbove k))
-        refine (prod_le_prod (fun k _ => sum_nonneg fun _ _ => norm_nonneg _) q1).trans (le_of_eq ?_)
+        refine (prod_le_prod₀ (fun k _ => sum_nonneg fun _ _ => norm_nonneg _) q1).trans (le_of_eq ?_)
         rw [prod_const, card_univ, Fintype.card_fin]
       have h5 := erB_nonneg (L₁ := A + 1) (A := A) hD H.ε0 H.U1 hee0 H.Cf1 hSb0
       have h6 : 2 * erE (A + 1) A D 𝔅.ε 𝒟.U (𝔅.e + 𝔅.e') 𝔅.Cf x (gs w s) (sd g s (gi l w s x)) *
@@ -1708,7 +1712,7 @@ theorem mkU_sz {birth : Fin d' → Set ℝ} {φ : ℝ → Fin d' → ℂ} {α : 
 
 theorem GData.Top.mono {hbk : BkOk Sc 𝒟.bk 𝒟.S 𝔅.nB} {Dm NT : ℕ} {E E' : Set ℝ} {Cp Cp' : ℝ} {j : Fin 4} {h : ℕ} {t : ℤ × ℤ}
     {e : ℤ} (H : 𝒟.Top 𝔅.nB hbk Dm E Cp NT j h t e) (hE : E ⊆ E') (hC : Cp ≤ Cp') : 𝒟.Top 𝔅.nB hbk Dm E' Cp' NT j h t e where
-  Dm := H.Dm
+  Dmb := H.Dmb
   C0 := H.C0.trans hC
   nt := H.nt
   cnt := fun y hy => (H.cnt y fun h => hy (hE h)).trans (div_le_div_of_nonneg_right hC (sq_nonneg _))
@@ -1749,12 +1753,12 @@ theorem top_role (H : 𝒟.Ok 𝔅 𝓑) (j : Fin 4) {Dm NT : ℕ} (hDm : ∀ s 
       exact mem_product.2 ⟨hh, mem_product.2 ⟨ht, he⟩⟩
     rw [h0] at h1
     exact absurd h1 (notMem_empty _)
-  have hmem : ∀ p : {p // p ∈ Θs}, p.1.1 ∈ Hs ∧ p.1.2.1 ∈ tyS ∧ p.1.2.2 ∈ EE := fun p => by
-    have h1 := p.2
+  have hmem' : ∀ z ∈ Θs, z.1 ∈ Hs ∧ z.2.1 ∈ tyS ∧ z.2.2 ∈ EE := fun z h1 => by
     rw [hΘs] at h1
     obtain ⟨q1, q2⟩ := mem_product.1 h1
     obtain ⟨q2, q3⟩ := mem_product.1 q2
     exact ⟨q1, q2, q3⟩
+  have hmem : ∀ p : {p // p ∈ Θs}, p.1.1 ∈ Hs ∧ p.1.2.1 ∈ tyS ∧ p.1.2.2 ∈ EE := fun p => hmem' p.1 p.2
   have hsm : ∀ G, (2 * 𝔅.Dc / ((𝒟.rl j).𝔐 G).Xi + 𝔅.δc) * (𝔅.N * 𝔅.W) ≤ 1 := by
     intro G
     refine le_trans (mul_le_mul_of_nonneg_left ?_ (H.ana j G).κ0) (H.sm j G)
@@ -2328,7 +2332,7 @@ theorem H_witness : p.D * 6 ^ p.J + p.D * (p.D * p.A₀ ^ (p.J + 1)) ≤ p.H := 
 /-! ### The gap factor and the block length -/
 
 /-- **The gap factor.** -/
-theorem T_facts : (∀ {I : Type*} [Fintype I], Fintype.card I ≤ p.dm → Tiny.sepC I p.H ≤ p.T) ∧ 1 ≤ p.T ∧ (p.D : ℝ) * p.Ξ < p.T ∧
+theorem T_facts : (∀ {I : Type} [Fintype I], Fintype.card I ≤ p.dm → Tiny.sepC I p.H ≤ p.T) ∧ 1 ≤ p.T ∧ (p.D : ℝ) * p.Ξ < p.T ∧
     p.T⁻¹ ≤ p.ε ∧ 8000 * p.U < p.T := by
   have hU := U1 (p := p)
   have hε := ε0 O

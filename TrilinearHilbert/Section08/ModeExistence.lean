@@ -35,6 +35,16 @@ open Finset MeasureTheory
 open Mask1 Modes MeanZero Components Freq
 open scoped Classical
 
+private theorem mem_im {α β : Type*} {d : DecidableEq β} {f : α → β} {s : Finset α} {b : β} :
+    b ∈ @Finset.image α β d f s ↔ ∃ a ∈ s, f a = b := Finset.mem_image
+
+private theorem mem_un {α : Type*} {d : DecidableEq α} {s t : Finset α} {a : α} :
+    a ∈ @Union.union _ (@Finset.instUnion α d) s t ↔ a ∈ s ∨ a ∈ t := Finset.mem_union
+
+private theorem mem_bi {α β : Type*} {d : DecidableEq β} {f : α → Finset β} {s : Finset α} {b : β} :
+    b ∈ @Finset.biUnion α β d s f ↔ ∃ a ∈ s, b ∈ f a := Finset.mem_biUnion
+
+
 noncomputable section
 
 /-! ### The synthesis identity with later first matches -/
@@ -97,7 +107,7 @@ structure LocIn (l w : ℝ) (𝒢 : Type*) where
   nA : ℕ
   θ : Fin nA → ℂ
   bm : Fin nA → 𝒢 → ℕ → ℤ → Finset (Fin d)
-  mk : Fin nA → ℕ → ℕ → ℤ → Finset (Fin d)
+  mkf : Fin nA → ℕ → ℕ → ℤ → Finset (Fin d)
   u : Fin nA → List (ℕ × Bool)
   F : LV d l w
   Use : 𝒢 → ℕ → ℤ → Prop
@@ -311,8 +321,7 @@ theorem fst_lab (m : Fin 𝔪.dd) : 𝔪.Fst (𝔪.adr m) := by
   by_contra h
   have h0 : (𝔪.ex (𝔪.lab m).1).n = 0 := H.nil _ h
   have h1 := (𝔪.lab m).2.isLt
-  rw [h0] at h1
-  exact Nat.not_lt_zero _ h1
+  exact Nat.not_lt_zero _ (lt_of_lt_of_eq h1 h0)
 
 /-- Membership in the lists on the path of `x`. -/
 theorem mem_iff (hw : 0 < w) {j : Fin 4} {g : 𝒢} {s : ℕ} {x : ℝ} {m : Fin 𝔪.dd} :
@@ -406,6 +415,7 @@ theorem av_card (j : Fin 4) (g : 𝒢) {x : ℝ} (hx : x ∈ Ro l w) (s : ℕ) :
   exact h1.trans (Nat.mul_le_mul_right Df (H.crd j g x hx s))
 
 include H in
+
 /-- **The catalogue satisfies all conditions `Cat.Ok`** (Lemma 8.1, equation (21)). -/
 theorem cat_ok (j : Fin 4) (g : 𝒢) : (𝔪.cat H.w0 j g).Ok p (𝔪.gau g).ϑ where
   dim := fun q => H.dim q g
@@ -445,9 +455,9 @@ theorem cat_ok (j : Fin 4) (g : 𝒢) : (𝔪.cat H.w0 j g).Ok p (𝔪.gau g).ϑ
       have h3 : (A.card : ℝ) ≤ (Dm : ℝ) := Nat.cast_le.2 h2
       exact h3.trans H.cM
     refine key _ fun q hq => ?_
-    obtain ⟨m, hm, e⟩ := mem_image.1 hq
+    obtain ⟨m, hm, e⟩ := mem_im.1 hq
     obtain ⟨r1, r2, r3, r4⟩ := (mem_av H.w0).1 hm
-    refine mem_image.2 ⟨𝔪.own j (𝔪.adr m).1, own_mt H r1 r2 r3 r4, ?_⟩
+    refine mem_im.2 ⟨𝔪.own j (𝔪.adr m).1, own_mt H r1 r2 r3 r4, ?_⟩
     exact (own_eq (𝔪 := 𝔪) (show (𝔪.adr m).1.1 = j from r1)).symm.trans e
 
 end Facts
@@ -713,14 +723,14 @@ theorem uc_eq (hw : 0 < w) {K i : ℕ} {c : ℤ} {x : ℝ} (hx : gi l w ((stdS K
 variable (𝔪) in
 /-- The frozen output of the role `j` for the group `g` in the block `i`. -/
 def out (K : ℕ) (j : Fin 4) (g : 𝒢) (i : ℕ) : LV (𝔪.loc j).d l w :=
-  Zfr (𝔪.loc j).hΦ (𝔪.loc j).θ (𝔪.loc j).bm (𝔪.loc j).mk (𝔪.loc j).u (𝔪.loc j).F g ((stdS K).ub i)
+  Zfr (𝔪.loc j).hΦ (𝔪.loc j).θ (𝔪.loc j).bm (𝔪.loc j).mkf (𝔪.loc j).u (𝔪.loc j).F g ((stdS K).ub i)
 
 variable (𝔪) in
 theorem beta_ex (hw : 0 < w) (K : ℕ) (j : Fin 4) (g : 𝒢) (i : ℕ) (c : ℤ) : ∃ β : Fin (𝔪.loc j).d → ℂ,
     (∀ k, k ∉ pads (𝔪.loc j).bm g ((stdS K).ub i) (uc l w K i c) → β k = 0) ∧
       RR (cS_meas l w ((stdS K).vb i) c) (out 𝔪 K j g i) =
         cu (𝔪.loc j).hΦ ((stdS K).vb i) c (pads (𝔪.loc j).bm g ((stdS K).ub i) (uc l w K i c)) β :=
-  zfr_cell hw (𝔪.loc j).hΦ (𝔪.loc j).θ (𝔪.loc j).bm (𝔪.loc j).mk (𝔪.loc j).u (𝔪.loc j).F g
+  zfr_cell hw (𝔪.loc j).hΦ (𝔪.loc j).θ (𝔪.loc j).bm (𝔪.loc j).mkf (𝔪.loc j).u (𝔪.loc j).F g
     (n := (stdS K).ub i) (h := (stdS K).vb i) (c₀ := uc l w K i c) (c := c) fun _ _ hx => uc_eq hw hx
 
 variable (𝔪) in
@@ -790,7 +800,7 @@ def lift (j : Fin 4) : LiftIn 𝔪.dd l w 𝒢 where
   nA := (𝔪.loc j).nA
   θ := (𝔪.loc j).θ
   bm := (𝔪.loc j).bm
-  mk := (𝔪.loc j).mk
+  mkf := (𝔪.loc j).mkf
   u := (𝔪.loc j).u
   F := (𝔪.loc j).F
   Use := (𝔪.loc j).Use
@@ -804,7 +814,7 @@ structure Loc (hw : 0 < w) (p : Inp) (nB : ℕ) (S : Finset ℕ) (Ac : 𝒢 → 
   fam : ∀ a G, Fam l w b.D ((𝔪.loc j).bm a G) (𝔪.loc j).birthΦ (𝔪.loc j).φΦ (𝔪.loc j).αΦ
   sepd : ∃ (Sep : ℕ → Fin (𝔪.loc j).d → Fin (𝔪.loc j).d → Prop) (BΦ W' τ Dm : ℝ), ∀ a,
     Sepd l w (𝔪.loc j).birthΦ (𝔪.loc j).φΦ (𝔪.loc j).αΦ ((𝔪.loc j).bm a) (𝔪.loc j).Use Sep BΦ W' τ Dm
-  msk : ∀ a i, Fam l w b.D ((𝔪.loc j).mk a i) (𝔪.loc j).birthΦ (𝔪.loc j).φΦ (𝔪.loc j).αΦ
+  msk : ∀ a i, Fam l w b.D ((𝔪.loc j).mkf a i) (𝔪.loc j).birthΦ (𝔪.loc j).φΦ (𝔪.loc j).αΦ
   len : ∀ a, ((𝔪.loc j).u a).length ≤ b.m
   th : ∑ a, ‖(𝔪.loc j).θ a‖ ≤ b.Θ
   nF : ‖(𝔪.loc j).F‖ ^ 2 ≤ b.Φ * w
@@ -1670,7 +1680,7 @@ theorem damp_eval {ι : Type*} [Fintype ι] (e : ℂ) (A : Atom ι) (y : ℝ) : 
   rw [tsum_congr h1, tsum_mul_left]
   ring
 
-theorem damp_tag {ι : Type*} [Fintype ι] {i : Fin 4} {v : Tag ι} (e : ℂ) {A : Atom ι} (h : OfTag i v A) : OfTag i v (damp e A) :=
+theorem damp_tag {ι : Type} [Fintype ι] {i : Fin 4} {v : Tag ι} (e : ℂ) {A : Atom ι} (h : OfTag i v A) : OfTag i v (damp e A) :=
   ⟨h.θ, h.C, h.lam⟩
 
 /-! ### Inherited properties of words -/
@@ -1828,7 +1838,7 @@ def vts (T : TreeP) (N : ℕ) : Finset TagT := (wrds N).biUnion fun u => (T.vl u
 abbrev Gz (T : TreeP) (H N b' c : ℕ) : Type := Gc b' c × {v : Vy (3 * H) // v.1 ∈ vts T N}
 
 instance ctFin (T : TreeP) (H N : ℕ) : Fintype {v : Vy (3 * H) // v.1 ∈ vts T N} :=
-  Fintype.ofInjective (fun v => (⟨v.1.1, v.2⟩ : {q // q ∈ vts T N})) fun _ _ h => Subtype.ext (Subtype.ext (congrArg Subtype.val h))
+  Fintype.ofInjective (fun v => (⟨v.1.1, v.2⟩ : {q // q ∈ vts T N})) fun _ _ h => Subtype.ext (Subtype.ext (congrArg (fun q : {q // q ∈ vts T N} => q.1) h))
 
 /-- The property of the cells of a refined group. -/
 abbrev Czg {T : TreeP} {H N b' c : ℕ} (G : Gz T H N b' c) : List Bool → Prop := Cz T G.1.1.2.z G.2.1.1
@@ -1890,8 +1900,8 @@ theorem gz_sepd {d N b' c : ℕ} (hr : 0 < r) {birth : Fin d → Set ℝ} {φ : 
     · intro p hp p' hp' e
       obtain ⟨k, _, hi⟩ := (mem_filter.1 (mem_coe.1 hp)).2
       obtain ⟨k', _, hi'⟩ := (mem_filter.1 (mem_coe.1 hp')).2
-      have e1 : p.1.1 = p'.1.1 := congrArg Prod.fst e
-      have e2 : p.2 = p'.2 := congrArg Prod.snd e
+      have e1 : p.1.1 = p'.1.1 := (Prod.ext_iff.1 e).1
+      have e2 : p.2 = p'.2 := (Prod.ext_iff.1 e).2
       have p1 : Cz T p.1.1.1.2.z p.1.2.1.1 (pw a r N y') := prop_end (cz_step _ _) hr N k hy (mem_gat.1 hi).1
       have p2 : Cz T p'.1.1.1.2.z p'.1.2.1.1 (pw a r N y') := prop_end (cz_step _ _) hr N k' hy (mem_gat.1 hi').1
       rw [← e1] at p2
@@ -1936,7 +1946,7 @@ def locG (Gr : Grow (BCol.dat B T x y a r W z Act P) cat (cB 5 H)) (N b' c : ℕ
   nA := nA
   θ := θ
   bm := fun α G => gat (Czg G) N (msk (BCol.dat B T x y a r W z Act P) cat N i (.ball G.1.1 jl) (pad (ps α) 0))
-  mk := mk
+  mkf := mk
   u := u
   F := F
   Use := fun G => CrtZ (BCol.dat B T x y a r W z Act P) G
@@ -2029,15 +2039,14 @@ theorem srcG_ok (Gr : Grow (BCol.dat B T x y a r W z Act P) cat (cB 5 H)) {N b' 
     have h0 : (0 : ℝ) < max Z 1 := lt_of_lt_of_le one_pos h1
     have h2 : 1 / max Z 1 ≤ wG (BCol.dat B T x y a r W z Act P) cat N (Fin.cast (hd j) i) := nw_ge Gr ((div_le_one h0).2 h1) (fun k => dat_eps le_rfl k) _
     show 0 < (lc j).αΦ i
-    rw [hα]
-    exact lt_of_lt_of_le (div_pos one_pos h0) h2
+    exact lt_of_lt_of_le (lt_of_lt_of_le (div_pos one_pos h0) h2) (le_of_eq (hα j i).symm)
   αi := by
     intro j i
     have h1 : (1 : ℝ) ≤ max Z 1 := le_max_right _ _
     have h0 : (0 : ℝ) < max Z 1 := lt_of_lt_of_le one_pos h1
     have h2 : 1 / max Z 1 ≤ wG (BCol.dat B T x y a r W z Act P) cat N (Fin.cast (hd j) i) := nw_ge Gr ((div_le_one h0).2 h1) (fun k => dat_eps le_rfl k) _
     show 1 / (lc j).αΦ i ≤ qp c₀ y₀
-    rw [hα]
+    refine le_trans (le_of_eq (congrArg (fun t => 1 / t) (hα j i))) ?_
     refine le_trans ?_ b4
     have h3 := one_div_le_one_div_of_le (div_pos one_pos h0) h2
     rwa [one_div_one_div] at h3
@@ -2058,8 +2067,7 @@ theorem srcG_ok (Gr : Grow (BCol.dat B T x y a r W z Act P) cat (cB 5 H)) {N b' 
   crd := by
     intro j G x' hx s
     show ((mtG B x y a r W z Act P cat N b' c j (jl j) G s (gi a r s x')).map _).card ≤ Dp
-    rw [card_map]
-    refine le_trans (card_le_card fun i hi => ?_) (born_card Gr N hDp (x := x'))
+    refine le_trans (le_of_eq (card_map _)) (le_trans (card_le_card fun i hi => ?_) (born_card Gr N hDp (x := x')))
     exact mem_filter.2 ⟨mem_univ i, msk_born Gr N j _ _ s _ i (mem_gat.1 hi).2 x' hx rfl⟩
   clo := by
     intro j G n m k hk

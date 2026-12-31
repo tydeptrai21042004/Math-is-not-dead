@@ -231,8 +231,8 @@ theorem lpt_root {l w : ℝ} (hw : 0 < w) {h : ℕ} {c : ℕ} (hc : c < 2 ^ h) :
     exact mul_div_cancel₀ w (by positivity)
   have h2 : (c : ℝ) < 2 ^ h := by exact_mod_cast hc
   have h3 : (c : ℝ) * gs w h < w := by
-    rw [← h1]
-    exact mul_lt_mul_of_pos_right h2 h0
+    calc (c : ℝ) * gs w h < 2 ^ h * gs w h := mul_lt_mul_of_pos_right h2 h0
+      _ = w := h1
   have h4 : (0 : ℝ) ≤ (c : ℝ) * gs w h := mul_nonneg (Nat.cast_nonneg c) h0.le
   unfold lpt
   rw [Int.cast_natCast]
@@ -726,7 +726,7 @@ theorem pair_sep (H : MAna 𝔐 birth φ α nB N W Dc δc) {i j : ℕ} (hij : i 
   -- the two atoms
   have e1 : ∫ x in Set.Ico u (u + g), conj (φ x m) * φ x m' = ∫ x in Set.Ico u (u + g),
       conj (atom ζ χ (𝔐.slope m) (𝔐.offset m) x) * atom ζ χ (𝔐.slope m') (𝔐.offset m') x :=
-    integral_congr_ae (ae_of_all _ fun y => by rw [hat x₀ hx j hj m hmj y, hat x₀ hx j hj m' hmj' y])
+    integral_congr_ae (ae_of_all _ fun y => by beta_reduce; rw [hat x₀ hx j hj m hmj y, hat x₀ hx j hj m' hmj' y])
   have hna : ¬ (𝔐.fd x₀).Adj j 0 (𝔐.Xi / g) m' m := fun h3 =>
     hsep x₀ hx h1 h2 m hm m' hm' (by
       have h4 := adj_symm h3
@@ -805,7 +805,7 @@ theorem rows_of (H : MAna 𝔐 birth φ α nB N W Dc δc) (p : Evt 𝔐 Ret Jm �
     have h1 : ∑ e ∈ (univ : Finset {e // p e}).filter (fun e => gi l w (Sc.vb e.1.blk) x = e.1.cel), e.1.com.card =
         ∑ e ∈ ((univ : Finset {e // p e}).filter (fun e => gi l w (Sc.vb e.1.blk) x = e.1.cel)).image Subtype.val,
           e.com.card :=
-      (sum_image fun e _ e' _ h => Subtype.ext h).symm
+      by rw [sum_image fun e _ e' _ h => Subtype.ext h]
     show ∑ e ∈ (univ : Finset {e // p e}).filter (fun e => gi l w (Sc.vb e.1.blk) x = e.1.cel), e.1.com.card ≤ N
     rw [h1]
     refine evt_card H hx _ (fun e he => ?_) fun e he e' he' hne => ?_
@@ -872,6 +872,10 @@ theorem evt_count (HA : MAna 𝔐 birth φ α nB N W Dc δc) {x : ℝ} (hx : x �
 
 variable {hΨ : ∀ i, MemLp (birthColumn birth φ α i) 2 ((volume : Measure ℝ).restrict (Ro l w))}
 
+private theorem filter_congr_dec {α : Type*} {s : Finset α} {p q : α → Prop} {dp : DecidablePred p} {dq : DecidablePred q}
+    (h : ∀ x ∈ s, p x ↔ q x) : @Finset.filter α p dp s = @Finset.filter α q dq s := Finset.filter_congr h
+
+set_option maxHeartbeats 2000000 in
 include H hC in
 /-- **The Bessel bound of all event rows of one group.** -/
 theorem one_group (HA : MAna 𝔐 birth φ α nB N W Dc δc) (F : LV d' l w) :
@@ -879,12 +883,17 @@ theorem one_group (HA : MAna 𝔐 birth φ α nB N W Dc δc) (F : LV d' l w) :
   have h1 : ∀ g : Fin 10 × Fin (C + 1), ∑ e ∈ (univ : Finset (Evt 𝔐 Ret Jm δ nB)).filter (fun e => col H hC e = g),
       ‖rP hΨ (Sc.vb e.blk) e.cel e.com F‖ ^ 2 ≤ 2 * ‖F‖ ^ 2 := by
     intro g
-    have h2 := lemma_8_7 (hΦ := hΨ) (rows_of HA (fun e : Evt 𝔐 Ret Jm δ nB => col H hC e = g)
-      fun e e' he he' hne hb x hx h3 h4 m hm m' hm' => col_sep H hC g e e' he he' hne hb x hx h3 h4 m hm m' hm') F
-    refine le_trans (le_of_eq ?_) h2
-    exact sum_subtype _ (fun e => by
-      rw [mem_filter]
-      exact ⟨fun h => h.2, fun h => ⟨mem_univ e, h⟩⟩) fun e => ‖rP hΨ (Sc.vb e.blk) e.cel e.com F‖ ^ 2
+    have h2 := fun (p : Evt 𝔐 Ret Jm δ nB → Prop) hp => lemma_8_7 (hΦ := hΨ) (rows_of HA p hp) F
+    have h3 := h2 (fun e : Evt 𝔐 Ret Jm δ nB => col H hC e = g)
+      fun e e' he he' hne hb x hx h3 h4 m hm m' hm' => col_sep H hC g e e' he he' hne hb x hx h3 h4 m hm m' hm'
+    have gs : ∀ (f : Evt 𝔐 Ret Jm δ nB → ℝ) (p : Evt 𝔐 Ret Jm δ nB → Prop),
+        ∑ e ∈ (univ : Finset (Evt 𝔐 Ret Jm δ nB)).filter p, f e = ∑ e : {e // p e}, f e.1 := fun f p =>
+      sum_subtype _ (fun e => by
+        rw [mem_filter]
+        exact ⟨fun h => h.2, fun h => ⟨mem_univ e, h⟩⟩) f
+    refine le_trans (le_of_eq ?_) h3
+    refine Eq.trans ?_ (gs (fun e => ‖rP hΨ (Sc.vb e.blk) e.cel e.com F‖ ^ 2) (fun e => col H hC e = g))
+    exact Finset.sum_congr (filter_congr_dec fun _ _ => Iff.rfl) fun _ _ => rfl
   have h5 : ∑ g : Fin 10 × Fin (C + 1), ∑ e ∈ (univ : Finset (Evt 𝔐 Ret Jm δ nB)).filter (fun e => col H hC e = g),
       ‖rP hΨ (Sc.vb e.blk) e.cel e.com F‖ ^ 2 = ∑ e : Evt 𝔐 Ret Jm δ nB, ‖rP hΨ (Sc.vb e.blk) e.cel e.com F‖ ^ 2 :=
     sum_fiberwise_of_maps_to (fun e _ => mem_univ (col H hC e)) _
@@ -1040,9 +1049,10 @@ theorem vs_events {b : ℕ} (hb : b < nB) (β : ℕ → ℤ → Fin d' → ℂ) 
 theorem vs_orth (H : MAna 𝔐 birth φ α nB N W Dc δc) {b : ℕ} (hb : b < nB) (β : ℕ → ℤ → Fin d' → ℂ) :
     ‖Vs 𝔐 Ret Jm δ hΨ β b‖ ^ 2 ≤ 2 * ∑ e ∈ (univ : Finset (Evt 𝔐 Ret Jm δ nB)).filter (fun e => e.blk = b),
       ‖cu hΨ (Sc.vb e.blk) e.cel e.com (β e.blk e.cel)‖ ^ 2 := by
-  have h1 := rows_syn (hΦ := hΨ) (rows_of H (fun e : Evt 𝔐 Ret Jm δ nB => e.blk = b)
-    fun e e' he he' hne _ x _ h3 h4 m hm m' hm' => sep_same hne (he.trans he'.symm) h3 h4 hm hm')
+  have h1 := fun (p : Evt 𝔐 Ret Jm δ nB → Prop) hp => rows_syn (hΦ := hΨ) (rows_of H p hp)
     fun e => β e.1.blk e.1.cel
+  have h1 := h1 (fun e : Evt 𝔐 Ret Jm δ nB => e.blk = b)
+    fun e e' he he' hne _ x _ h3 h4 m hm m' hm' => sep_same hne (he.trans he'.symm) h3 h4 hm hm'
   have hmem : ∀ e : Evt 𝔐 Ret Jm δ nB,
       e ∈ (univ : Finset (Evt 𝔐 Ret Jm δ nB)).filter (fun e => e.blk = b) ↔ e.blk = b := fun e => by
     rw [mem_filter]
@@ -1056,7 +1066,7 @@ theorem vs_orth (H : MAna 𝔐 birth φ α nB N W Dc δc) {b : ℕ} (hb : b < nB
         ‖cu hΨ (Sc.vb e.1.blk) e.1.cel e.1.com (β e.1.blk e.1.cel)‖ ^ 2 :=
     sum_subtype _ hmem fun e => ‖cu hΨ (Sc.vb e.blk) e.cel e.com (β e.blk e.cel)‖ ^ 2
   rw [vs_events hb β, e1, e2]
-  exact h1
+  convert h1
 
 /-- **The exact subtotal of an event and its projection.** -/
 theorem event_err (H : MAna 𝔐 birth φ α nB N W Dc δc) (e : Evt 𝔐 Ret Jm δ nB) {β : Fin d' → ℂ} {Bβ : ℝ}

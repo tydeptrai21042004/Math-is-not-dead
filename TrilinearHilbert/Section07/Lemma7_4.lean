@@ -288,7 +288,7 @@ variable {P : ℕ → 𝓕 → X →L[ℂ] X}
 theorem jump_word (hP : Nest P) {κ : Type*} [Fintype κ] {r t : κ → ℕ} {N : ℕ} (hrt : ∀ k, r k ≤ t k)
     (ht : ∀ k, t k ≤ N) (hov : Ov r t 1) (b : ℕ) (w : List (𝓕 × Bool)) (x : X) :
     ∑ k, ‖act (P (b + t k)) w x - act (P (b + r k)) w x‖ ^ 2 ≤ (jw N w.length * ‖x‖) ^ 2 := by
-  obtain ⟨P', hP'd⟩ : ∃ P' : ℕ → 𝓕 → X →L[ℂ] X, P' = fun n => P (b + n) := ⟨_, rfl⟩
+  obtain ⟨P', hP'd⟩ : ∃ P' : ℕ → 𝓕 → X →L[ℂ] X, P' = fun (n : ℕ) => P (b + n) := ⟨_, rfl⟩
   have hP' : Nest P' := by
     rw [hP'd]
     exact ⟨fun n f u v => hP.sym (b + n) f u v, fun n f x => hP.idem (b + n) f x,
@@ -676,9 +676,9 @@ theorem stacks_fixed {T : ι → 𝒢 → ℕ → LV d l w →L[ℂ] LV d l w} {
       (T i G (b β + pr K ℓ (qs ℓ (s - b β))) (V G β) - T i G (b β + pl K ℓ (qs ℓ (s - b β))) (V G β))
     rw [← hn]
     have h1 := prefix_sum (fun n => T i G (b β + n) (V G β)) (hnK.trans_le hL)
-    have h2 : T i G (b β + n) (V G β) = T i G (b β + 0) (V G β) + ∑ ℓ ∈ range L, be ℓ n •
+    have h2 : T i G (b β + n) (V G β) = T i G (b β) (V G β) + ∑ ℓ ∈ range L, be ℓ n •
         (T i G (b β + hi ℓ (qs ℓ n)) (V G β) - T i G (b β + lo ℓ (qs ℓ n)) (V G β)) := h1
-    rw [if_pos rfl, one_smul, hsn, h2, Nat.add_zero, sum_range fun ℓ => be ℓ n •
+    rw [if_pos rfl, one_smul, hsn, h2, sum_range fun ℓ => be ℓ n •
       (T i G (b β + hi ℓ (qs ℓ n)) (V G β) - T i G (b β + lo ℓ (qs ℓ n)) (V G β))]
     refine congrArg _ (sum_congr rfl fun ℓ _ => ?_)
     by_cases h : be ℓ n = 0
@@ -906,9 +906,9 @@ theorem ro_split (hT : Lt T Θ J K)
   -- the inner prefix decomposition
   have h2 : Z G r - Z G u₀ = ∑ ℓ' ∈ range L', be ℓ' n • (Z G (u₀ + hi ℓ' (qs ℓ' n)) - Z G (u₀ + lo ℓ' (qs ℓ' n))) := by
     have h3 := prefix_sum (fun n => Z G (u₀ + n)) (hnN.trans_le hL')
-    have h4 : Z G (u₀ + n) = Z G (u₀ + 0) + ∑ ℓ' ∈ range L', be ℓ' n •
+    have h4 : Z G (u₀ + n) = Z G (u₀) + ∑ ℓ' ∈ range L', be ℓ' n •
         (Z G (u₀ + hi ℓ' (qs ℓ' n)) - Z G (u₀ + lo ℓ' (qs ℓ' n))) := h3
-    rw [hrn, Nat.add_zero] at h4
+    rw [hrn] at h4
     rw [h4, add_sub_cancel_left]
   -- the second term
   have h5 : ∀ ℓ', Cu d l w s {m} (ro2 Use Z T G b₀ u₀ K N ℓ ℓ' q) = Cu d l w s {m} (be ℓ' n •
@@ -1025,12 +1025,12 @@ theorem stacks_rolling (hT : ∀ i G, Lt (T i G) Θ J K) (hZ : VarB Use Z C) (hM
         ∑ ℓ : Fin L, be ℓ n • (ro1 Use Z (T i G) G (b β) K ℓ (qs ℓ n) +
           ∑ ℓ' : Fin L', ro2 Use Z (T i G) G (b β) (u β) K N ℓ ℓ' (qs ℓ n))) := by
       have h1 := prefix_sum (fun n => T i G (b β + n) (Z G (b β + n) - Z G (u β))) (hnK.trans_le hL)
-      have h2 : T i G (b β + n) (Z G (b β + n) - Z G (u β)) = T i G (b β + 0) (Z G (b β + 0) - Z G (u β)) +
+      have h2 : T i G (b β + n) (Z G (b β + n) - Z G (u β)) = T i G (b β) (Z G (b β) - Z G (u β)) +
           ∑ ℓ ∈ range L, be ℓ n • (T i G (b β + hi ℓ (qs ℓ n)) (Z G (b β + hi ℓ (qs ℓ n)) - Z G (u β)) -
             T i G (b β + lo ℓ (qs ℓ n)) (Z G (b β + lo ℓ (qs ℓ n)) - Z G (u β))) := h1
       have h3 : Cu d l w s {m} (ro0 Use Z (T i G) G (b β) (u β)) =
           Cu d l w s {m} (T i G (b β) (Z G (b β) - Z G (u β))) := hin (b β) hs _
-      rw [hsn, Nat.add_zero] at h2
+      rw [hsn] at h2
       rw [h2, map_add, map_add, h3, map_sum, map_sum]
       refine congrArg _ ?_
       rw [sum_range fun ℓ => Cu d l w s {m} (be ℓ n • (T i G (b β + hi ℓ (qs ℓ n)) (Z G (b β + hi ℓ (qs ℓ n)) -

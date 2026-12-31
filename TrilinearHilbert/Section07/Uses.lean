@@ -72,7 +72,7 @@ section Resc
 variable {r : ℝ}
 
 theorem aff_qmp (hr : r ≠ 0) (a : ℝ) :
-    Measure.QuasiMeasurePreserving (fun t : ℝ => a + r * t) (volume : Measure ℝ) (volume : Measure ℝ) := by
+    MeasureTheory.QuasiMeasurePreserving (fun t : ℝ => a + r * t) (volume : Measure ℝ) (volume : Measure ℝ) := by
   have h1 : Measure.QuasiMeasurePreserving (fun t : ℝ => r * t) (volume : Measure ℝ) (volume : Measure ℝ) :=
     ⟨measurable_const_mul r, by
       rw [Real.map_volume_mul_left hr]
@@ -1106,6 +1106,7 @@ theorem born_card (H : Grow S cat B₀) (N : ℕ) {Dp : ℕ} (hD : ∀ u, (S.I u
         rw [hu]
         exact (mem_filter.1 (mem_coe.1 hi)).2.2
       refine mem_coe.2 ?_
+      show co (gn S cat N i) ∈ _
       rcases hg : gn S cat N i with k | q
       · rw [hg] at h2
         exact mem_union_left _ (mem_image.2 ⟨k, h2, rfl⟩)
@@ -1981,8 +1982,8 @@ theorem fit_glob (hg : 1 ≤ g) {cat : List Bool → List (Lab (Subtype.val : Vy
   · -- the combination lies in the span
     refine bv_mem c fun q hq => ?_
     obtain ⟨q1, q2⟩ := (hL q).1 hq
-    by_cases h : Nonempty (Dec g H Z (s, q).1 (s, q).2.2)
-    · obtain ⟨k, hk⟩ : ∃ k : Ky g H Z, k = ⟨(s, q), h⟩ := ⟨_, rfl⟩
+    by_cases hne : Nonempty (Dec g H Z (s, q).1 (s, q).2.2)
+    · obtain ⟨k, hk⟩ : ∃ k : Ky g H Z, k = ⟨(s, q), hne⟩ := ⟨_, rfl⟩
       have hk1 : k.1 = (s, q) := by rw [hk]
       have e : cv g H Z (ca a r (wd h m)) (cr r (wd h m)) k.1 = (kd k).s •
           colv (cls (nrm (ca a r (wd h m)) (cr r (wd h m)) (kd k).A.eval)) (kd k).s⁻¹ (Sum.inl k) := dif_pos k.2
@@ -1995,7 +1996,7 @@ theorem fit_glob (hg : 1 ≤ g) {cat : List Bool → List (Lab (Subtype.val : Vy
         exact ⟨rfl, q2⟩
       rw [← hk1, e]
       exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨k, hI, hA, rfl⟩)
-    · have e : cv g H Z (ca a r (wd h m)) (cr r (wd h m)) (s, q) = 0 := dif_neg h
+    · have e : cv g H Z (ca a r (wd h m)) (cr r (wd h m)) (s, q) = 0 := dif_neg hne
       rw [e]
       exact Submodule.zero_mem _
   · -- the residual is orthogonal to the columns
@@ -2143,7 +2144,7 @@ theorem attz_glob (hs : SegSet c0 C0 qe 5 K N₁ ((K : ℝ) ^ m₀) η L V S₀ 
     have e : rtA Gr N s (rl p i) (f i) (fun u => arg (cellLeft L V) (L.scale V.1) f G M M' L₂ L₃ K p i (u ++ wo L V Q)) h =
         emb (gd (attD m₀ K P d1 Hed Kd hd L V Q S w σ f G (seg_prt hs.data) hs.data.inh' p X₁ X₂ 𝒟) cat N) hgl :=
       (if_pos hp).trans (emt_eq hgl)
-    have h1 := glu_cls hr (fun u => arg (cellLeft L V) (L.scale V.1) f G M M' L₂ L₃ K p i (u ++ wo L V Q)) (wd h m)
+    have h1 := glu_cls (a := cellLeft L Q) hr (fun u => arg (cellLeft L V) (L.scale V.1) f G M M' L₂ L₃ K p i (u ++ wo L V Q)) (wd h m)
     have h2 := UG_emb (S := attD m₀ K P d1 Hed Kd hd L V Q S w σ f G (seg_prt hs.data) hs.data.inh' p X₁ X₂ 𝒟) (cat := cat) Gr.hr N hm hgl
     rw [wd_length] at h1
     rw [if_pos hp, e]
@@ -2157,8 +2158,8 @@ theorem attz_glob (hs : SegSet c0 C0 qe 5 K N₁ ((K : ℝ) ^ m₀) η L V S₀ 
   · -- a basic argument
     have hf := inp_mem hs hQ i
     have e : rtA Gr N s (rl p i) (f i) (fun u => arg (cellLeft L V) (L.scale V.1) f G M M' L₂ L₃ K p i (u ++ wo L V Q)) h =
-        PP (hG Gr N) (mba _ cat N (Abs s False)) h (emb _ hf) - PP (hG Gr N) (mba _ cat N (Abs s True)) h (emb _ hf) :=
-      (if_neg hp).trans (congrArg (fun F => PP (hG Gr N) (mba _ cat N (Abs s False)) h F - PP (hG Gr N) (mba _ cat N (Abs s True)) h F)
+        PP (TrilinearHilbert.Manuscript.Sec7.hG Gr N) (mba _ cat N (Abs s False)) h (emb _ hf) - PP (TrilinearHilbert.Manuscript.Sec7.hG Gr N) (mba _ cat N (Abs s True)) h (emb _ hf) :=
+      (if_neg hp).trans (congrArg (fun F => PP (TrilinearHilbert.Manuscript.Sec7.hG Gr N) (mba _ cat N (Abs s False)) h F - PP (TrilinearHilbert.Manuscript.Sec7.hG Gr N) (mba _ cat N (Abs s True)) h F)
         (emt_eq hf))
     rw [if_neg hp, e, UG_sub]
     -- the two lists
@@ -2529,6 +2530,15 @@ def lvx : GN (Ky g H Z) (Subtype.val : Vy (3 * H) → TagT) → Vy (3 * H)
   | .inl k => ⟨Sec6.kt k, (kd k).btag⟩
   | .inr q => q.2.vtx
 
+private theorem mem_im {α β : Type*} {d : DecidableEq β} {f : α → β} {s : Finset α} {b : β} :
+    b ∈ @Finset.image α β d f s ↔ ∃ a ∈ s, f a = b := Finset.mem_image
+
+private theorem mem_un {α : Type*} {d : DecidableEq α} {s t : Finset α} {a : α} :
+    a ∈ @Union.union _ (@Finset.instUnion α d) s t ↔ a ∈ s ∨ a ∈ t := Finset.mem_union
+
+private theorem mem_bi {α β : Type*} {d : DecidableEq β} {f : α → Finset β} {s : Finset α} {b : β} :
+    b ∈ @Finset.biUnion α β d s f ↔ ∃ a ∈ s, b ∈ f a := Finset.mem_biUnion
+
 /-- **The function of a permanent label is a source of its slot and tag**, up to a factor of modulus at most one. -/
 theorem lab_src (hR : ∀ u, ∀ c ∈ cat u, IsRes c.res) (N : ℕ) (i : Fin (gd (B.dat T x y a r W z Act P) cat N)) :
     ∃ (e : ℂ) (F : ℝ → ℂ), ‖e‖ ≤ 1 ∧ Src g (3 * H) (lvx (gn (B.dat T x y a r W z Act P) cat N i)).1.2
@@ -2547,12 +2557,12 @@ theorem lab_src (hR : ∀ u, ∀ c ∈ cat u, IsRes c.res) (N : ℕ) (i : Fin (g
         | done
         | rfl
   · rw [hg] at hmem
-    obtain ⟨u, _, hu⟩ := mem_biUnion.1 hmem
+    obtain ⟨u, _, hu⟩ := mem_bi.1 hmem
     have hq : q.2 ∈ cat u := by
-      rcases mem_union.1 hu with h | h
-      · obtain ⟨k, _, h1⟩ := mem_image.1 h
+      rcases mem_un.1 hu with h | h
+      · obtain ⟨k, _, h1⟩ := mem_im.1 h
         exact absurd h1 Sum.inl_ne_inr
-      · obtain ⟨q', h1, h2⟩ := mem_image.1 h
+      · obtain ⟨q', h1, h2⟩ := mem_im.1 h
         have e : q' = q := Sum.inr_injective h2
         rw [← e]
         exact List.mem_toFinset.1 (mem_product.1 h1).2
@@ -3856,7 +3866,7 @@ theorem cut_ppn {k : ℕ} (hk : k ≤ P) (x : X) : cut T P (k + 1) x = ppn T P k
 theorem band_energy (hP : 0 < P) (hs : ∀ p u v, inner ℂ (T p u) v = inner ℂ u (T p v)) (hi : ∀ p x, T p (T p x) = T p x)
     (hm : ∀ a b, a ≤ b → b < P → ∀ x, T a (T b x) = T a x) (x : X) : ∑ i ∈ range (P + 1), ‖band T P i x‖ ^ 2 = ‖x‖ ^ 2 := by
   have hN := ppn_nest hs hi hm
-  obtain ⟨E, hE⟩ : ∃ E : ℕ → ℝ, E = fun k => ‖ppn T P k () x‖ ^ 2 := ⟨_, rfl⟩
+  obtain ⟨E, hE⟩ : ∃ E : ℕ → ℝ, E = fun (k : ℕ) => ‖ppn T P k () x‖ ^ 2 := ⟨_, rfl⟩
   have h0 : ‖band T P 0 x‖ ^ 2 = E 0 := by
     have e : band T P 0 x = ppn T P 0 () x := by
       show cut T P (0 + 1) x - cut T P 0 x = _
@@ -4068,7 +4078,7 @@ theorem stp_mem (rk : 𝓛₀ → ℕ) {a a' : List 𝓛₀} {m : ℕ} : ∀ (n 
   | _ + 1, [], [], h', _, _, hm => ⟨fun x hx => absurd hx List.not_mem_nil, (Nat.le_add_right _ _).trans hm⟩
   | n + 1, t :: w, [], h', hu, hu', hm => by
       rw [List.length_cons] at hm
-      obtain ⟨h1, h2⟩ := stp_mem rk n w [] (t :: h') ((List.sublist_cons_self t w).trans hu) hu' (by rw [List.length_cons]; omega)
+      obtain ⟨h1, h2⟩ := stp_mem (m := m) rk n w [] (t :: h') ((List.sublist_cons_self t w).trans hu) hu' (by rw [List.length_cons]; omega)
       refine ⟨fun x hx => ?_, h2⟩
       rcases List.mem_cons.1 hx with h | h
       · rw [h]
@@ -4076,7 +4086,7 @@ theorem stp_mem (rk : 𝓛₀ → ℕ) {a a' : List 𝓛₀} {m : ℕ} : ∀ (n 
       · exact h1 x h
   | n + 1, [], t :: w, h', hu, hu', hm => by
       rw [List.length_cons] at hm
-      obtain ⟨h1, h2⟩ := stp_mem rk n [] w (t :: h') hu ((List.sublist_cons_self t w).trans hu') (by rw [List.length_cons]; omega)
+      obtain ⟨h1, h2⟩ := stp_mem (m := m) rk n [] w (t :: h') hu ((List.sublist_cons_self t w).trans hu') (by rw [List.length_cons]; omega)
       refine ⟨fun x hx => ?_, h2⟩
       rcases List.mem_cons.1 hx with h | h
       · rw [h]
@@ -4085,7 +4095,7 @@ theorem stp_mem (rk : 𝓛₀ → ℕ) {a a' : List 𝓛₀} {m : ℕ} : ∀ (n 
   | n + 1, t :: w, t' :: w', h', hu, hu', hm => by
       rw [List.length_cons, List.length_cons] at hm
       by_cases hc : rk t' < rk t
-      · obtain ⟨h1, h2⟩ := stp_mem rk n w (t' :: w') (t :: h') ((List.sublist_cons_self t w).trans hu) hu'
+      · obtain ⟨h1, h2⟩ := stp_mem (m := m) rk n w (t' :: w') (t :: h') ((List.sublist_cons_self t w).trans hu) hu'
           (by rw [List.length_cons, List.length_cons]; omega)
         have e2 : runS rk (n + 1) (t :: w) (t' :: w') h' = ((runS rk n w (t' :: w') (t :: h')).1,
             ⟨false, t, w, t' :: w', h'⟩ :: (runS rk n w (t' :: w') (t :: h')).2) := if_pos hc
@@ -4095,7 +4105,7 @@ theorem stp_mem (rk : 𝓛₀ → ℕ) {a a' : List 𝓛₀} {m : ℕ} : ∀ (n 
         · rw [h]
           exact ⟨hu, hu', by show h'.length < m; omega⟩
         · exact h1 x h
-      · obtain ⟨h1, h2⟩ := stp_mem rk n (t :: w) w' (t' :: h') hu ((List.sublist_cons_self t' w').trans hu')
+      · obtain ⟨h1, h2⟩ := stp_mem (m := m) rk n (t :: w) w' (t' :: h') hu ((List.sublist_cons_self t' w').trans hu')
           (by rw [List.length_cons, List.length_cons]; omega)
         have e2 : runS rk (n + 1) (t :: w) (t' :: w') h' = ((runS rk n (t :: w) w' (t' :: h')).1,
             ⟨true, t', w', t :: w, h'⟩ :: (runS rk n (t :: w) w' (t' :: h')).2) := if_neg hc
@@ -4319,6 +4329,7 @@ open TagGraph (TagT dist_axioms)
 
 variable {T : TreeP} {b Dm : ℕ} {x y : Fin T.d → Vx b Dm → ℕ}
 
+open Classical in
 /-- **Lemma 6.4 (2) for the ball masks at a cell without failure.** -/
 theorem TreeP.clos (hsize : ∀ u, ((T.vl u).length : ℝ) < (3 / 2 : ℝ) ^ (T.d - 2)) {w : List Bool} (hw : ¬ T.Bad x y w) {G : ℕ × GroupData}
     (hG : G ∈ (T.vl w).toFinset.image fun v => (T.col x y w v, T.gp x y w v)) {h : ℝ} (h1 : 1 ≤ h) (h2 : h + 1 ≤ T.Hm) {a v : TagT}
@@ -4488,7 +4499,8 @@ theorem ysA_at (hu : ∀ G G' h m, A G h m → A G' h m → g0 G = g0 G' → G =
   have h1 : ysA κ a r ge g0 A Sv (wd h m) (k, j) =
       sgl none (cls (nrm (ca a r (wd h m)) (cr r (wd h m)) (Sv (k, j).2 hex.choose (wd h m).length))) := dif_pos hex
   obtain ⟨h2, h3⟩ := hex.choose_spec
-  rw [e1, e2] at h3
+  have key : ∀ G', A G' (wd h m).length (lIdx (wd h m)) → A G' h m := fun G' hh => by rwa [e1, e2] at hh
+  have h3 := key _ h3
   have h4 : hex.choose = G := hu _ _ h m h3 hA (h2.trans hk)
   rw [h1, h4, e1]
 

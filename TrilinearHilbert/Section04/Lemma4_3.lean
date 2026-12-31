@@ -1026,6 +1026,7 @@ def effK (d H P : ℕ) (a : ℝ) : ℝ :=
     (1 + 2 * ((d : ℝ) ^ 2 * (slowS d P a * (H * (1 + d * slowK d P a)))) +
       (d : ℝ) ^ 2 * (slowS d P a * (H * slowS d P a)))
 
+set_option maxHeartbeats 2000000 in
 /-- **Lemma 4.3, second half.**  If every return of size at most `a` has a bounded increment, there
 is a rational orthogonal projection `Q = P_s`, of height at most `slowK`, such that the skew form
 vanishes on the range of `1 - Q`, `‖V_s z‖_∞ ≤ slowS ‖z‖`, and the form `Λ*` is at most `effK`. -/
@@ -1124,7 +1125,7 @@ theorem weyl_split {B : X →ₗ[ℝ] X →ₗ[ℝ] ℝ} (hB : ∀ x y, B x y = 
       rw [mulVec_mulVec, ← rm_mul, hSQ]
     have h2 : rm S *ᵥ (x - rm Q *ᵥ x) = 0 := by rw [mulVec_sub, h1, sub_self]
     have h3 := congrFun h2 ⟨i, hi⟩
-    rw [← h3]
+    refine Eq.trans ?_ h3
     show _ = ∑ b, ((S ⟨i, hi⟩ b : ℚ) : ℝ) * (x - rm Q *ᵥ x) b
     exact sum_congr rfl fun b _ => by
       show _ = (((y i b : ℤ) : ℚ) : ℝ) * _
@@ -1358,11 +1359,11 @@ theorem weyl_split {B : X →ₗ[ℝ] X →ₗ[ℝ] ℝ} (hB : ∀ x y, B x y = 
     have h1 : ‖(‖e‖⁻¹ : ℝ) • e‖ ≤ 1 := by
       rw [norm_smul, norm_inv, norm_norm, inv_mul_cancel₀ hn.ne']
     have h2 := hunit z _ h1
-    rw [effB_smul, abs_mul, abs_of_pos (inv_pos.2 hn)] at h2
-    calc |effB B C V Q z e| = ‖e‖ * (‖e‖⁻¹ * |effB B C V Q z e|) := by
-          rw [← mul_assoc, mul_inv_cancel₀ hn.ne', one_mul]
-      _ ≤ ‖e‖ * (effK D H P a * ‖z‖) := mul_le_mul_of_nonneg_left h2 hn.le
-      _ = _ := mul_comm _ _
+    have hi : |(‖e‖⁻¹ : ℝ)| = (‖e‖⁻¹ : ℝ) := abs_of_nonneg (inv_nonneg.2 (norm_nonneg e))
+    rw [effB_smul B C V Q (‖e‖⁻¹) z e, abs_mul, hi] at h2
+    have h3 := mul_le_mul_of_nonneg_left h2 hn.le
+    rw [← mul_assoc, mul_inv_cancel₀ hn.ne', one_mul] at h3
+    exact h3.trans_eq (mul_comm _ _)
 
 end
 
@@ -1913,7 +1914,7 @@ theorem chart_translation {B : X →ₗ[ℝ] X →ₗ[ℝ] ℝ} (hB : ∀ x y, B
   have hcard : (Bx.card : ℝ) ≤ (2 * (H : ℝ) + 3) ^ D := by
     have h1 := box_card u (H + 1)
     rw [Nat.cast_add, Nat.cast_one] at h1
-    have h2 : (Bx.card : ℝ) ≤ (((2 * (H + 1) + 1) ^ D : ℕ) : ℝ) := by exact_mod_cast h1
+    have h2 : (Bx.card : ℝ) ≤ (((2 * (H + 1) + 1) ^ D : ℕ) : ℝ) := Nat.cast_le.mpr h1
     refine h2.trans (le_of_eq ?_)
     push_cast
     congr 1

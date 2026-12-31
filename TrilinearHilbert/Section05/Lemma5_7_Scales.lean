@@ -133,9 +133,11 @@ theorem chart_unif {g H K S q₀ P L : ℕ} (hg : 5 ≤ g) {C Q : Matrix ι ι �
     fun p => ep (-(1 / 2 * bf C (lat p.1.1.2) (lat p.1.1.2))) * c p.1.1 p.1.2 p.2.1,
     fun p => freq C Q q₀ L p.1.1.1 (fun j => p.2.1 (emb (Sum.inl j))) (fun j => p.2.1 (emb (Sum.inr j))),
     fun p i => ?_, ?_, fun u hu => ?_⟩
-  · have hz := p.1.2
-    rw [hKK] at hz
-    have hk := mem_kbox.1 (mem_product.1 hz).1
+  · have hz : ∀ z ∈ KK, ∀ j, |z.1 j| ≤ (nk D H K S q₀ : ℤ) := by
+      intro z h
+      rw [hKK] at h
+      exact mem_kbox.1 (mem_product.1 h).1
+    have hk := hz p.1.1 p.1.2
     exact freq_height hCH hQ hq hP hL1 hqQ hC (N := nk D H K S q₀) (V := 2 ^ n₀)
       (fun j => by exact_mod_cast hk j) (fun j => hν p.2 _) (fun j => hν p.2 _) i
   · rw [Fintype.sum_prod_type]
@@ -306,7 +308,6 @@ theorem chart_level {g : ℕ} (hg : 5 ≤ g) (c₁ : ℕ) : ∃ K : ℕ, ∀ {ι
     rw [e]
     refine h2.trans (le_of_eq ?_)
     rw [hp, hLdef, hDdef]
-    rfl
   have hgX : hgt4 D H T T q₀ P L n₀ ≤ X := by
     have h1 := (hgt.trans q3).trans hX
     exact_mod_cast h1
@@ -516,7 +517,9 @@ theorem gap_term (hk : Mean0 R M k k') {ρ : ℝ → ℝ} (hρ : Continuous ρ) 
       int_of_supp ((ep_continuous.comp (hρ.add (continuous_const.mul continuous_id))).mul hk.contk)
         fun t ht => by rw [hk.supp t ht, mul_zero]
     have i2 : Integrable fun t => ep s * (ep (β * t) * k t) :=
-      (int_of_supp (hc.mul hk.contk) fun t ht => by rw [hk.supp t ht, mul_zero]).const_mul _
+      (int_of_supp (hc.mul hk.contk) fun t ht => by
+        show ep (β * t) * k t = 0
+        rw [hk.supp t ht, mul_zero]).const_mul _
     have h3 : ‖∫ t, (ep (ρ t + β * t) * k t - ep s * (ep (β * t) * k t))‖ ≤ 2 * R * (2 * π * τ * M) := by
       refine int_ball hR (fun t ht => by rw [hk.supp t ht, mul_zero, mul_zero, mul_zero, sub_zero])
         fun t => ?_
@@ -552,7 +555,9 @@ theorem gap_sum (hk : Mean0 R M k k') {ι : Type*} (S : Finset ι) (c : ι → �
       (∑ i ∈ S, ‖c i‖) * (2 * R * (2 * π * (1 + R) * τ * M + τ * M)) := by
   have hi : ∀ i ∈ S, Integrable fun t => c i * (ep (ρ i t + β i * t) * k t) := fun i hi =>
     (int_of_supp ((ep_continuous.comp ((hρ i hi).add (continuous_const.mul continuous_id))).mul hk.contk)
-      fun t ht => by rw [hk.supp t ht, mul_zero]).const_mul _
+      fun t ht => by
+        show ep (ρ i t + β i * t) * k t = 0
+        rw [hk.supp t ht, mul_zero]).const_mul _
   have e : ∫ t, (∑ i ∈ S, c i * ep (ρ i t + β i * t)) * k t =
       ∑ i ∈ S, c i * ∫ t, ep (ρ i t + β i * t) * k t := by
     have h3 : (fun t => (∑ i ∈ S, c i * ep (ρ i t + β i * t)) * k t) =
@@ -1569,6 +1574,7 @@ theorem IsCh.atom {ι : Type} [Fintype ι] {g H : ℕ} {a : Atom ι} (ha : Cx g 
       show a.θ i * ℓ v = ℓ v * a.θ i
       ring
     unfold Atom.eval
+    beta_reduce
     rw [h1, mul_assoc]
     show a.c * (ep (a.lam * ℓ v ^ 2 + a.β * ℓ v) * _) = a.c * (ep (a.lam * (ℓ v * ℓ v) + a.β * ℓ v) * _)
     rw [sq]
@@ -1629,14 +1635,15 @@ theorem IsCh.mul {g H K : ℕ} (hg : 1 ≤ g) {F G : X → ℂ} (hF : IsCh g H F
     a.mul a', ha.mul hg ha', fun x y => ?_, fun v => ?_⟩
   · show B x y + B' x y = B y x + B' y x
     rw [hB, hB']
-  · rw [he, he']
+  · beta_reduce
+    rw [he, he']
     unfold mchart
     show a.c * (ep (B v v + b v) * _) * (a'.c * (ep (B' v v + b' v) * _)) =
       a.c * a'.c * (ep (B v v + B' v v + (b v + b' v)) *
         ∑' n, termU (a.mul a').χ (a.mul a').C (Sum.elim (V v) (V' v)) n)
     rw [← tsum_mul a a' ha.supp ha'.supp (V v) (V' v)]
     have e : B v v + B' v v + (b v + b' v) = (B v v + b v) + (B' v v + b' v) := by ring
-    rw [e, ep_add]
+    rw [e, ep_add (B v v + b v)]
     ring
 
 end
@@ -1724,7 +1731,7 @@ theorem band_sum {ι : Type*} (s : Finset ι) (A : ι → ℝ) (hA : ∀ i ∈ s
       rw [hi.2] at this
       exact this
     calc ∑ i ∈ s₂ with band δ (A i) = n, A i
-        ≤ ∑ _i ∈ s₂ with band δ (A i) = n, δ / 2 ^ n := by
+        ≤ ∑ i ∈ s₂ with band δ (A i) = n, δ / 2 ^ n := by
           refine Finset.sum_le_sum fun i hi => ?_
           rw [Finset.mem_filter] at hi
           have hi2 := hpos i hi.1

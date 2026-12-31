@@ -232,7 +232,10 @@ theorem bins_sum {N : Finset ℤ} {q : ℤ → ℝ} (hq : ∀ n, 0 < q n) {C : �
       show mw (q n * (ξ - ν)) = mw (q n * |ξ - ν|)
       rw [← mw_abs, abs_mul, abs_of_pos (hq n)]
     rw [e1, hQ]
-    refine (sum_filter_of_ne fun p _ hp h => hp ?_).symm
+    symm
+    apply sum_filter_of_ne
+    intro p _ hp h
+    refine hp ?_
     show mw (q p.1 * |ξ - p.2|) = 0
     rw [h, sub_self, abs_zero, mul_zero, mw_zero]
   have hB0 : 0 ≤ B := le_trans (Nat.cast_nonneg _) (hB 0)
@@ -696,7 +699,7 @@ theorem dd_comb (J : Finset κ) (a : κ → ℂ) (Ω : κ → 𝓢(ℝ, ℂ)) :
 theorem row_int (Ω : 𝓢(ℝ, ℂ)) (ν : ℝ) (g : 𝓢(ℝ, ℂ)) :
     Integrable fun y => dd Ω y * (ee (ν * y) * g y) := by
   have h1 : MemLp (fun y => ee (ν * y) * g y) 2 (volume : Measure ℝ) := by
-    refine (g.memLp 2).of_le ?_ (ae_of_all _ fun y => ?_)
+    refine MemLp.of_le (g.memLp 2 volume) ?_ (ae_of_all _ fun y => ?_)
     · exact ((ee_continuous.comp (continuous_const.mul continuous_id)).mul
         g.continuous).aestronglyMeasurable
     · rw [norm_mul, ee_norm, one_mul]
@@ -844,7 +847,7 @@ theorem bessel_schwartz {N : Finset ℤ} {q : ℤ → ℝ} (hq : ∀ n, 0 < q n)
 def rowVec (Ω : 𝓢(ℝ, ℂ)) (ν : ℝ) : ℝ → ℂ := fun y => conj (dd Ω y * ee (ν * y))
 
 theorem rowVec_mem (Ω : 𝓢(ℝ, ℂ)) (ν : ℝ) : MemLp (rowVec Ω ν) 2 (volume : Measure ℝ) := by
-  refine ((dd Ω).memLp 2).of_le ?_ (ae_of_all _ fun y => ?_)
+  refine MemLp.of_le ((dd Ω).memLp 2 volume) ?_ (ae_of_all _ fun y => ?_)
   · exact (Complex.continuous_conj.comp ((dd Ω).continuous.mul
       (ee_continuous.comp (continuous_const.mul continuous_id)))).aestronglyMeasurable
   · show ‖conj (dd Ω y * ee (ν * y))‖ ≤ ‖dd Ω y‖
@@ -908,7 +911,7 @@ theorem bessel_L2 {N : Finset ℤ} {q : ℤ → ℝ} (hq : ∀ n, 0 < q n) {C : 
       ‖rowW (Ω n k) ν (fun y => (f.toLp 2 (volume : Measure ℝ) : ℝ → ℂ) y)‖ ^ 2 ≤
         50 * A ^ 2 * B * ‖f.toLp 2 (volume : Measure ℝ)‖ ^ 2
     rw [e2]
-    refine le_trans (le_of_eq ?_) (bessel_schwartz hq hA hΩ hB f)
+    refine le_trans (le_of_eq ?_) (bessel_schwartz (J := J) hq hA hΩ hB f)
     exact sum_congr rfl fun n _ => sum_congr rfl fun ν _ => sum_congr rfl fun k _ => by rw [e1]
 
 /-- **The square-function estimate with the height bins.**  The centers at each scale are
@@ -1752,8 +1755,8 @@ theorem A2_x4 {F : ℝ × ℝ → ℂ} (hF : Good 4 F) {m : ℤ} (hm : m ≠ 0) 
   have h3 : Good 2 (Dxx F) := (hF.dir (k := 3) (1, 0)).dir (1, 0)
   rw [A2_x h2 hm, A2_x h3 hm, norm_mul, norm_mul, ← mul_assoc]
   refine mul_le_mul_of_nonneg_right ?_ (norm_nonneg _)
-  rw [sq]
-  exact mul_le_mul (om_inv_le hm) (om_inv_le hm) (norm_nonneg _) (q_nonneg m)
+  rw [sq (q m)]
+  exact mul_self_le_mul_self (norm_nonneg _) (om_inv_le hm)
 
 theorem A2_t4 {F : ℝ × ℝ → ℂ} (hF : Good 4 F) (m : ℤ) {n : ℤ} (hn : n ≠ 0) :
     ‖A2 F m n‖ ≤ q n ^ 2 * ‖A2 (Dtt (Dtt F)) m n‖ := by
@@ -1761,8 +1764,8 @@ theorem A2_t4 {F : ℝ × ℝ → ℂ} (hF : Good 4 F) (m : ℤ) {n : ℤ} (hn :
   have h3 : Good 2 (Dtt F) := (hF.dir (k := 3) (0, 1)).dir (0, 1)
   rw [A2_t h2 m hn, A2_t h3 m hn, norm_mul, norm_mul, ← mul_assoc]
   refine mul_le_mul_of_nonneg_right ?_ (norm_nonneg _)
-  rw [sq]
-  exact mul_le_mul (om_inv_le hn) (om_inv_le hn) (norm_nonneg _) (q_nonneg n)
+  rw [sq (q n)]
+  exact mul_self_le_mul_self (norm_nonneg _) (om_inv_le hn)
 
 /-- **Decay of the coefficients.** -/
 theorem A2_four {c D : ℝ} {k : ℝ × ℝ → ℂ} (hk : MZ c D k) (m n : ℤ) :
@@ -2318,7 +2321,7 @@ theorem linear_seq {c : ℝ} (hc : 0 < c) (hc2 : c < 1 / 2) : ∃ C₁ : ℝ, 0 
       ∑ p ∈ R, f p.1 p.2.1 p.2.2 := by
     intro f
     rw [hR, sum_sigma]
-    exact sum_congr rfl fun n _ => (sum_product _ _ _).symm
+    exact sum_congr rfl fun n _ => (sum_product (C n) (J n) fun x => f n x.1 x.2).symm
   set W : ℤ → (Σ _ : ℤ, ℝ × κ) → ℂ := fun m p => rowW (Ω m p.1 p.2.2) p.2.1 fun y => F p.1 p.2.2 y with hW
   set W' : ℤ → (Σ _ : ℤ, ℝ × κ) → ℂ := fun m p => rowW (Ω m p.1 p.2.2) (-p.2.1) fun y =>
     G p.1 p.2.2 y with hW'
@@ -2341,13 +2344,13 @@ theorem linear_seq {c : ℝ} (hc : 0 < c) (hc2 : c < 1 / 2) : ∃ C₁ : ℝ, 0 
       have h := (hF (hAm0 s.1) (hΩ s.1)).1
       rw [hflat fun n ν i => (q n)⁻¹ * ‖rowW (Ω s.1 n i) ν fun y => F n i y‖ ^ 2] at h
       refine h.trans (le_of_eq ?_)
-      rw [mul_pow, mul_pow, hβ2]
+      rw [show (β * Am s.1 * X) ^ 2 = β ^ 2 * Am s.1 ^ 2 * X ^ 2 by ring, hβ2]
       ring
     have h2 : ∑ p ∈ R, (q p.1)⁻¹ * ‖W' s.2 p‖ ^ 2 ≤ (β * Am s.2 * Y) ^ 2 := by
       have h := (hG (hAm0 s.2) (hΩ s.2)).2
       rw [hflat fun n ν i => (q n)⁻¹ * ‖rowW (Ω s.2 n i) (-ν) fun y => G n i y‖ ^ 2] at h
       refine h.trans (le_of_eq ?_)
-      rw [mul_pow, mul_pow, hβ2]
+      rw [show (β * Am s.2 * Y) ^ 2 = β ^ 2 * Am s.2 ^ 2 * Y ^ 2 by ring, hβ2]
       ring
     refine (cs_rows R (w := fun p => (q p.1)⁻¹) (x := fun p => ‖W s.1 p‖) (y := fun p => ‖W' s.2 p‖)
       (fun p => inv_nonneg.2 (hq p.1).le) (fun _ => norm_nonneg _) (fun _ => norm_nonneg _)
@@ -2768,7 +2771,7 @@ theorem dirs_vec {H : ℝ × ℝ → ℂ} (hH : Sm H) {N : ℕ} {D r : ℝ} (hr 
         show dirs m (dir v (dirs l H)) = _
         rw [dir_vec v, dirs_lin (hS.dir (1, 0)) (hS.dir (0, 1)) _ _ m]
         funext p
-        rw [List.append_assoc, List.append_assoc, dirs_append, dirs_append]
+        simp only [List.append_assoc, dirs_append]
         rfl
       have hlen : (v :: l).length = l.length + 1 := rfl
       rw [hlen] at hN ⊢
@@ -3704,53 +3707,53 @@ theorem comp_projection {d : ℕ} (l w : ℝ) (hw : 0 < w) (M : ℕ)
       physL measurableSet_Ico d (birthWord l w hw M _ z mask birth φ ε
         (birth_column_memLp _ birth φ ε D (by linarith) hm hcol) (dep n k) (pt n k) word) := by
   intro C T hloc hT
-  set I : Set ℝ := Set.Ico l (l + w) with hI
-  have mI : MeasurableSet I := measurableSet_Ico
+  have mI : MeasurableSet (Set.Ico l (l + w)) := measurableSet_Ico
   -- all rows as one finite type
   set R : Finset (Σ _ : ℤ, ℝ × κ) := N.sigma fun n => C n ×ˢ J n with hR
   have hflat : ∀ f : ℤ → ℝ → κ → ℝ, ∑ n ∈ N, ∑ ν ∈ C n, ∑ k ∈ J n, f n ν k =
       ∑ r : R, f r.1.1 r.1.2.1 r.1.2.2 := by
     intro f
     rw [sum_coe_sort R fun p => f p.1 p.2.1 p.2.2, hR, sum_sigma]
-    exact sum_congr rfl fun n _ => (sum_product _ _ _).symm
+    exact sum_congr rfl fun n _ => (sum_product (C n) (J n) fun x => f n x.1 x.2).symm
   have hRN : ∀ r : R, r.1.1 ∈ N ∧ r.1.2.2 ∈ J r.1.1 := by
     intro r
     have h1 := mem_sigma.1 r.2
     exact ⟨h1.1, (mem_product.1 h1.2).2⟩
-  set B : R → (Lp (ColumnValue d) 2 ((volume : Measure ℝ).restrict I) →L[ℂ] ℂ) := fun r =>
+  set B : R → (Lp (ColumnValue d) 2 ((volume : Measure ℝ).restrict (Set.Ico l (l + w))) →L[ℂ] ℂ) := fun r =>
     (T r.1.1 r.1.2.1 r.1.2.2).comp (physL mI d) with hB
   have hBc : ∀ g, ∑ r, ‖B r g‖ ^ 2 ≤ ‖g‖ ^ 2 := by
     intro g
     have h1 := hT (physL mI d g)
     rw [hflat fun n ν k => ‖T n ν k (physL mI d g)‖ ^ 2] at h1
     exact h1.trans (pow_le_pow_left₀ (norm_nonneg _) (phys_norm mI g) 2)
-  have hBl : ∀ r g, B r (restrictL2 (volume.restrict I)
+  have hBl : ∀ r g, B r (restrictL2 (volume.restrict (Set.Ico l (l + w)))
       {x | wordAncestor (dep r.1.1 r.1.2.2).val (realLeaf l w (M + 1) x) =
         wordAncestor (dep r.1.1 r.1.2.2).val (realLeaf l w (M + 1) (pt r.1.1 r.1.2.2))}
       (cell_measurable (realLeaf l w (M + 1)) (real_leaf_measurable l w hw (M + 1))
         wordAncestor _ _) g) = B r g := by
     intro r g
     refine hloc _ _ _ _ _ ?_
-    have h1 := (ae_restrict_iff' mI).1 (restrict_ae (volume.restrict I)
+    have h1 := (ae_restrict_iff' mI).1 (restrict_ae (volume.restrict (Set.Ico l (l + w)))
       {x | wordAncestor (dep r.1.1 r.1.2.2).val (realLeaf l w (M + 1) x) =
         wordAncestor (dep r.1.1 r.1.2.2).val (realLeaf l w (M + 1) (pt r.1.1 r.1.2.2))}
       (cell_measurable (realLeaf l w (M + 1)) (real_leaf_measurable l w hw (M + 1))
         wordAncestor _ _) g)
-    filter_upwards [phys_ae mI (restrictL2 (volume.restrict I) _ (cell_measurable
+    filter_upwards [phys_ae mI (restrictL2 (volume.restrict (Set.Ico l (l + w))) _ (cell_measurable
       (realLeaf l w (M + 1)) (real_leaf_measurable l w hw (M + 1)) wordAncestor
       (dep r.1.1 r.1.2.2).val (wordAncestor (dep r.1.1 r.1.2.2).val
         (realLeaf l w (M + 1) (pt r.1.1 r.1.2.2)))) g), phys_ae mI g, h1] with y a1 a2 a3 hy
-    rw [a1, a2]
-    by_cases hyI : y ∈ I
+    refine Eq.trans a1 (Eq.trans ?_ a2.symm)
+    by_cases hyI : y ∈ (Set.Ico l (l + w))
     · rw [Set.indicator_of_mem hyI, Set.indicator_of_mem hyI, a3 hyI,
-        Set.indicator_of_mem (hS _ (hRN r).1 _ (hRN r).2 hy)]
+        Set.indicator_of_mem (s := {x | wordAncestor (dep r.1.1 r.1.2.2).val (realLeaf l w (M + 1) x) =
+          wordAncestor (dep r.1.1 r.1.2.2).val (realLeaf l w (M + 1) (pt r.1.1 r.1.2.2))}) (hS _ (hRN r).1 _ (hRN r).2 hy)]
     · rw [Set.indicator_of_notMem hyI, Set.indicator_of_notMem hyI]
   have key := lemma_3_4 (Row := R) (Y := fun _ => ℂ) l w hw M
-    (volume.restrict I) rfl z mask active birth hb φ ε hm D hD hε hbirth hinherit hpath hcol word
+    (volume.restrict (Set.Ico l (l + w))) rfl z mask active birth hb φ ε hm D hD hε hbirth hinherit hpath hcol word
     (fun r => dep r.1.1 r.1.2.2) (fun r => pt r.1.1 r.1.2.2)
     (fun r => hactive _ (hRN r).1 _ (hRN r).2) B hBc hBl
-  rw [hflat fun n ν k => ‖T n ν k (physL mI d (birthWord l w hw M (volume.restrict I) z mask birth
-    φ ε (birth_column_memLp _ birth φ ε D (by linarith) hm hcol) (dep n k) (pt n k) word))‖ ^ 2]
+  refine (le_of_eq (hflat fun n ν k => ‖T n ν k (physL mI d (birthWord l w hw M (volume.restrict (Set.Ico l (l + w))) z mask birth
+    φ ε (birth_column_memLp _ birth φ ε D (by linarith) hm hcol) (dep n k) (pt n k) word))‖ ^ 2)).trans ?_
   exact (Real.sqrt_le_left ((Real.sqrt_nonneg _).trans key)).1 key
 
 /-! ### Energy at one depth -/
@@ -3864,7 +3867,7 @@ theorem dep_comp {N : Finset ℤ} {J : ℤ → Finset κ} {S : ℤ → κ → Se
   have hloc : ∀ m ν k, ∀ g g' : Lp ℂ 2 (volume : Measure ℝ),
       (∀ᵐ y ∂(volume : Measure ℝ), y ∈ S m k → g y = g' y) → T m ν k g = T m ν k g' := by
     intro m ν k g g' hg
-    rw [hval, hval, cut_inner (hm m k) g g' (Z m k) hg]
+    rw [hval m ν k g, hval m ν k g', cut_inner (hm m k) g g' (Z m k) hg]
   set C : ℤ → Finset ℝ := fun m => if m = n then {0} else ∅ with hC
   have hsum : ∀ f : ℤ → κ → ℝ, ∑ m ∈ N, ∑ _ν ∈ C m, ∑ k ∈ J m, f m k = ∑ k ∈ J n, f n k := by
     intro f
@@ -3882,7 +3885,7 @@ theorem dep_comp {N : Finset ℤ} {J : ℤ → Finset κ} {S : ℤ → κ → Se
     refine le_trans (sum_le_sum fun k _ => ?_) (fixed_energy (J n) (hm n) (hd n) g)
     have h1 : inner ℂ (v n k) g = inner ℂ (v n k) (cutL (hm n k) g) :=
       cut_inner (hm n k) _ _ (Z n k) (cut_self (hm n k) g)
-    rw [← cut_sq (hm n k) g, hval, h1]
+    rw [← cut_sq (hm n k) g, hval n 0 k g, h1]
     refine pow_le_pow_left₀ (norm_nonneg _) ?_ 2
     rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (inv_nonneg.2 (norm_nonneg _))]
     have h2 := norm_inner_le_norm (𝕜 := ℂ) (v n k) (cutL (hm n k) g)
@@ -3897,7 +3900,7 @@ theorem dep_comp {N : Finset ℤ} {J : ℤ → Finset κ} {S : ℤ → κ → Se
   refine le_trans (sum_le_sum fun k _ => le_of_eq ?_) h2
   have h3 : inner ℂ (v n k) (Z n k) = inner ℂ (v n k) (v n k) :=
     cut_inner (hm n k) _ _ (Z n k) (cut_self (hm n k) (Z n k))
-  rw [← cut_sq (hm n k) (Z n k), hval, h3, inner_self_eq_norm_sq_to_K, norm_mul, Complex.norm_real,
+  rw [← cut_sq (hm n k) (Z n k), hval n 0 k (Z n k), h3, inner_self_eq_norm_sq_to_K, norm_mul, Complex.norm_real,
     Real.norm_of_nonneg (inv_nonneg.2 (norm_nonneg _)), norm_pow]
   show ‖v n k‖ ^ 2 = (‖v n k‖⁻¹ * ‖((‖v n k‖ : ℝ) : ℂ)‖ ^ 2) ^ 2
   rw [Complex.norm_real, norm_norm]
@@ -5482,7 +5485,7 @@ theorem el_two {ν : Measure ℝ} {h : ℝ → ℂ} (hh : MemLp h 2 ν) :
     refine integral_congr_ae ?_
     filter_upwards [hh.coeFn_toLp] with y hy
     rw [hy]
-  rw [← h2, Real.sqrt_sq (norm_nonneg _), h1, ENNReal.ofReal_toReal hh.2.ne]
+  rw [← h2, Real.sqrt_sq (norm_nonneg _), h1, ENNReal.ofReal_toReal hh.ne]
 
 /-- The normalized norm of an input cut to its interval. -/
 theorem nrm_two (a : ℝ) {r : ℝ} (hr : 0 < r) {f : ℝ → ℂ} (mf : Measurable f)
@@ -5566,6 +5569,7 @@ theorem single_scale {a r D : ℝ} (hr : 0 < r) (hD : 0 ≤ D) {w : ℝ → ℝ 
     indicator_of_notMem (fun h2 => hx (Ioo_subset_Ico_self h2)) _
   have nf := nrm_two a hr mf hf
   have ng := nrm_two a hr mg hg
+  haveI : Fact ((0:ℝ) < 16) := ⟨by norm_num⟩
   have key := VonNeumann.lemma_4_6_first hr hw mQ mζ hQ hζ hζ1
     (fun u hu => hζ0 u (by
       by_contra h2
@@ -5588,7 +5592,7 @@ theorem single_scale {a r D : ℝ} (hr : 0 < r) (hD : 0 ≤ D) {w : ℝ → ℝ 
       exact lt_of_le_of_lt ng ENNReal.ofReal_lt_top)
     (hoth 2 (by decide) (by decide)) (hoth 3 (by decide) (by decide))
   rw [e0, e1] at key
-  have hCq := VonNeumann.Cq_nonneg
+  have hCq := Weyl.Cq_nonneg
   set u := Real.sqrt r⁻¹ * En (Cl a r) f with hu
   set v := Real.sqrt r⁻¹ * En (Cl a r) g with hv
   have hu0 : 0 ≤ u := mul_nonneg (Real.sqrt_nonneg _) (En_nonneg _ _)
@@ -5939,13 +5943,17 @@ theorem expS_sub (T T' : Finset (ℝ × ℝ)) (z z' : ℝ × ℝ → ℂ) : ∃ 
       ← k2 (fun p => z' p * (ee (p.1 * t ^ 2) * ee (p.2 * t))), ← sum_sub_distrib]
     refine sum_congr rfl fun p _ => ?_
     by_cases h1 : p ∈ T <;> by_cases h2 : p ∈ T'
-    · rw [if_pos h1, if_pos h2, if_pos h1, if_pos h2]
+    · beta_reduce
+      rw [if_pos h1, if_pos h2, if_pos h1, if_pos h2]
       ring
-    · rw [if_pos h1, if_neg h2, if_pos h1, if_neg h2]
+    · beta_reduce
+      rw [if_pos h1, if_neg h2, if_pos h1, if_neg h2]
       ring
-    · rw [if_neg h1, if_pos h2, if_neg h1, if_pos h2]
+    · beta_reduce
+      rw [if_neg h1, if_pos h2, if_neg h1, if_pos h2]
       ring
-    · rw [if_neg h1, if_neg h2, if_neg h1, if_neg h2]
+    · beta_reduce
+      rw [if_neg h1, if_neg h2, if_neg h1, if_neg h2]
       ring
   · rw [← k1 fun p => ‖z p‖, ← k2 fun p => ‖z' p‖, ← sum_add_distrib]
     refine sum_le_sum fun p _ => ?_
@@ -6143,7 +6151,7 @@ theorem atom_levels [Fact ((0 : ℝ) < 16)] {g : ℕ} (hg : 5 ≤ g) {c : ℝ} (
   have hB1 : 1 ≤ B₁ := by linarith
   obtain ⟨C₄, c40, hlevel⟩ := level_sum (κ := κ) hc hc2 Z hZ hZ1 hB1
   obtain ⟨C₅, p, c50, hpoly⟩ := kpoly K₁
-  have hCq := VonNeumann.Cq_nonneg
+  have hCq := Weyl.Cq_nonneg
   set β₀ := 16 * VonNeumann.Cq ^ 2 + 3 with hβ₀
   have hβ0 : 0 ≤ β₀ := by positivity
   refine ⟨K₁, C₄ * (1 + β₀) * B₁ * C₅, p, by positivity, ?_⟩
@@ -6311,7 +6319,7 @@ theorem atom_levels [Fact ((0 : ℝ) < 16)] {g : ℕ} (hg : 5 ≤ g) {c : ℝ} (
         have a4 : ∫ u, (P n 0 (q n * u) - Qt.eval (q n * u)) * Z u * ee (-(ξ * u)) =
             (∫ u, expS (T n 0) (z n 0) (q n * u) * Z u * ee (-(ξ * u))) -
               ∫ u, Qt.eval (q n * u) * Z u * ee (-(ξ * u)) := by
-          rw [← integral_sub i2 i1]
+          refine Eq.trans ?_ (integral_sub i2 i1)
           refine integral_congr_ae (ae_of_all _ fun u => ?_)
           show (expS (T n 0) (z n 0) (q n * u) - Qt.eval (q n * u)) * Z u * ee (-(ξ * u)) =
             expS (T n 0) (z n 0) (q n * u) * Z u * ee (-(ξ * u)) -
@@ -6515,7 +6523,7 @@ theorem trunc_level {c : ℝ} (hc : 0 < c) (p : ℕ) :
           w n l x t * (P n (K + M) t - P n K t) + w n l x t * (Q t - P n (K + M) t) := by
         funext x t
         ring
-      rw [e, form_add k1 k2 hij (lp_meas (F n l)) (lp_meas (G n l)) (Lp.memLp (F n l))
+      rw [e, form_add (W := fun x t => w n l x t * (P n (K + M) t - P n K t)) (W' := fun x t => w n l x t * (Q t - P n (K + M) t)) k1 k2 hij (lp_meas (F n l)) (lp_meas (G n l)) (Lp.memLp (F n l))
         (Lp.memLp (G n l)), ← mul_sum, ← mul_add]
       exact mul_le_mul_of_nonneg_left ((norm_add_le _ _).trans (add_le_add a1 le_rfl)) hqn
     refine (sum_le_sum fun n hn => sum_le_sum fun l hl => hpt n hn l hl).trans ?_
@@ -6631,7 +6639,7 @@ theorem lemma_5_1 [Fact ((0 : ℝ) < 16)] {g : ℕ} (hg : 5 ≤ g) {c : ℝ} (hc
         w n l x t * (Qt.eval t - expS (T n 0) (z n 0) t) := by
       funext x t
       ring
-    rw [e, form_add k1 k2 hij (lp_meas (F n l)) (lp_meas (G n l)) (Lp.memLp (F n l))
+    rw [e, form_add (W := fun x t => w n l x t * expS (T n 0) (z n 0) t) (W' := fun x t => w n l x t * (Qt.eval t - expS (T n 0) (z n 0) t)) k1 k2 hij (lp_meas (F n l)) (lp_meas (G n l)) (Lp.memLp (F n l))
       (Lp.memLp (G n l)), ← mul_add]
     exact mul_le_mul_of_nonneg_left (norm_add_le _ _) (hq0 n).le
   refine (sum_le_sum fun n hn => sum_le_sum fun l hl => hpt n hn l hl).trans ?_

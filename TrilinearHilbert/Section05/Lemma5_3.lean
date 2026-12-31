@@ -289,7 +289,7 @@ theorem box_mem {a r c : ℝ} (hc : 0 ≤ c) {u : ℝ → ℂ} (mu : Measurable 
     (h0 : ∀ x, x ∉ Set.Ico a (a + r) → u x = 0) (hb : ∀ x, ‖u x‖ ≤ c) :
     MemLp u 2 (volume : Measure ℝ) := by
   have h1 : MemLp ((Set.Ico a (a + r)).indicator fun _ => c) 2 (volume : Measure ℝ) :=
-    memLp_indicator_const 2 measurableSet_Ico c (Or.inr (by
+    memLp_indicator_const (μ := (volume : Measure ℝ)) 2 measurableSet_Ico.nullMeasurableSet c (Or.inr (by
       rw [Real.volume_Ico]
       exact ENNReal.ofReal_ne_top))
   refine h1.of_le mu.aestronglyMeasurable (ae_of_all _ fun x => ?_)
@@ -435,7 +435,7 @@ theorem EE_mean {l w : ℝ} (hw : 0 < w) (n : ℕ) (j : ℤ) (hg : Bm (l + j * g
     rw [e2, h0, map_zero, mul_zero]
   have hcl : IsClosed {y : V2 | inner ℂ (hg.lp hr) y = 0} :=
     isClosed_eq (continuous_const.inner continuous_id) continuous_const
-  exact closure_minimal hU hcl hy
+  exact closure_minimal (s := (Uo l w n : Set V2)) (fun u hu => hU u hu) hcl hy
 
 /-! ### One error row -/
 
@@ -725,7 +725,7 @@ theorem quad_bump (hr : 0 < r) (hc : 0 < c) (h : i ≠ j) (hw : SK a r c D w) (l
   have heb : ∀ u, k u ≠ 0 → ‖e u‖ ≤ 2 * Real.pi * (|lam| * r ^ 2) := by
     intro u hu
     refine (ee_sub_one _).trans (mul_le_mul_of_nonneg_left ?_ (by positivity))
-    rw [abs_mul, abs_of_nonneg (sq_nonneg _), ← sq_abs ((y - u) / gap i j)]
+    rw [abs_mul, abs_of_nonneg (sq_nonneg ((y - u) / gap i j)), ← sq_abs ((y - u) / gap i j)]
     exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (abs_nonneg _) (hsupp u hu).2 2) (abs_nonneg _)
   have hel : ∀ u u', k u ≠ 0 → k u' ≠ 0 → ‖e u - e u'‖ ≤ 4 * Real.pi * (|lam| * r) * |u - u'| := by
     intro u u' hu hu'
@@ -994,7 +994,7 @@ theorem Cells.energy (hC : Cells l w N J q a dp m) {x : ℕ → V2} {B : ℝ}
   have hinj : ∀ n ∈ N, ∀ n' ∈ N, dp n + o = dp n' + o → n = n' := fun n hn n' hn' h =>
     hC.inj n hn n' hn' (Nat.add_right_cancel h)
   have h2 : ∑ n ∈ N, ‖x (dp n + o)‖ ^ 2 = ∑ h ∈ N.image fun n => dp n + o, ‖x h‖ ^ 2 :=
-    (sum_image fun n hn n' hn' h => hinj n hn n' hn' h).symm
+    (sum_image (f := fun h => ‖x h‖ ^ 2) fun n hn n' hn' h => hinj n hn n' hn' h).symm
   rw [h2]
   refine le_trans (sum_le_sum_of_subset_of_nonneg (fun h hh => mem_range.2 ?_) fun _ _ _ => sq_nonneg _)
     (hx ((N.image fun n => dp n + o).sup id + 1))
@@ -1074,7 +1074,7 @@ theorem off_sum {ρ : Type*} (R : Finset ρ) (D : ℕ → V2) (al rl : ρ → �
     exact (weights K M (by positivity : 0 ≤ 3 * X)).trans (le_of_eq (by ring))
   have hBc : ∑ _p ∈ R, ((1 / 2 : ℝ) ^ (K + M) * X) ^ 2 ≤
       (((R.card : ℝ) + 1) * ((1 / 2) ^ (K + M) * X)) ^ 2 := by
-    rw [sum_const, nsmul_eq_mul, mul_pow]
+    rw [sum_const, nsmul_eq_mul, mul_pow ((R.card : ℝ) + 1)]
     refine mul_le_mul_of_nonneg_right ?_ (sq_nonneg _)
     have : (0 : ℝ) ≤ R.card := Nat.cast_nonneg _
     nlinarith
@@ -2098,7 +2098,7 @@ theorem local_proj {h : ℕ} {m : ℤ} {A : Set ℝ} (hA : MeasurableSet A)
   unfold columnProjection
   refine Submodule.eq_starProjection_of_mem_of_inner_eq_zero ?_ fun y hy => ?_
   · -- the restriction of the projection lies in the local span
-    have hle : Wo hΦ mask h ≤ (columnSpan lc).comap (RR hA : LV d l w →ₗ[ℂ] LV d l w) := by
+    have hle : Wo hΦ mask h ≤ (columnSpan lc).comap ((RR hA : LV d l w →L[ℂ] LV d l w) : LV d l w →ₗ[ℂ] LV d l w) := by
       refine Submodule.span_le.2 ?_
       rintro c ⟨m', i, hi, rfl⟩
       show RR hA (gen hΦ h m' i) ∈ columnSpan lc
@@ -2112,7 +2112,7 @@ theorem local_proj {h : ℕ} {m : ℤ} {A : Set ℝ} (hA : MeasurableSet A)
         exact Submodule.zero_mem _
     have hcl : IsClosed (columnSpan lc : Set (LV d l w)) :=
       Submodule.closed_of_finiteDimensional _
-    have h3 := map_mem_closure (RR hA).continuous (PP_mem hΦ mask h F) fun y hy => hle hy
+    have h3 := map_mem_closure (t := (columnSpan lc : Set (LV d l w))) (RR hA).continuous (PP_mem hΦ mask h F) fun y hy => hle hy
     exact hcl.closure_subset h3
   · -- orthogonality to the local columns
     refine Submodule.span_induction (p := fun y _ => (inner ℂ (F - RR hA (PP hΦ mask h F)) y : ℂ) = 0)
@@ -2429,9 +2429,11 @@ theorem cur_inp (hw : 0 < w) (hC : Cells l w N J q a dp m) (hR : InRoot N J dp m
     funext n k
     rw [← map_add, ← map_add, add_sub_cancel]
   rw [e]
-  refine inp_add hq0 (mul_nonneg (CD_nonneg hD) (norm_nonneg _))
-    (mul_nonneg (Nat.cast_nonneg K) (norm_nonneg _))
-    (inp_comp hq0 hC.disj (fam_comp hw hC hR hq0 hD hF F)) (inp_energy hq0 a ?_)
+  intro ψ hh
+  refine inp_add (F := fun n k => Xc (a n k) (q n) (cooL l w d 0 (PP hΦ mask (dp n) F)))
+    (G := fun n k => Xc (a n k) (q n) (cooL l w d 0 (PP hΦ mask (dp n + K) F - PP hΦ mask (dp n) F))) hq0 (mul_nonneg (CD_nonneg hD) (norm_nonneg _))
+    (mul_nonneg (Nat.cast_nonneg K) (norm_nonneg F))
+    (inp_comp hq0 hC.disj (fam_comp hw hC hR hq0 hD hF F)) (inp_energy hq0 a ?_) hh
   refine le_trans (Finset.sum_le_sum fun n _ => ?_)
     (rolling_energy (PP_nested hΦ hw hF.inh) F N (dp := dp) hC.inj K)
   refine (xc_energy (J n) (b := a n) (hC.disj n) _).trans ?_
@@ -2488,7 +2490,7 @@ theorem form_loc {a₀ r E : ℝ} {W : ℝ → ℝ → ℂ} (hW : Ker a₀ r E W
 theorem quad_ker {a₀ r c D₀ : ℝ} {k : ℝ → ℝ → ℂ} (hk : SK a₀ r c D₀ k) (hr : 0 < r) (hc : 0 < c)
     (lam : ℝ) : Ker a₀ r (D₀ * 1) fun x t => k x t * ee (lam * t ^ 2) :=
   hk.ker hr hc (q := fun t => ee (lam * t ^ 2))
-    (ee_continuous.comp (continuous_const.mul (continuous_id.pow 2))).measurable zero_le_one
+    (show Continuous fun t : ℝ => ee (lam * t ^ 2) from ee_continuous.comp (continuous_const.mul (continuous_id.pow 2))).measurable zero_le_one
     fun _ _ => (ee_norm _).le
 
 /-! ### One position -/

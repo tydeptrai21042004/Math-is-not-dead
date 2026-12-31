@@ -629,7 +629,7 @@ theorem root_cells {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F] (hr : 
     integral_biUnion_finset (μ := (volume : Measure ℝ)) (f := f) (TreeFit.lev s) (s := fun u => CC a r u)
     (fun _ _ => measurableSet_Ico) (fun u hu v hv huv => by
       refine Set.disjoint_left.2 fun y h1 h2 => huv ?_
-      refine cc_disj hr [] ((TreeFit.mem_lev.1 hu).trans (TreeFit.mem_lev.1 hv).symm) (x := y) ?_ ?_
+      refine cc_disj (a := a) hr [] ((TreeFit.mem_lev.1 hu).trans (TreeFit.mem_lev.1 hv).symm) (x := y) ?_ ?_
       · rw [List.append_nil]
         exact h1
       · rw [List.append_nil]
@@ -921,7 +921,7 @@ theorem lemma_6_5 (hr : 0 < r) (E : Finset (List Bool)) {φ : 𝒱 → ℝ → �
       _ = _ := one_mul _
   -- the conclusion
   have hL : ∫ y in Ro a r, (‖∑ G, zph a r E φ α G y‖ ^ 2 + ∑ v, ε v * ‖∑ G, avf a r E (α G v) y‖ ^ 2) =
-      ∑ G, ∫ y in Ro a r, n G y + (∫ y in Ro a r, ∑ G, ∑ G', X G G' y).re := by
+      (∑ G, ∫ y in Ro a r, n G y) + (∫ y in Ro a r, ∑ G, ∑ G', X G G' y).re := by
     have h1 : ∫ y in Ro a r, (∑ G, ∑ G', X G G' y).re = (∫ y in Ro a r, ∑ G, ∑ G', X G G' y).re :=
       Complex.reCLM.integral_comp_comm bXX.cint
     have iR : IntegrableOn (fun y => (∑ G, ∑ G', X G G' y).re) (Ro a r) volume :=

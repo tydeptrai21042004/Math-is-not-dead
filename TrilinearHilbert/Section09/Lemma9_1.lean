@@ -82,7 +82,7 @@ theorem three_gap_sum (r₁ r₂ r₃ : ℝ)
   have he : (∑ i ∈ Finset.range N₁, ∑ j ∈ Finset.range N₂, ∑ k ∈ Finset.range N₃,
       r₁^i*r₂^j*r₃^k) =
       (∑ i ∈ Finset.range N₁, r₁^i)*(∑ j ∈ Finset.range N₂, r₂^j)*(∑ k ∈ Finset.range N₃, r₃^k) := by
-    simp only [Finset.mul_sum, Finset.sum_mul]
+    simp only [← Finset.mul_sum, ← Finset.sum_mul]
   rw [he]
   have hA := geom_bound r₁ h₁ h₁' N₁
   have hB := geom_bound r₂ h₂ h₂' N₂
@@ -110,7 +110,7 @@ theorem core_summation_min_add (η a b : ℝ) (hη : 0 ≤ η) (ha : 0 ≤ a) (h
     · rw [min_eq_right hA,min_eq_left (le_of_not_ge hB)]
       exact (min_le_left _ _).trans (by linarith)
   · rw [min_eq_left (le_of_not_ge hA)]
-    exact (min_le_left _ _).trans (by linarith [le_min hη hb : 0 ≤ min η b])
+    exact (min_le_left _ _).trans (by linarith [(le_min hη hb : 0 ≤ min η b)])
 
 theorem min_finite_sum {I : Type*} (S : Finset I) (a : I → ℝ)
     (η : ℝ) (hη : 0 ≤ η) (ha : ∀ i ∈ S, 0 ≤ a i) :
@@ -248,6 +248,8 @@ with quotient of magnitude at most six. -/
 theorem role_divides_six (a : ℤ) (ha : a ≠ 0) (hb : |a| ≤ 3) :
     ∃ t : ℤ, t*a=6 ∧ |t| ≤ 6 := by
   have h := abs_le.mp hb
+  have h1 := h.1
+  have h2 := h.2
   interval_cases a <;> first | contradiction | exact ⟨-2,by decide,by decide⟩ |
     exact ⟨-3,by decide,by decide⟩ | exact ⟨-6,by decide,by decide⟩ |
     exact ⟨6,by decide,by decide⟩ | exact ⟨3,by decide,by decide⟩ | exact ⟨2,by decide,by decide⟩
@@ -275,7 +277,8 @@ theorem localize_third {d : ℕ} (ζ : Fin d → ℝ) (a b c : ℤ)
   have hq : progressionShift q ζ = -(t:ℝ)*((a:ℝ)*progressionShift n ζ+(b:ℝ)*progressionShift m ζ+6*progressionShift p ζ) := by
     unfold q progressionShift
     push_cast
-    simp only [Finset.mul_sum,Finset.sum_add_distrib,add_mul]
+    simp only [Finset.mul_sum, ← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun j _ => ?_
     ring
   refine ⟨q,(e-(a:ℝ)*u-(b:ℝ)*v)/(c:ℝ),?_,rfl,rfl⟩
   rw [hq]
@@ -289,7 +292,7 @@ theorem third_error_bound (a b c : ℤ) (hc : c ≠ 0)
     (u v e U V W : ℝ) (hu : |u| ≤ U) (hv : |v| ≤ V) (he : |e| ≤ W) :
     |(e-(a:ℝ)*u-(b:ℝ)*v)/(c:ℝ)| ≤ W+|(a:ℝ)| *U+|(b:ℝ)| *V := by
   have hc1 : (1:ℝ) ≤ |(c:ℝ)| := by
-    have h : (1:ℤ) ≤ |c| := by omega
+    have h : (1:ℤ) ≤ |c| := by have := abs_pos.mpr hc; omega
     exact_mod_cast h
   have hnum : |e-(a:ℝ)*u-(b:ℝ)*v| ≤ W+|(a:ℝ)| *U+|(b:ℝ)| *V := by
     calc
@@ -299,8 +302,8 @@ theorem third_error_bound (a b c : ℤ) (hc : c ≠ 0)
       _ ≤ _ := by gcongr
   rw [abs_div]
   apply (div_le_iff₀ (lt_of_lt_of_le zero_lt_one hc1)).mpr
-  exact hnum.trans (by nlinarith only [hc1,show 0 ≤ W+|(a:ℝ)| *U+|(b:ℝ)| *V from
-    le_trans (abs_nonneg _) hnum])
+  have h0 := le_trans (abs_nonneg _) hnum
+  exact hnum.trans (by nlinarith only [hc1, h0])
 
 /-- Quantitative local fiber theorem on the finite box witnesses. The horizontal width is 18 N1 + 18 N2 + 36 B,
 and the scalar width
@@ -407,6 +410,7 @@ noncomputable def keyMass {d J K : ℕ} (D : ProgressionFamily d)
   exact ∑ s ∈ S key.1,
     (((globalMassCovered D C key.1 s).filter (fun a => globalOccurrencesFits D C key.1 a key)).card : ℝ)
 
+open Classical in
 /-- The covered occurrence is in both nonfuture label sets. -/
 theorem core_pair_subset {d J K : ℕ} (D : ProgressionFamily d)
     (C : Fin J → Fin 4 → Fin K → Finset ℝ) (b : Fin J) (s : ℤ)
@@ -422,6 +426,7 @@ theorem core_pair_subset {d J K : ℕ} (D : ProgressionFamily d)
     (nonfuture_core D C b a i hi (hc i hi)).mp hni,
     (nonfuture_core D C b a j hj (hc j hj)).mp hnj⟩
 
+open Classical in
 /-- For a core/side pair only the core nonfuture restriction is needed. -/
 theorem core_side_subset {d J K : ℕ} (D : ProgressionFamily d)
     (C : Fin J → Fin 4 → Fin K → Finset ℝ) (b : Fin J) (s : ℤ)
@@ -444,7 +449,7 @@ theorem pair_mass_symm {d J K : ℕ} (D : ProgressionFamily d)
   intro b _
   apply Finset.sum_congr rfl
   intro s _
-  congr 1
+  refine congrArg (fun S : Finset ProgressionTuple => (S.card : ℝ)) ?_
   ext a
   simp only [Finset.mem_filter]
   tauto
@@ -461,8 +466,9 @@ theorem some_core (core : Finset (Fin 4)) (hc : 3 ≤ core.card)
     · exact h.1 hx
     · exact h.2 hx
   have hcard := Finset.card_le_card hs
-  rw [Finset.card_sdiff (Finset.subset_univ _)] at hcard
-  simp [hij] at hcard
+  have h2 : ((Finset.univ : Finset (Fin 4)) \ {i,j}).card = 2 := by
+    rw [Finset.card_sdiff_of_subset (Finset.subset_univ _), Finset.card_univ, Fintype.card_fin,
+      Finset.card_pair hij]
   omega
 
 /-- Integrate the two nonfuture estimates for an arbitrary role pair. -/
@@ -511,6 +517,7 @@ theorem nonfuture_pair {d J K : ℕ} (D : ProgressionFamily d)
     rw [pair_mass_symm]
     exact hcs j i hj hi
 
+open Classical in
 /-- A future key is charged only in its own current block. -/
 theorem wrong_block_empty {d J K : ℕ} (D : ProgressionFamily d)
     (C : Fin J → Fin 4 → Fin K → Finset ℝ) (b : Fin J) (s : ℤ)
@@ -539,7 +546,10 @@ theorem covered_mass {d J K : ℕ} (D : ProgressionFamily d)
     · intro b _ hb
       apply Finset.sum_eq_zero
       intro s _
-      simp [B,wrong_block_empty D C b s key (Ne.symm hb)]
+      have h0 := wrong_block_empty D C b s key (Ne.symm hb)
+      simp only [B]
+      rw [h0]
+      simp
     · simp
   calc
     _ ≤ ∑ b : Fin J, ∑ s ∈ S b, ((∑ ij ∈ P, A b s ij) + ∑ key : GlobalOccurrencesKey J K, B b s key) := by
@@ -547,7 +557,9 @@ theorem covered_mass {d J K : ℕ} (D : ProgressionFamily d)
       intro b _
       apply Finset.sum_le_sum
       intro s _
-      exact_mod_cast block_classification_count D C b (globalMassCovered D C b s)
+      have h1 := block_classification_count D C b (globalMassCovered D C b s)
+      refine ((Nat.cast_le (α := ℝ)).mpr h1).trans (le_of_eq ?_)
+      rw [Nat.cast_add, Nat.cast_sum, Nat.cast_sum]
     _ = _ := by
       simp only [Finset.sum_add_distrib]
       congr 1
@@ -616,7 +628,8 @@ theorem total_mass {d J K : ℕ} (D : ProgressionFamily d)
   have ht := covered_mass D C S
   calc
     _ = (∑ b : Fin J, ∑ s ∈ S b, U b s) + (∑ b : Fin J, ∑ s ∈ S b, ((globalMassCovered D C b s).card:ℝ)) := by
-      simp only [hsplit,Finset.sum_add_distrib]
+      exact (Finset.sum_congr rfl fun b _ => (Finset.sum_congr rfl fun s _ => hsplit b s).trans
+        Finset.sum_add_distrib).trans Finset.sum_add_distrib
     _ ≤ _ := by
       have hU : (∑ b : Fin J, ∑ s ∈ S b, U b s) ≤ 4*(J:ℝ)*κ*D.M^2 := hu
       change (∑ b : Fin J, ∑ s ∈ S b, ((globalMassCovered D C b s).card:ℝ)) ≤
@@ -788,11 +801,11 @@ theorem fiber_cross {d : ℕ} (D : ProgressionFamily d) (Cres gap : ℝ)
     a+p-(b+q) ∉ neighborhoodUAux D.zeta h N K t := by
   intro hcoll
   obtain ⟨k,w,hk,hw,he⟩ := neighborhood_witness D.zeta h N K t A E _ hh hN hK hcoll
-  let j : Fin d → ℤ := fun r => n r + (-1)*m r + (-6)*k r
+  let j : Fin d → ℤ := fun r => 1*n r + (-1)*m r + (-6)*k r
   have hj0 := shift_bound_linear 1 (-1) (-6) n m k V V A hn hm hk
   have hj : progressionShiftBound j D.Q := by
     intro r
-    exact (hj0 r).trans (by norm_num; linarith only [hQ])
+    exact (hj0 r).trans (show |((1:ℤ):ℝ)| *V+|((-1:ℤ):ℝ)| *V+|((-6:ℤ):ℝ)| *A ≤ D.Q by norm_num; linarith only [hQ])
   have hshift : progressionShift j D.zeta = progressionShift n D.zeta-progressionShift m D.zeta-6*progressionShift k D.zeta := by
     unfold j
     rw [shift_linear]
@@ -1484,8 +1497,12 @@ theorem role_growth {d : ℕ} (D : ProgressionFamily d) (Cres : ℝ)
       hAB hsep hcover hgrowth hfactor
   obtain ⟨P2,_,hP2,hcov2⟩ := hcov 2
   refine ⟨(H:ℤ)+(H:ℤ),X,Y,P2,hJ0,hn,hk,?_,?_,hX,hY,hYM,hYdiff,hg 3,hP2,hcov2⟩
-  · convert hn4 using 1 <;> ring
-  · convert hk4 using 1 <;> ring
+  · refine le_trans (le_of_eq ?_) (show (((4*(H:ℤ))*(reserveN D.B):ℤ):ℝ) ≤ _ from hn4)
+    push_cast
+    ring
+  · refine le_trans (le_of_eq ?_) (show h*(((4*(H:ℤ))*(reserveK h D.ν Ri):ℤ):ℝ) ≤ _ from hk4)
+    push_cast
+    ring
 
 end TrilinearHilbert
 
@@ -1707,6 +1724,7 @@ theorem key_hypotheses {d J K : ℕ} (D : ProgressionFamily d)
     SparseHypotheses (keyData D C S key) Cres gap :=
   restrict_hypotheses D Cres HD _
 
+open Classical in
 theorem key_tuple_eq {d J K : ℕ} (D : ProgressionFamily d)
     (C : Fin J → Fin 4 → Fin K → Finset ℝ) (S : Fin J → Finset ℤ) (key : GlobalOccurrencesKey J K)
     (s : ℤ) (hs : s ∈ S key.1) :
@@ -1823,7 +1841,7 @@ theorem counting_block_budget {d : ℕ} (D : ProgressionFamily d)
     rw [he] at hm
     change rangeMass w b+rangeMass (rangeMass w) ts ≤ _ at hm
     have hx : ((ts.length:ℝ)*α)*D.M^2 ≤ 2*D.L*D.M^2 := by nlinarith only [ht,hm,hb]
-    have hstep := (mul_le_mul_right (show 0 < D.M^2 by positivity)).mp hx
+    have hstep := le_of_mul_le_mul_right hx (show 0 < D.M^2 by positivity)
     change (bs.length:ℝ) ≤ _
     rw [he,List.length_cons,Nat.cast_add,Nat.cast_one]
     apply (le_div_iff₀ hα).mpr
@@ -1889,7 +1907,7 @@ theorem flatten_block_order (bs : List (List ℤ))
     constructor
     · intro b hmem
       rcases List.mem_cons.mp hmem with rfl | hmem
-      · exact left_order a bs.flatten h
+      · exact left_order b bs.flatten h
       · exact hb b hmem
     · apply List.pairwise_cons.mpr
       refine ⟨?_,hp⟩
@@ -1945,7 +1963,8 @@ theorem padded_union {A : Type*} [DecidableEq A] (ps : List (Finset A)) (K : ℕ
     obtain ⟨k,hk⟩ := List.mem_iff_get.mp hP
     let j : Fin K := ⟨k.val,lt_of_lt_of_le k.isLt hK⟩
     refine ⟨j,?_⟩
-    simpa [orderedBlocksPadded,j,k.isLt,hk] using ha
+    subst hk
+    simpa [orderedBlocksPadded,j,k.isLt] using ha
 
 theorem indexed_order {d : ℕ} (D : ProgressionFamily d) (α δ : ℝ)
     (b c : Fin (countingBlocks D α δ).length) (hbc : b < c)
@@ -1982,7 +2001,8 @@ theorem indexed_union {d : ℕ} (D : ProgressionFamily d) (α δ : ℝ) (hδα :
       simpa using hs
     obtain ⟨B,hB,hsB⟩ := List.mem_flatten.mp hf
     obtain ⟨b,hb⟩ := List.mem_iff_get.mp hB
-    exact Finset.mem_biUnion.mpr ⟨b,Finset.mem_univ _,by simpa [blockSets,hb] using hsB⟩
+    subst hb
+    exact Finset.mem_biUnion.mpr ⟨b,Finset.mem_univ _,by simpa [blockSets] using hsB⟩
 
 /-- Finite partition mass, with no sum over extra scales. -/
 theorem indexed_mass {d : ℕ} (D : ProgressionFamily d) (α δ : ℝ) (hδα : δ ≤ α) :
@@ -2095,9 +2115,9 @@ theorem four_actual_ranges {d : ℕ} (D : ProgressionFamily d) (S : Finset ℤ)
   have hca := cross_order a (b++(c++f)) hp
   have hcb := cross_order b (c++f) htail
   have hcc := cross_order c f htail'
-  have na := strict_nodup a (left_order a _ hp)
-  have nb := strict_nodup b (left_order b _ htail)
-  have nc := strict_nodup c (left_order c _ htail')
+  have na := strict_nodup a (left_order a (b++(c++f)) hp)
+  have nb := strict_nodup b (left_order b (c++f) htail)
+  have nc := strict_nodup c (left_order c f htail')
   have nf := strict_nodup f (right_order c f htail')
   have hset : a.toFinset ∪ b.toFinset ∪ c.toFinset ∪ f.toFinset = O := by
     ext s
@@ -2114,7 +2134,7 @@ theorem four_actual_ranges {d : ℕ} (D : ProgressionFamily d) (S : Finset ℤ)
   have hsub (V : Finset ℤ) (hV : V ∈ [a.toFinset,b.toFinset,c.toFinset,f.toFinset]) : V ⊆ O := by
     intro s hs
     rw [← hset]
-    simp only [List.mem_cons,List.mem_nil_iff,false_or] at hV
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at hV
     rcases hV with rfl | rfl | rfl | rfl <;> simp [hs]
   refine ⟨a.toFinset,b.toFinset,c.toFinset,f.toFinset,hset,?_,?_,?_,?_⟩
   · intro s hs t ht
@@ -2125,7 +2145,7 @@ theorem four_actual_ranges {d : ℕ} (D : ProgressionFamily d) (S : Finset ℤ)
     exact hcc s (by simpa using hs) t (by simpa using ht)
   · intro V hV
     have hVo := hsub V hV
-    simp only [List.mem_cons,List.mem_nil_iff,false_or] at hV
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at hV
     rcases hV with rfl | rfl | rfl | rfl
     · exact hm a na ha hVo
     · exact hm b nb hb hVo
@@ -2332,7 +2352,7 @@ theorem rounded_block_cover_index {d : ℕ} (D : ProgressionFamily d) (Cres h : 
   have hlen : ps.length ≤ K := by
     change (ps.length:ℝ)*((κ/D.L)*D.M/5) ≤ D.M at hbudget
     have ht : (ps.length:ℝ) ≤ 5*(D.L/κ) := by
-      apply (mul_le_mul_right (show 0 < (κ/D.L)*D.M/5 by positivity)).mp
+      refine le_of_mul_le_mul_right ?_ (show 0 < (κ/D.L)*D.M/5 by positivity)
       have he : 5*(D.L/κ)*((κ/D.L)*D.M/5)=D.M := by field_simp [hκ.ne',hL.ne'] <;> ring
       rwa [he]
     exact_mod_cast ht.trans hKlen
@@ -2352,7 +2372,8 @@ theorem rounded_block_cover_index {d : ℕ} (D : ProgressionFamily d) (Cres h : 
     · have hCa : C a = ∅ := by simp [C,orderedBlocksPadded,ha]
       rw [hCa]
       refine ⟨Finset.empty_subset _,∅,?_,?_⟩
-      · simp; positivity
+      · rw [Finset.card_empty, Nat.cast_zero]
+        exact mul_nonneg (Nat.cast_nonneg _) hM.le
       · simp [denseCoverIntegrationDiff,iteratedSumset]
   · apply le_trans _ hm
     apply Finset.sum_le_sum
@@ -2537,7 +2558,7 @@ theorem large_middle_gap {d : ℕ} (D : ProgressionFamily d) (Cres gap : ℝ)
   obtain ⟨k,hΓ,hk,hell⟩ := log_thinning D Cres gap H
   have hc := (div_le_iff₀ (show 0 < 8*δ by positivity)).mp hcount
   have hbig : 43*sparseLogFactor D ≤ (C.card:ℝ) := by
-    apply (mul_le_mul_right (show 0 < 8*δ by positivity)).mp
+    refine le_of_mul_le_mul_right ?_ (show 0 < 8*δ by positivity)
     nlinarith only [hc,hlarge]
   have hkc : k ≤ C.card := by
     have h : (k:ℝ) ≤ C.card := by linarith only [hk,hbig,show 0 ≤ (k:ℝ) by positivity]
@@ -2573,7 +2594,13 @@ theorem future_radius_gap {d : ℕ} (D : ProgressionFamily d) (Cres gap α δ : 
   have hut := indexed_order D α δ b c hbc t u ht hu
   have hr := radius_gap D t u 0 H.radius_pos (by omega)
   have hr' : D.radius u ≤ D.radius t := by simpa using hr
-  have hΓ : 0 ≤ reserveGamma D := by unfold reserveGamma; have hν := H.nu_ge; have hμ := H.mu_pos; positivity
+  have hΓ : 0 ≤ reserveGamma D := by
+    unfold reserveGamma
+    have hν := H.nu_ge
+    have hμ := H.mu_pos
+    have hν0 : 0 ≤ D.ν := by linarith
+    unfold reserveDim
+    positivity
   exact (mul_le_mul_of_nonneg_left hr' hΓ).trans hgap
 
 /-- Each distinct tuple in a finite range occurs on at most L scales. The bound uses the real tuple record and the
@@ -2642,7 +2669,7 @@ theorem range_members {d J K : ℕ} (D : ProgressionFamily d)
   have hsub : V ⊆ keyRangesOccupied (keyData D C S key) (S key.1) := by
     intro s hs
     rw [← hu]
-    simp only [List.mem_cons,List.mem_nil_iff,false_or] at hv
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at hv
     rcases hv with rfl | rfl | rfl | rfl <;> simp [hs]
   refine ⟨fun s hs => (Finset.mem_filter.mp (hsub hs)).1,?_,fun s hs => (Finset.mem_filter.mp (hsub hs)).2⟩
   exact Finset.card_pos.mp (by exact_mod_cast (lt_of_lt_of_le (by positivity : 0 < ρ/(8*δ)) (hm V hv)))
@@ -2905,10 +2932,12 @@ theorem large_key_count {d J K : ℕ} (D : ProgressionFamily d)
     (futurePiece C key 0) (futurePiece C key 1) (futurePiece C key 2) (P2 0) (P2 1) (X 2) (Y 2)
     (fun s hs => hmem s (a s) (ha s hs)) (fun f hf => hmem (scale f) f (hFsc f hf).2)
     hdata0.2.2.2.2.2.1 hdata1.2.2.2.2.2.1 hcov0 hcov1
-    hdata2.1 hdata2.2.1 hdata2.2.2.1 hYdiff hdata2.2.2.2.1
+    hdata2.1 hdata2.2.1 hdata2.2.2.1 hYdiff hdata2.2.2.2.2.1
     (key_anchor_subset D C S key A 2) (by convert hanchorCount using 1 <;> ring)
   have hFcount := last_range_count E Cres 50 ρ HE i j hi hj hij Fsc hFs (hm Fsc (by simp)).1
   rw [← hFeq] at hFcount
+  rw [show E.M = D.M from rfl, show E.L = D.L from rfl] at hFcount
+  rw [show sparseLogFactor E = sparseLogFactor D from rfl] at hPcount
   have hq : (1/344:ℝ)*ρ/(δ*sparseLogFactor D) ≤ (P.card:ℝ) := by
     convert hPcount using 1 <;> field_simp [hδ.ne',show sparseLogFactor D ≠ 0 by linarith] <;> ring
   have hF' : (1/344:ℝ)*ρ*D.M^2/D.L ≤ (F.card:ℝ) := by
@@ -3044,6 +3073,9 @@ theorem rounded_geometry {d : ℕ} (D : ProgressionFamily d)
   have hg := geometry_accounting (Finset.univ : Finset (GlobalOccurrencesKey J K)) ρ mass E.L (sparseLogFactor E)
     α κ δ (J:ℝ) (K:ℝ) 3 20480001 keyConstant HE.L_ge he1 hα hκ hδ
     (by positivity) (by positivity) (by norm_num) (by norm_num) hc0 hJcap hKmax hkcard (fun key _ => hkey key) hm
+  show mass ≤ 12*(E.L*κ/α)+6*Real.sqrt (E.L*α)+
+    geometryConstant*sparseLogFactor E*E.L^29/(α^4*κ^24)*δ^(1/10:ℝ)
+  unfold geometryConstant
   convert hg using 1 <;> ring
 
 /-- Rounding relaxes μ and ν by factors of two; this costs at most
@@ -3158,7 +3190,8 @@ theorem uniform_geometry : UniformGeometryStatement := by
       Real.rpow_neg hα.le,Real.rpow_neg hκ.le]
     norm_num [Real.rpow_natCast] <;> field_simp [hα.ne',hκ.ne'] <;> ring
   apply hg.trans
-  rw [he]
+  rw [show sparseLogFactor D*D.L^29*α^(-4:ℝ)*κ^(-24:ℝ)*δ^(1/10:ℝ) =
+    sparseLogFactor D*D.L^29*(α^(-4:ℝ)*κ^(-24:ℝ))*δ^(1/10:ℝ) by ring, he]
   have h1 := mul_le_mul_of_nonneg_right hc12 (show 0 ≤ D.L*κ/α by positivity)
   have h2 := mul_le_mul_of_nonneg_right hc6 (Real.sqrt_nonneg (D.L*α))
   have h3 := mul_le_mul_of_nonneg_right hcG (show 0 ≤ sparseLogFactor D*D.L^29/(α^4*κ^24)*δ^(1/10:ℝ) by positivity)
@@ -3314,7 +3347,7 @@ theorem annular_height {d : ℕ} (D : ProgressionFamily d)
     (hpos : 0 < |(∑ i ∈ T, ((i.val:ℝ)-(l.val:ℝ))*a i)+36*progressionShift n D.zeta|) :
     heightValue (d+1) B (heightVector D T l a)
       |(∑ i ∈ T, ((i.val:ℝ)-(l.val:ℝ))*a i)+36*progressionShift n D.zeta| := by
-  refine ⟨hpos,Fin.cons (1:ℤ) n,fun _ => 1,?_,fun _ => ⟨by omega,hB⟩,?_⟩
+  refine ⟨hpos,Fin.cons (1:ℤ) n,fun _ => 1,?_,fun _ => ⟨by simp,hB⟩,?_⟩
   · intro j
     refine Fin.cases ?_ (fun k => ?_) j
     · simpa using (show (1:ℝ) ≤ (B:ℝ) by exact_mod_cast hB)
@@ -3399,12 +3432,27 @@ theorem sparse_hypotheses {d : ℕ} (D : ProgressionFamily d) (H : FrequencyTest
       ¬ (D.μ * D.radius s / 1000 ≤ |progressionShift n D.zeta| ∧ |progressionShift n D.zeta| ≤ 1000*D.ν*D.radius s))
     (hQ : Cres*((d:ℝ)+1)^2*D.B ≤ D.Q) (hSig : Cres*((d:ℝ)+1)^2*D.ν ≤ D.Sig) :
     SparseHypotheses D Cres 1000 := by
-  refine { core_card := H.core_card, radius_pos := H.radius_pos, M_ge := hM,
-    L_ge := (le_max_left _ _).trans hL, B_ge := H.B_ge, mu_pos := H.mu_pos,
-    mu_le := H.mu_le, nu_ge := H.nu_ge, label_bound := hlabel, tuple_labels := H.tuple_labels,
-    pair_unique := ?_, pair_occurs := ?_, side_nonneg := hside0, side_sum := hside,
-    side_incidence := hinc, separated := H.separated, annular := H.annular,
-    pure_shift_gap := hgap, shift_reserve := hQ, separation_reserve := hSig }
+  refine {
+    core_card := H.core_card
+    radius_pos := H.radius_pos
+    M_ge := hM
+    L_ge := (le_max_left _ _).trans hL
+    B_ge := H.B_ge
+    mu_pos := H.mu_pos
+    mu_le := H.mu_le
+    nu_ge := H.nu_ge
+    label_bound := hlabel
+    tuple_labels := H.tuple_labels
+    pair_unique := ?_
+    pair_occurs := ?_
+    side_nonneg := hside0
+    side_sum := hside
+    side_incidence := hinc
+    separated := H.separated
+    annular := H.annular
+    pure_shift_gap := hgap
+    shift_reserve := hQ
+    separation_reserve := hSig }
   · intro i hi j hj hij s hs t ht a ha b hb
     exact progression_application_pair_unique D H i j hi hj hij s t hs ht a b ha hb
   · intro i hi j hj hij x y

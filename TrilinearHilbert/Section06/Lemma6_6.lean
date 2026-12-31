@@ -177,7 +177,7 @@ def LM (e : ℤ) : (T3 ι → ℝ) →L[ℝ] (ι → ℝ) := resL inA + (e : ℝ
 /-- The coupled amplitude: partitions in the three slots, the equality cutoff for the carry in slot `m`, and the
 source amplitude at the lift determined by the carry in slot `i`. -/
 def ampB (χ : (ι → ℝ) → ℂ) (e f : ℤ) (ki km : ι → ℤ) (z : T3 ι → ℝ) : ℂ :=
-  rho (resL inA z) * rho (resL inB z) * rho (resL inT z) * rho ((resL inT - LM f) z + -lat km) *
+  rho (resL inA z) * rho (resL inB z) * rho (resL inT z) * rho ((resL inT - LM f : (T3 ι → ℝ) →L[ℝ] (ι → ℝ)) z + -lat km) *
     χ (LM e z + lat ki)
 
 theorem ampB_support {χ : (ι → ℝ) → ℂ} {e f : ℤ} {ki km : ι → ℤ} (z : T3 ι → ℝ)
@@ -1185,7 +1185,7 @@ theorem approx16 {Z : ℝ → ℂ} (h0 : ∀ y, y ∉ Set.Ico (0 : ℝ) 1 → Z 
     (hZ : MemLp Z 2 (volume : Measure ℝ)) {ε : ℝ} (hε : 0 < ε) :
     ∃ s : Finset ℤ, ∫ y in Set.Ioc (-8 : ℝ) 8, ‖Z y - ∑ m ∈ s, 1 / 16 *
       (∫ x, Z x * ep (-((m : ℝ) / 16) * x)) * ep ((m : ℝ) / 16 * y)‖ ^ 2 ≤ ε := by
-  obtain ⟨c, hc⟩ : ∃ c : ℤ → ℂ, c = fun m => ∫ x, Z x * ep (-((m : ℝ) / 16) * x) := ⟨_, rfl⟩
+  obtain ⟨c, hc⟩ : ∃ c : ℤ → ℂ, c = fun (m : ℤ) => ∫ x, Z x * ep (-((m : ℝ) / 16) * x) := ⟨_, rfl⟩
   have hce : ∀ m : ℤ, ∫ x, Z x * ep (-((m : ℝ) / 16) * x) = c m := fun m => by rw [hc]
   simp only [hce]
   have hbox : ∀ m : ℤ, ∫ y in Set.Ioc (-8 : ℝ) 8, Z y * ep (-((m : ℝ) / 16) * y) = c m := fun m => by
@@ -1261,7 +1261,7 @@ theorem approx16 {Z : ℝ → ℂ} (h0 : ∀ y, y ∉ Set.Ico (0 : ℝ) 1 → Z 
           · exact sub_zero _
   -- compare the two sums
   have k1 : HasSum (fun n : ℤ => if n ∈ s then (0 : ℝ) else ‖c n‖ ^ 2) (S - ∑ m ∈ s, ‖c m‖ ^ 2) := by
-    have h1 := hasSum_sum_of_ne_finset_zero (s := s)
+    have h1 := hasSum_sum_of_ne_finset_zero (L := SummationFilter.unconditional _) (s := s)
       (f := fun n : ℤ => if n ∈ s then ‖c n‖ ^ 2 else (0 : ℝ)) fun n hn => if_neg hn
     rw [sum_congr rfl fun n hn => if_pos hn] at h1
     refine (p1.sub h1).congr_fun fun n => ?_
@@ -1285,7 +1285,7 @@ theorem approx16 {Z : ℝ → ℂ} (h0 : ∀ y, y ∉ Set.Ico (0 : ℝ) 1 → Z 
 /-- **Bessel's inequality over a finite set of integers.** -/
 theorem bessel_two {U : ℝ → ℂ} (hU : Unit2 U) {β : ℝ} (hβ : β ≠ 0) (s : Finset ℤ) :
     ∑ n ∈ s, ‖∫ z, U z * ep ((n : ℝ) * β * z)‖ ^ 2 ≤ 2 * (1 + 1 / |β|) := by
-  obtain ⟨f, hf⟩ : ∃ f : ℤ → ℝ, f = fun n => ‖∫ z, U z * ep ((n : ℝ) * β * z)‖ ^ 2 := ⟨_, rfl⟩
+  obtain ⟨f, hf⟩ : ∃ f : ℤ → ℝ, f = fun (n : ℤ) => ‖∫ z, U z * ep ((n : ℝ) * β * z)‖ ^ 2 := ⟨_, rfl⟩
   have hfe : ∀ n : ℤ, ‖∫ z, U z * ep ((n : ℝ) * β * z)‖ ^ 2 = f n := fun n => by rw [hf]
   have f0 : ∀ n, 0 ≤ f n := fun n => by
     rw [← hfe]
@@ -1447,7 +1447,7 @@ theorem bil {Z U U' : ℝ → ℂ} (mZ : Measurable Z) (h0 : ∀ y, y ∉ Set.Ic
   have hM0 : 0 ≤ M := (norm_nonneg _).trans (hM 0)
   refine le_of_forall_pos_le_add fun δ hδ => ?_
   obtain ⟨s, hs⟩ := approx16 h0 hZ (by positivity : 0 < δ ^ 2 / 3)
-  obtain ⟨c, hc⟩ : ∃ c : ℤ → ℂ, c = fun m => ∫ x, Z x * ep (-((m : ℝ) / 16) * x) := ⟨_, rfl⟩
+  obtain ⟨c, hc⟩ : ∃ c : ℤ → ℂ, c = fun (m : ℤ) => ∫ x, Z x * ep (-((m : ℝ) / 16) * x) := ⟨_, rfl⟩
   have hce : ∀ m : ℤ, ∫ x, Z x * ep (-((m : ℝ) / 16) * x) = c m := fun m => by rw [hc]
   have hcM : ∀ m, ‖c m‖ ≤ M := fun m => by
     rw [← hce]
@@ -1522,8 +1522,8 @@ theorem bil {Z U U' : ℝ → ℂ} (mZ : Measurable Z) (h0 : ∀ y, y ∉ Set.Ic
       · rw [hU'.van w hw, zero_mul, zero_mul, zero_mul, add_zero]
     · rw [hU.van z hz, zero_mul, zero_mul, zero_mul, add_zero]
   -- the trigonometric part
-  obtain ⟨A, hA⟩ : ∃ A : ℤ → ℂ, A = fun m => ∫ z, U z * ep ((m : ℝ) * (ξ / 16) * z) := ⟨_, rfl⟩
-  obtain ⟨B, hB⟩ : ∃ B : ℤ → ℂ, B = fun m => ∫ w, U' w * ep ((m : ℝ) * (ζ / 16) * w) := ⟨_, rfl⟩
+  obtain ⟨A, hA⟩ : ∃ A : ℤ → ℂ, A = fun (m : ℤ) => ∫ z, U z * ep ((m : ℝ) * (ξ / 16) * z) := ⟨_, rfl⟩
+  obtain ⟨B, hB⟩ : ∃ B : ℤ → ℂ, B = fun (m : ℤ) => ∫ w, U' w * ep ((m : ℝ) * (ζ / 16) * w) := ⟨_, rfl⟩
   have hAe : ∀ m : ℤ, ∫ z, U z * ep ((m : ℝ) * (ξ / 16) * z) = A m := fun m => by rw [hA]
   have hBe : ∀ m : ℤ, ∫ w, U' w * ep ((m : ℝ) * (ζ / 16) * w) = B m := fun m => by rw [hB]
   have iA : ∀ m : ℤ, Integrable fun z => U z * ep ((m : ℝ) * (ξ / 16) * z) := fun m =>

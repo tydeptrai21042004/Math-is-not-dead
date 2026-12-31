@@ -165,7 +165,7 @@ theorem ch_int (lam : Fin k → ℤ) : ∫ u, ch lam u ∂(hm k) = if lam = 0 th
 
 theorem smul_mp {n : ℤ} (hn : n ≠ 0) : MeasurePreserving (fun u : Tor k => n • u) (hm k) (hm k) :=
   measurePreserving_pi (fun _ => AddCircle.haarAddCircle) (fun _ => AddCircle.haarAddCircle)
-    fun _ => measurePreserving_zsmul AddCircle.haarAddCircle hn
+    fun _ => Measure.measurePreserving_zsmul AddCircle.haarAddCircle hn
 
 theorem smul_meas (n : ℤ) : Measurable fun u : Tor k => n • u := (continuous_zsmul n).measurable
 
@@ -211,7 +211,7 @@ theorem pair_int {a b : ℤ} (hab : a ≠ b) {f g : Tor k → ℂ} (hf : Measura
   have hg2 : Measurable fun u => ‖g u‖ₑ ^ (2 : ℝ) := hg.enorm.pow_const _
   have h1 : ∫⁻ p, (‖f (p.1 + a • p.2)‖ₑ * ‖g (p.1 + b • p.2)‖ₑ) ^ (2 : ℝ) ∂((hm k).prod (hm k)) =
       ∫⁻ q : Tor k × Tor k, ‖f q.1‖ₑ ^ (2 : ℝ) * ‖g q.2‖ₑ ^ (2 : ℝ) ∂((hm k).prod (hm k)) := by
-    rw [← (shear (k := k) hab).lintegral_comp ((hf2.comp measurable_fst).mul (hg2.comp measurable_snd))]
+    rw [← (shear (k := k) hab).lintegral_comp (f := fun q : Tor k × Tor k => ‖f q.1‖ₑ ^ (2 : ℝ) * ‖g q.2‖ₑ ^ (2 : ℝ)) ((hf2.comp measurable_fst).mul (hg2.comp measurable_snd))]
     refine lintegral_congr fun p => ?_
     exact ENNReal.mul_rpow_of_nonneg _ _ zero_le_two
   rw [h1, lintegral_prod_mul hf2.aemeasurable hg2.aemeasurable, ENNReal.mul_rpow_of_nonneg _ _ (by norm_num)]
@@ -1413,7 +1413,7 @@ theorem test_four (H : Ker L D W) {π' : (Fin d → ℤ) →ₗ[ℤ] (Fin k → 
         nu (r * (Q + progressionShift n₀ ξ)) (r * (T + progressionShift m₀ ξ)) ^ L) + errF L D ε U * P.mass := by
   have hA0 : 0 ≤ C * ∏ j, P.amp π' j := mul_nonneg hC (prod_nonneg fun j _ => l2c_nonneg)
   rw [form_expand H.weak]
-  have h1 := sample (W := W) P.ix P.dd (fun a => r * (Q + progressionShift (P.NN a) ξ))
+  have h1 := sample (A := C * ∏ j, P.amp π' j) (W := W) P.ix P.dd (fun a => r * (Q + progressionShift (P.NN a) ξ))
     (fun a => r * (T + progressionShift (P.MM s0 a) ξ)) (fun a => π' (P.NN a) = π' n₀ ∧ π' (P.MM s0 a) = π' m₀) H.weak
     (q₀ := r * (Q + progressionShift n₀ ξ)) (τ₀ := r * (T + progressionShift m₀ ξ)) hε hU
     (fun a ha hR' => ⟨(coset_near hr hG (hbox a ha).1 href.bn Q href.mq).1 hR'.1,
@@ -1423,7 +1423,7 @@ theorem test_four (H : Ker L D W) {π' : (Fin d → ℤ) →ₗ[ℤ] (Fin k → 
       · have h2 : π' (P.MM s0 a) ≠ π' m₀ := fun h2 => hR' ⟨h, h2⟩
         exact absurd hmod.2 (not_le.2 ((coset_near hr hG (hbox a ha).2 href.bm T href.mt).2 h2))
       · exact absurd hmod.1 (not_le.2 ((coset_near hr hG (hbox a ha).1 href.bn Q href.mq).2 h)))
-    (coset4 π' s0_inj hC hR (π' n₀) (π' m₀))
+    (by convert coset4 π' s0_inj hC hR (π' n₀) (π' m₀))
   rw [dd_mass] at h1
   refine h1.trans (add_le_add (mul_le_mul_of_nonneg_left (fw_mu H _ _) hA0) le_rfl)
 
@@ -1502,6 +1502,7 @@ theorem schur {M N : Type*} (s : Finset M) (t : Finset N) (R : M → N → Prop)
   have e2 : ∑ p ∈ (s ×ˢ t).filter (fun p => R p.1 p.2), x p.1 ^ 2 ≤ c₁ * X := by
     rw [sum_filter, sum_product, hX, mul_sum, sum_filter]
     refine sum_le_sum fun m hm => ?_
+    dsimp only
     rw [← sum_filter, sum_const, nsmul_eq_mul]
     by_cases h : ∃ n ∈ t, R m n
     · rw [if_pos h]
@@ -1512,6 +1513,7 @@ theorem schur {M N : Type*} (s : Finset M) (t : Finset N) (R : M → N → Prop)
   have e3 : ∑ p ∈ (s ×ˢ t).filter (fun p => R p.1 p.2), y p.2 ^ 2 ≤ c₂ * Y := by
     rw [sum_filter, sum_product, sum_comm, hY, mul_sum]
     refine sum_le_sum fun n hn => ?_
+    dsimp only
     rw [← sum_filter, sum_const, nsmul_eq_mul]
     exact mul_le_mul_of_nonneg_right (h₂ n hn) (sq_nonneg _)
   rw [e1]
@@ -1556,20 +1558,27 @@ theorem col_card {N : Type*} (t : Finset N) (q : N → ℝ) (hsep : ∀ n ∈ t,
     {Λ : ℝ} (hΛ : 1 ≤ Λ) : ((t.filter fun n => |x + q n| ≤ Λ).card : ℝ) ≤ 3 * Λ := by
   obtain ⟨u, hu⟩ : ∃ u, u = t.filter fun n => |x + q n| ≤ Λ := ⟨_, rfl⟩
   rw [← hu]
-  have hinj : Set.InjOn (fun n => ⌊q n⌋) (u : Set N) := by
+  rcases u.eq_empty_or_nonempty with h0 | h0
+  · rw [h0, card_empty, Nat.cast_zero]
+    linarith
+  obtain ⟨n₀, hn₀, hmin⟩ := exists_min_image u q h0
+  have hinj : Set.InjOn (fun n => ⌊q n - q n₀⌋) (u : Set N) := by
     intro n hn n' hn' h
     rw [mem_coe, hu, mem_filter] at hn hn'
     by_contra hne
     have h1 := hsep n hn.1 n' hn'.1 hne
     have h2 := Int.abs_sub_lt_one_of_floor_eq_floor h
+    rw [sub_sub_sub_cancel_right] at h2
     linarith
-  have h1 := int_card (u.image fun n => ⌊q n⌋) (a := -Λ - x - 1) (b := Λ - x) (by linarith) fun m hm => by
+  have h1 := int_card (u.image fun n => ⌊q n - q n₀⌋) (a := 0) (b := 2 * Λ) (by linarith) fun m hm => by
     obtain ⟨n, hn, rfl⟩ := mem_image.1 hm
-    rw [hu, mem_filter] at hn
+    have h5 := hmin n hn
+    rw [hu, mem_filter] at hn hn₀
     have h2 := abs_le.1 hn.2
-    have h3 := Int.floor_le (q n)
-    have h4 := Int.lt_floor_add_one (q n)
-    exact ⟨by linarith [h2.1], by linarith [h2.2]⟩
+    have h2' := abs_le.1 hn₀.2
+    have h3 := Int.floor_le (q n - q n₀)
+    have h4 : (0 : ℝ) ≤ ⌊q n - q n₀⌋ := by exact_mod_cast Int.floor_nonneg.2 (sub_nonneg.2 h5)
+    exact ⟨h4, by linarith [h2.2, h2'.1]⟩
   rw [card_image_of_injOn hinj] at h1
   linarith
 
@@ -1682,14 +1691,14 @@ theorem shell_sum {N : Type*} (s : Finset ℤ) (t : Finset N) (c : ℤ → ℂ) 
     have a3 := schur s t (fun m n => sh m n = i) (fun m => ‖c m‖) (fun n => ‖e n‖) (fun _ => norm_nonneg _)
       (fun _ => norm_nonneg _) (c₁ := 3 * 2 ^ i) (c₂ := 33 * 2 ^ i)
       (fun m _ => le_trans (by
-        exact_mod_cast card_le_card fun n hn => mem_filter.2 ⟨(mem_filter.1 hn).1, a1 m n (mem_filter.1 hn).2⟩)
+        exact Nat.cast_le.2 <| le_trans (le_of_eq (by congr)) (card_le_card (s := t.filter fun n => sh m n = i) (t := t.filter fun n => |(m : ℝ) / 16 + q n| ≤ 2 ^ i) fun n hn => mem_filter.2 ⟨(mem_filter.1 hn).1, a1 m n (mem_filter.1 hn).2⟩))
           (col_card t q hsep ((m : ℝ) / 16) hΛ))
       (fun n _ => le_trans (by
-        exact_mod_cast card_le_card fun m hm => mem_filter.2 ⟨(mem_filter.1 hm).1, a1 m n (mem_filter.1 hm).2⟩)
+        exact Nat.cast_le.2 <| le_trans (le_of_eq (by congr)) (card_le_card (s := s.filter fun m => sh m n = i) (t := s.filter fun m : ℤ => |(m : ℝ) / 16 + q n| ≤ 2 ^ i) fun m hm => mem_filter.2 ⟨(mem_filter.1 hm).1, a1 m n (mem_filter.1 hm).2⟩))
           (row_card s (q n) hΛ)) (by positivity) (by positivity)
-    refine a3.trans ?_
+    refine (le_of_eq (sum_congr rfl fun m _ => sum_congr rfl fun n _ => by congr)).trans (a3.trans ?_)
     have a4 : ∑ m ∈ s.filter (fun m => ∃ n ∈ t, sh m n = i), ‖c m‖ ^ 2 ≤ wmass ξ r Q B (2 ^ i) c := by
-      refine win_part hc s fun m _ hm => ?_
+      refine (le_of_eq (sum_congr (by congr) fun _ _ => rfl)).trans (win_part hc s (R := fun m => ∃ n ∈ t, sh m n = i) fun m _ hm => ?_)
       obtain ⟨n, hn, h⟩ := hm
       obtain ⟨v, hv, hqv⟩ := hq n hn
       exact ⟨v, hv, by rw [← hqv]; exact a1 m n h⟩
@@ -1698,7 +1707,7 @@ theorem shell_sum {N : Type*} (s : Finset ℤ) (t : Finset N) (c : ℤ → ℂ) 
       have a6 : (0 : ℝ) ≤ (2 ^ i) ^ 2 := sq_nonneg _
       nlinarith
     rw [← hE]
-    exact mul_le_mul a5 (mul_le_mul_of_nonneg_right (Real.sqrt_le_sqrt a4) hE0)
+    exact mul_le_mul a5 (mul_le_mul_of_nonneg_right (Real.sqrt_le_sqrt ((le_of_eq (sum_congr (by congr) fun _ _ => rfl)).trans a4)) hE0)
       (mul_nonneg (Real.sqrt_nonneg _) hE0) (by positivity)
   -- all entries
   have h4 : ∀ m ∈ s, ∀ n ∈ t, ‖c m * e n * Kn m n‖ ≤ ∑ i ∈ range J',
@@ -2135,8 +2144,10 @@ theorem JJ_approx (H : Ker' L D W) (hS : Supp4 W) (l : Fin 4) (hσ : SideF σ θ
       refine (hterm m t).trans (integral_congr_ae (Filter.Eventually.of_forall fun u => ?_))
       show W (u - (l.val : ℝ) * t) t * ep ((m : ℝ) / 16 * u) * (ep (q * u) * ep (β * t)) = _
       by_cases hu : u ∈ Set.Icc (-1 : ℝ) 1
-      · rw [Set.indicator_of_mem hu]
-      · rw [hS l u t (not_le.1 fun h => hu (abs_le.1 h)), zero_mul, zero_mul, zero_mul, zero_mul]
+      · beta_reduce
+        rw [Set.indicator_of_mem hu]
+      · beta_reduce
+        rw [hS l u t (not_le.1 fun h => hu (abs_le.1 h)), zero_mul, zero_mul, zero_mul, zero_mul]
     have c3 : ∀ t u, W (u - (l.val : ℝ) * t) t * η u * (ep (q * u) * ep (β * t)) =
         ∑ m ∈ s, 1 / 16 * cS16 σ m * (W (u - (l.val : ℝ) * t) t *
           (Set.Icc (-1 : ℝ) 1).indicator (fun u => ep ((m : ℝ) / 16 * u)) u * (ep (q * u) * ep (β * t))) := by
@@ -2617,7 +2628,7 @@ theorem avg_shell {Ω : Type*} [MeasurableSpace Ω] (Pr : Measure Ω) [IsProbabi
   have h2 : ∫ ω, (b ω - m) ^ 2 ∂Pr = (∫ ω, b ω ^ 2 ∂Pr) - 2 * m * m + m ^ 2 := by
     have e : ∀ ω, (b ω - m) ^ 2 = b ω ^ 2 - 2 * m * b ω + m ^ 2 := fun ω => by ring
     rw [integral_congr_ae (Filter.Eventually.of_forall e),
-      integral_add (hi2.sub (hi.const_mul (2 * m))) (integrable_const _), integral_sub hi2 (hi.const_mul (2 * m)),
+      integral_add (f := fun ω => b ω ^ 2 - 2 * m * b ω) (hi2.sub (hi.const_mul (2 * m))) (integrable_const _), integral_sub hi2 (hi.const_mul (2 * m)),
       integral_const_mul, integral_const, probReal_univ, one_smul, ← hm]
   rw [← hm]
   nlinarith
@@ -2766,7 +2777,7 @@ theorem ln_double (c : J → ℂ) (ν : J → ℝ) (x a r : ℝ) :
     unfold ln
     rw [map_sum, sum_mul_sum]
     refine sum_congr rfl fun j _ => sum_congr rfl fun j' _ => ?_
-    rw [map_mul, ep_neg, sub_mul, sub_eq_add_neg, ep_add]
+    rw [map_mul, ep_neg, show (ν j - ν j') * (y - x) = ν j * (y - x) + -(ν j' * (y - x)) by ring, ep_add]
     ring
   have hi : ∀ j j' : J, IntegrableOn (fun y => c j * conj (c j') * ep ((ν j - ν j') * (y - x))) (Set.Ico a (a + r)) :=
     fun j j' => ico_int (continuous_const.mul (ep_shift_cont _ _)) a r
@@ -3171,7 +3182,8 @@ theorem first_success (hne : Hs.Nonempty) {Tt : Type*} (S : Finset Tt) (good : T
         fun η _ => sum_comm
       rw [sum_congr rfl h6]
       exact sum_comm
-    rw [sum_congr rfl h2, sum_comm]
+    refine Eq.symm ((sum_congr rfl h2).trans ?_)
+    rw [sum_comm]
     refine sum_congr rfl fun φ _ => ?_
     rw [sum_comm]
     refine sum_congr rfl fun η _ => ?_

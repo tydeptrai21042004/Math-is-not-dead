@@ -487,7 +487,7 @@ insertions charged to the history `h` is at most `(1 + L_T)^{2m}/ρ_h²`, where 
 of these numbers. -/
 theorem greedy_cell {H : Type*} [Fintype H] [DecidableEq H] [Nonempty H] [Nonempty 𝒞] (S : Cell X 𝓕 𝒞)
     (hist : H → Hist X 𝓕) {ρ : H → ℝ} (hρ : ∀ h, 0 < ρ h) {m T : ℕ} (hm : ∀ h, (hist h).word.length ≤ m)
-    (hT : ∑ h, (1 + dyadicLength T) ^ (2 * m) / ρ h ^ 2 < T) {Inv : List 𝒞 → Prop} {Bad : List 𝒞 → H → Prop}
+    (hT : ∑ h, (1 + dyadicLength T) ^ (2 * m) / ρ h ^ 2 < (T : ℝ)) {Inv : List 𝒞 → Prop} {Bad : List 𝒞 → H → Prop}
     {Q : H → 𝒞 → Prop} {l₀ : List 𝒞} (h0 : Inv l₀)
     (detect : ∀ l h, Inv l → Bad l h → (hist h).base ≠ 0 ∧ ∃ c, Inv (l ++ [c]) ∧ Q h c ∧
       ρ h * ‖(hist h).base‖ ≤ ‖S.pr (l ++ [c]) (hist h).tgt ((hist h).arg (S.pr l)) -
@@ -497,7 +497,7 @@ theorem greedy_cell {H : Type*} [Fintype H] [DecidableEq H] [Nonempty H] [Nonemp
         ∀ h, (((range N).filter fun k => hs k = h).card : ℝ) ≤ (1 + dyadicLength T) ^ (2 * m) / ρ h ^ 2 := by
   have hLT := paper_L_nonneg T
   -- traces of insertions
-  obtain ⟨Tr, hTr⟩ : ∃ Tr : ℕ → (ℕ → 𝒞) → (ℕ → H) → Prop, Tr = fun N cs hs => Inv (st l₀ cs N) ∧
+  obtain ⟨Tr, hTr⟩ : ∃ Tr : ℕ → (ℕ → 𝒞) → (ℕ → H) → Prop, Tr = fun (N : ℕ) cs hs => Inv (st l₀ cs N) ∧
       ∀ k < N, (hist (hs k)).base ≠ 0 ∧ Q (hs k) (cs k) ∧ ρ (hs k) * ‖(hist (hs k)).base‖ ≤
         ‖S.pr (st l₀ cs (k + 1)) (hist (hs k)).tgt ((hist (hs k)).arg (S.pr (st l₀ cs k))) -
           S.pr (st l₀ cs k) (hist (hs k)).tgt ((hist (hs k)).arg (S.pr (st l₀ cs k)))‖ := ⟨_, rfl⟩
@@ -646,7 +646,7 @@ histories of target rank `R`.  `Inv w` is any property of the list at the cell `
 theorem greedy_tree {H : Type*} [Fintype H] [DecidableEq H] [Nonempty H] [Nonempty 𝒞] {Act : Set (List Bool)}
     (S : List Bool → Cell X 𝓕 𝒞) (hist : List Bool → H → Hist X 𝓕) (rkh : H → ℕ) (rk : 𝒞 → ℕ) {ρ : H → ℝ}
     (hρ : ∀ h, 0 < ρ h) {m T : ℕ} (hm : ∀ w h, (hist w h).word.length ≤ m)
-    (hT : ∑ h, (1 + dyadicLength T) ^ (2 * m) / ρ h ^ 2 < T) {Inv : List Bool → List 𝒞 → Prop}
+    (hT : ∑ h, (1 + dyadicLength T) ^ (2 * m) / ρ h ^ 2 < (T : ℝ)) {Inv : List Bool → List 𝒞 → Prop}
     {Bad : List Bool → List 𝒞 → H → Prop} {Q : List Bool → H → 𝒞 → Prop} (h0 : Inv [] [])
     (hinh : ∀ b w l, Inv w l → Inv (b :: w) l) (hQ : ∀ w h c, Q w h c → rk c = rkh h)
     (detect : ∀ w ∈ Act, ∀ l h, Inv w l → Bad w l h → (hist w h).base ≠ 0 ∧ ∃ c, Inv w (l ++ [c]) ∧ Q w h c ∧
@@ -656,7 +656,7 @@ theorem greedy_tree {H : Type*} [Fintype H] [DecidableEq H] [Nonempty H] [Nonemp
       (∀ w ∈ Act, ∀ h, ¬ Bad w (cat w) h) ∧ ∀ w R, (cntr rk R (cat w) : ℝ) ≤
         actc Act w * ∑ h ∈ univ.filter (fun h => rkh h = R), (1 + dyadicLength T) ^ (2 * m) / ρ h ^ 2 := by
   classical
-  obtain ⟨C, hC⟩ : ∃ C : ℕ → ℝ, C = fun R =>
+  obtain ⟨C, hC⟩ : ∃ C : ℕ → ℝ, C = fun (R : ℕ) =>
     ∑ h ∈ univ.filter (fun h => rkh h = R), (1 + dyadicLength T) ^ (2 * m) / ρ h ^ 2 := ⟨_, rfl⟩
   -- the extension at one active cell
   have hext : ∀ w ∈ Act, ∀ l, Inv w l → ∃ l', l <+: l' ∧ Inv w l' ∧ (∀ h, ¬ Bad w l' h) ∧
@@ -720,7 +720,6 @@ theorem greedy_tree {H : Type*} [Fintype H] [DecidableEq H] [Nonempty H] [Nonemp
     by_cases hw : b :: w ∈ Act
     · exact (e1 _ _ hw (hinh b w _ (hInv w))).1
     · rw [e2 _ _ hw]
-      exact List.prefix_rfl
   · cases w with
     | nil => exact (e1 _ _ hw h0).2.2.1 h
     | cons b w => exact (e1 _ _ hw (hinh b w _ (hInv w))).2.2.1 h
@@ -1041,7 +1040,7 @@ theorem sgl_norm (i : Option P) (φ : ↥(Lp ℂ 2 ν0)) : ‖(sgl i φ : Vec P)
 /-- A function bounded by one has a class of norm at most one. -/
 theorem bdd_cls {f : ℝ → ℂ} (hf : ∀ y, ‖f y‖ ≤ 1) (h : MemLp f 2 ν0) : ‖cls f‖ ≤ 1 := by
   have h1 : eLpNorm f 2 ν0 ≤ ν0 Set.univ ^ (2 : ℝ≥0∞).toReal⁻¹ * ENNReal.ofReal 1 :=
-    eLpNorm_le_of_ae_bound h.1 (ae_of_all _ hf)
+    eLpNorm_le_of_ae_bound h.aestronglyMeasurable (ae_of_all _ hf)
   rw [measure_univ, ENNReal.one_rpow, one_mul, ENNReal.ofReal_one] at h1
   exact cls_norm_le h h1
 
@@ -1565,7 +1564,7 @@ theorem closure_core [Fintype H] [Nonempty H] [Nonempty 𝒱] {g Hh M Λ m T : �
       _ = s.card * B := by rw [Finset.sum_const, nsmul_eq_mul]
       _ ≤ Fintype.card H * B := mul_le_mul_of_nonneg_right (by exact_mod_cast Finset.card_le_univ s) hB
   have hΛ : 1 ≤ Λ := (hC.one (Classical.arbitrary H)).trans (hC.top _)
-  have hT : ∑ h, (1 + dyadicLength T) ^ (2 * m) / ρ h ^ 2 < T := by
+  have hT : ∑ h, (1 + dyadicLength T) ^ (2 * m) / ρ h ^ 2 < (T : ℝ) := by
     have h1 := hsum Finset.univ (B := κ * nn (Λ - 1)) (mul_pos hκ0 (nn0 _)).le fun h _ =>
       mul_le_mul_of_nonneg_left (nnM (Nat.sub_le_sub_right (hC.top h) 1)) hκ0.le
     have h2 : nn Λ = nn (Λ - 1) * (1 + E) := by
@@ -1699,7 +1698,7 @@ theorem lemma_6_7 {g : ℕ} (hg : 5 ≤ g) (D₀ : ℝ) (K₀ : ℕ) : ∃ K : �
   have m2 : K₁ ≤ K₀ + K₁ := Nat.le_add_left _ _
   obtain ⟨T, hT1, hT2⟩ := hK (m := m) (Λ := Λ) hx hA0 (bA.trans (qp_mono m2 hx)) (hS.bn.trans (qp_mono m1 hx))
     (hS.bm.trans (exponent_mono m1 m1 hx)) (hS.bΛ.trans (exponent_mono m1 m1 hx))
-  obtain ⟨nn, hnn⟩ : ∃ nn : ℕ → ℝ, nn = fun R => n₀ * (1 + A * (1 + dyadicLength T) ^ (2 * m)) ^ R := ⟨_, rfl⟩
+  obtain ⟨nn, hnn⟩ : ∃ nn : ℕ → ℝ, nn = fun (R : ℕ) => n₀ * (1 + A * (1 + dyadicLength T) ^ (2 * m)) ^ R := ⟨_, rfl⟩
   have hnn' : ∀ R, nn R = n₀ * (1 + A * (1 + dyadicLength T) ^ (2 * m)) ^ R := fun R => by rw [hnn]
   obtain ⟨cat, hcat⟩ := closure_core hH0 hT66 C hC hS.hD hS.hτ (by linarith [hS.hn]) hS.hM hA hT2 hnn'
   refine ⟨nn, cat, hcat, ?_⟩

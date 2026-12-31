@@ -436,10 +436,11 @@ theorem s1_two {f : ℝ → ℂ} (hf : Measurable f) (h : eLpNorm (nrm (cellLeft
 /-- Rescaling of the last two inputs. -/
 theorem FF_scale (r : ℝ) (w : ℝ → ℝ → ℂ) (σ : Equiv.Perm (Fin 4)) (P Q u v : ℝ → ℂ) (s t : ℂ) :
     FF r w σ P Q (fun y => s * u y) (fun y => t * v y) = s * t * FF r w σ P Q u v := by
-  rw [FF_prod, FF_prod, mul_left_comm, ← integral_const_mul]
+  rw [FF_prod, FF_prod, mul_left_comm]
   congr 1
-  refine integral_congr_ae (ae_of_all _ fun x => ?_)
-  show ∫ z, _ = s * t * ∫ z, _
+  rw [← integral_const_mul]
+  refine MeasureTheory.integral_congr_ae (ae_of_all _ fun x => ?_)
+  beta_reduce
   rw [← integral_const_mul]
   refine integral_congr_ae (ae_of_all _ fun z => ?_)
   show w x z * (P (x + ((σ 0 : ℕ) : ℝ) * z) * Q (x + ((σ 1 : ℕ) : ℝ) * z) *
@@ -608,13 +609,12 @@ variable (L V f G M M') in
 def bF (i : Fin 4) (I : GridCell) : ℝ → ℂ :=
   (cellInterval L I).indicator (Bar G (cellLeft L V) (L.scale V.1) (f i) (M i) (M' i) (wo L V I))
 
-variable (L V f L₂ L₃ K) in
 /-- **The third side on a lattice cell.** -/
-def uF (i : Fin 4) (I : GridCell) : ℝ → ℂ := (cellInterval L I).indicator (rfr (cellLeft L V) (L.scale V.1) f L₂ L₃ K i (wo L V I))
+def uF (L : GridLattice) (V : GridCell) (f : Fin 4 → ℝ → ℂ) (L₂ L₃ : Bool → List Bool → List (ℝ → ℂ)) (K : ℕ) (i : Fin 4) (I : GridCell) : ℝ → ℂ := (cellInterval L I).indicator (rfr (cellLeft L V) (L.scale V.1) f L₂ L₃ K i (wo L V I))
 
-variable (L V f G M M' L₂ L₃ K) in
 /-- **The full argument on a lattice cell.** -/
-def yF (i : Fin 4) (I : GridCell) : ℝ → ℂ := fun y => bF L V f G M M' i I y + uF L V f L₂ L₃ K i I y
+def yF (L : GridLattice) (V : GridCell) (f : Fin 4 → ℝ → ℂ) (G : Set (List Bool)) (M M' : Fin 4 → List Bool → List (ℝ → ℂ))
+    (L₂ L₃ : Bool → List Bool → List (ℝ → ℂ)) (K : ℕ) (i : Fin 4) (I : GridCell) : ℝ → ℂ := fun y => bF L V f G M M' i I y + uF L V f L₂ L₃ K i I y
 
 theorem bF_ok (hs : SegSet c0 C0 qe g K N Λ η L V S₀ w σ f Y G M M' L₂ L₃) (i : Fin 4) (I : GridCell) : Ok2 (bF L V f G M M' i I) := by
   have hc := bar_col hs i (wo L V I)
@@ -744,7 +744,7 @@ theorem rfr_sum (hs : SegSet c0 C0 qe 5 K N Λ η L V S₀ w σ f Y G M M' L₂ 
     have hvm : ∀ u, MemLp (v u) 2 ((volume : Measure ℝ).restrict (Ro (cellLeft L Q) (L.scale Q.1))) := fun u => by
       rw [hvd]
       exact Sec7.roll_mem hs hp _ _ _
-    obtain ⟨F, hF⟩ : ∃ F : ℕ → LV 0 (cellLeft L Q) (L.scale Q.1), F = fun s =>
+    obtain ⟨F, hF⟩ : ∃ F : ℕ → LV 0 (cellLeft L Q) (L.scale Q.1), F = fun (s : ℕ) =>
       emt 0 (cellLeft L Q) (L.scale Q.1) (glu (cellLeft L Q) (L.scale Q.1) s v) := ⟨_, rfl⟩
     have h1 : ∀ I ∈ T, s1 L (uF L V f L₂ L₃ K i I) I = s1 L (ph (F (dw Q I))) I := by
       intro I hI
@@ -1745,7 +1745,7 @@ abbrev atL (Gr : Grow (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat (cB 5 (Hs m�
 abbrev atV (Gr : Grow (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat (cB 5 (Hs m₀ K))) (N b' c : ℕ) (lf : Leaf) (s : Fin 4) {𝒜 : Type*} [Fintype 𝒜] (θ : 𝒜 → ℂ)
     (pk : 𝒜 → List ℕ) (Γ : Gz (atT P Hed Kd hs Q hd) (Hs m₀ K) N b' c) (h : ℕ) :
     LV (Sec7.gd (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat N) (cellLeft L Q) (L.scale Q.1) :=
-  Modes.Zfr (atL Gr N b' c lf s θ pk).hΦ (atL Gr N b' c lf s θ pk).θ (atL Gr N b' c lf s θ pk).bm (atL Gr N b' c lf s θ pk).mk (atL Gr N b' c lf s θ pk).u
+  Modes.Zfr (atL Gr N b' c lf s θ pk).hΦ (atL Gr N b' c lf s θ pk).θ (atL Gr N b' c lf s θ pk).bm (atL Gr N b' c lf s θ pk).mkf (atL Gr N b' c lf s θ pk).u
     (atL Gr N b' c lf s θ pk).F Γ h
 
 /-- **The whole output of a refined group at a use.** -/
@@ -1754,7 +1754,7 @@ theorem clr_V (hQ : cellInterval L Q ⊆ cellInterval L V) (Gr : Grow (atD P Hed
     {θ : 𝒜 → ℂ} {pk : 𝒜 → List ℕ} (h1 : ∀ a, (pk a).length = (lf.wd s).length + 1 ∧ ∀ q ∈ pk a, q < P)
     (h3 : ∀ (Pr : Catalog.Fil (Vy (3 * Hs m₀ K)) → Vec (Ky 5 (Hs m₀ K) (Real.exp K) ⊕ ℕ) →L[ℂ] Vec (Ky 5 (Hs m₀ K) (Real.exp K) ⊕ ℕ))
       (w' : List ((ℕ → Catalog.Fil (Vy (3 * Hs m₀ K))) × Bool)), w'.length = (lf.wd s).length + 1 →
-        ∀ x : Vec (Ky 5 (Hs m₀ K) (Real.exp K) ⊕ ℕ), Catalog.smw Pr P w' x = ∑ a, θ a • Catalog.act Pr (zw w' (pk a)) x)
+        ∀ x : Vec (Ky 5 (Hs m₀ K) (Real.exp K) ⊕ ℕ), Catalog.smw Pr P w' x = ∑ a, θ a • Catalog.act Pr (Sec7.zw w' (pk a)) x)
     {Γ : Gz (atT P Hed Kd hs Q hd) (Hs m₀ K) N b' c} (hC : Czg Γ (wd h m)) :
     UGl (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat Gr.hr N h m (atV Gr N b' c lf s θ pk Γ h) =
       ((atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟).loc (wd h m) (cat (wd h m))).zf lf Γ.1.1 s :=
@@ -1806,8 +1806,8 @@ open LocalFit (ca cr cr_pos cls CC)
 open Bands (ncl)
 open Near (Ok2 s1 cel cel_iff dpt dpt_cel ph ph_ok fm Spl L72 nb19 cost3)
 open Sec6 (Ky Vy Vx TreeP ret dL nV)
-open Sec7 (emt hG Grow lnn Gz Gc Czg CrtZ AcZ mgZ gz_slot mgZ_atC ysA ysA_at UH_ysA side_use cB bG wG msk Crt hdat)
-open Sec10 (SegSet wo wT wW_eq rl Hs Ys attz_norm att_size)
+open Sec7 (att_size emt hG Grow lnn Gz Gc Czg CrtZ AcZ mgZ gz_slot mgZ_atC ysA ysA_at UH_ysA side_use cB bG wG msk Crt hdat)
+open Sec10 (SegSet wo wT wW_eq rl Hs Ys attz_norm)
 open Quasi (qp)
 open scoped Classical ENNReal NNReal
 
@@ -1828,6 +1828,7 @@ theorem uen_mv {L : GridLattice} {Rt : GridCell} {𝒢 : Type*} [Fintype 𝒢] {
     UEn Rt S Ac K (fun g i s => mvL d d' (cellLeft L Rt) (L.scale Rt.1) (F g i s)) B :=
   le_trans (sum_le_sum fun p _ => sum_le_sum fun I _ => ENNReal.ofReal_le_ofReal (mv_cut_le d' _ _ (F p.1 p.2 (dpt Rt I)))) h
 
+set_option maxHeartbeats 2000000 in
 /-- **The terms with exactly two sides of one leaf of an attempt.** -/
 theorem pair_att (Dk : ℝ) (K₀ Kn : ℕ) : ∃ Kh : ℕ, ∀ {c0 C0 qe η : ℝ} {K N₁ : ℕ} {L : GridLattice} {V Q : GridCell} {S₀ S : Finset GridCell}
     {w : GridCell → ℝ → ℝ → ℂ} {σ : Equiv.Perm (Fin 4)} {f : Fin 4 → ℝ → ℂ} {Y : Fin 4 → List Bool → ℝ → ℂ} {G : Set (List Bool)}
@@ -1983,7 +1984,7 @@ theorem pair_att (Dk : ℝ) (K₀ Kn : ℕ) : ∃ Kh : ℕ, ∀ {c0 C0 qe η : �
         exact hy
       · rw [y1, sgl_norm]
         exact le_of_eq (congrArg norm (clP ja g i s (wd s c)).symm)) (D := D) hD
-    (MG := fun o => mgZ (atB hs Q) X₁ X₂ (cellLeft L Q) (L.scale Q.1) (Sec10.wW L Q S w) (Sec10.attz 5 (Hs m₀ K) (Real.exp K) L V Q σ f G M M' L₂ L₃ K p)
+    (MG := fun o => mgZ (T := atT P Hed Kd hs Q hd) (atB hs Q) X₁ X₂ (cellLeft L Q) (L.scale Q.1) (Sec10.wW L Q S w) (Sec10.attz 5 (Hs m₀ K) (Real.exp K) L V Q σ f G M M' L₂ L₃ K p)
       (ret (wT L S Q) 𝒟) P cat N b' lf.col (sl o)) (m0 := fun o => atM P Hed Kd S hs Q hd p X₁ X₂ 𝒟 cat N (sl o))
     (fun o => gz_slot Gr hQn hNc hD1 hD2 hD3 (sl o) (hsep (sl o))) (fun o g s hsS c hcI hA => mgZ_atC Gr (hSN s hsS) hcI (sl o) (hw1 hA).2.2.2)
     (fun o => emt _ (cellLeft L Q) (L.scale Q.1) (f (σ.symm (sl o))))
@@ -2283,13 +2284,14 @@ open LocalFit (ca cr cr_pos cls CC)
 open Bands (ncl)
 open Near (Ok2 s1 cel cel_iff dpt dpt_cel ph ph_ok fm Spl L72 nb19 cost3 bx4 pb gsm gsm_congr spl_le spl_congr)
 open Sec6 (Ky Vy Vx TreeP ret dL nV)
-open Sec7 (emt hG Grow lnn Gz Gc Czg CrtZ AcZ mgZ gz_slot mgZ_atC ysA ysA_at UH_ysA side_use cB bG wG msk Crt hdat)
-open Sec10 (SegSet wo wT wW_eq rl Hs Ys attz_norm att_size)
+open Sec7 (att_size emt hG Grow lnn Gz Gc Czg CrtZ AcZ mgZ gz_slot mgZ_atC ysA ysA_at UH_ysA side_use cB bG wG msk Crt hdat)
+open Sec10 (SegSet wo wT wW_eq rl Hs Ys attz_norm)
 open Quasi (qp)
 open scoped Classical ENNReal NNReal
 
 noncomputable section
 
+set_option maxHeartbeats 2000000 in
 /-- **The terms with exactly two sides of one leaf of an attempt**, all six patterns. -/
 theorem att_hpair (Dk : ℝ) (K₀ Kn : ℕ) : ∃ Kh : ℕ, ∀ {c0 C0 qe η : ℝ} {K N₁ : ℕ} {L : GridLattice} {V Q : GridCell} {S₀ S : Finset GridCell}
     {w : GridCell → ℝ → ℝ → ℂ} {σ : Equiv.Perm (Fin 4)} {f : Fin 4 → ℝ → ℂ} {Y : Fin 4 → List Bool → ℝ → ℂ} {G : Set (List Bool)}
@@ -2386,7 +2388,7 @@ theorem att_hpair (Dk : ℝ) (K₀ Kn : ℕ) : ∃ Kh : ℕ, ∀ {c0 C0 qe η : 
   · -- the rolling role is cleared
     obtain ⟨k₀, r1, r2⟩ := hro
     obtain ⟨𝒞, _, a2, a3⟩ := pat_roll hc0 hC0 hq hwa (fun g I hI => hSQ I (hin g I hI)) hV' hP' hBa hE' hmV ht0 β r1 (hW k₀ r2)
-    exact ⟨𝒞, a2.trans b2, spl_le a3 (zero_le _) b5⟩
+    exact ⟨𝒞, a2.trans b2, spl_le a3 (bot_le) b5⟩
   · -- both cleared slots are basic
     have hb : ∀ o, ¬ rl p (σ.symm (slb β o)) := by
       intro o hr

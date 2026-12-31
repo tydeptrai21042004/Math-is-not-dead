@@ -187,22 +187,22 @@ omit [Fintype 𝒢] [Fintype ℬ] in
 theorem pos_act (M : 𝓕 → ℕ → ℤ → Finset (Fin d)) (t₀ : 𝓕) (n : ℕ) (F : LV d l w) : ∀ (v : List (𝓕 × Bool)) (k : ℕ) (mk : ℕ → ℕ → ℤ → Finset (Fin d)),
     (∀ j < v.length, mk (k + j) = M (at1 t₀ v j)) → act (pf hΦ mk n) (uu k v) F = act (pf hΦ M n) v F
   | [], _, _, _ => rfl
-  | (f, o) :: v, k, mk, h => by
-      have h0 : mk k = M f := h 0 (Nat.succ_pos _)
-      have ih := pos_act M t₀ n F v (k + 1) mk fun j hj => by
+  | (f, o) :: v, k, mk₀, h => by
+      have h0 : mk₀ k = M f := h 0 (Nat.succ_pos _)
+      have ih := pos_act M t₀ n F v (k + 1) mk₀ fun j hj => by
         have h1 := h (j + 1) (Nat.succ_lt_succ hj)
         have e : k + 1 + j = k + (j + 1) := by omega
         rw [e]
         exact h1
-      have e1 : pf hΦ mk n k = pf hΦ M n f := by
-        show PP hΦ (mk k) n = PP hΦ (M f) n
+      have e1 : pf hΦ mk₀ n k = pf hΦ M n f := by
+        show PP hΦ (mk₀ k) n = PP hΦ (M f) n
         rw [h0]
       cases o with
       | true =>
-        show pf hΦ mk n k (act (pf hΦ mk n) (uu (k + 1) v) F) = pf hΦ M n f (act (pf hΦ M n) v F)
+        show pf hΦ mk₀ n k (act (pf hΦ mk₀ n) (uu (k + 1) v) F) = pf hΦ M n f (act (pf hΦ M n) v F)
         rw [ih, e1]
       | false =>
-        show act (pf hΦ mk n) (uu (k + 1) v) F - pf hΦ mk n k (act (pf hΦ mk n) (uu (k + 1) v) F) =
+        show act (pf hΦ mk₀ n) (uu (k + 1) v) F - pf hΦ mk₀ n k (act (pf hΦ mk₀ n) (uu (k + 1) v) F) =
           act (pf hΦ M n) v F - pf hΦ M n f (act (pf hΦ M n) v F)
         rw [ih, e1]
 
@@ -264,7 +264,7 @@ theorem ve_shared (hw : 0 < w) (hD : 2 ≤ D) {M : 𝓕 → ℕ → ℤ → Fins
     refine sum_congr rfl fun a _ => congrArg (fun y => θ a • y) ?_
     show Cu d l w s Set.univ (act (pf hΦ (psM M t₀ (v a)) s) (uu 0 (v a)) F) = _
     rw [cu_univ, ps_act hΦ M t₀ s F (v a)]
-  obtain ⟨Y, hY⟩ : ∃ Y : ℕ → LV d l w, Y = fun s => ∑ a, θ a • act (pf hΦ M s) (v a) F := ⟨_, rfl⟩
+  obtain ⟨Y, hY⟩ : ∃ Y : ℕ → LV d l w, Y = fun (s : ℕ) => ∑ a, θ a • act (pf hΦ M s) (v a) F := ⟨_, rfl⟩
   have h2 : ∑ β, ∑ j ∈ range K, ‖Y (b β + j) - Y (b β)‖ ^ 2 ≤ Θ ^ 2 * (K * (vwD D (m + 1) * ‖F‖) ^ 2) := by
     have h0 : 0 ≤ ∑ a, ‖θ a‖ := sum_nonneg fun _ _ => norm_nonneg _
     have h3 : 0 ≤ (K : ℝ) * (vwD D (m + 1) * ‖F‖) ^ 2 := mul_nonneg (Nat.cast_nonneg K) (sq_nonneg _)
@@ -329,7 +329,7 @@ theorem loc_band (hQ : Flt P Q) (hP : 0 < P) (o : ℕ) (G : 𝒢) (s : ℕ) (E :
     intro i
     refine (shb_map ((Cu d l w s E : LV d l w →L[ℂ] LV d l w) : LV d l w →ₗ[ℂ] LV d l w) o P (fun j => band (Q G s) P j x) i).trans ?_
     exact congrArg (fun F => shb o P F i) (funext fun j => (band_comm (R := Cu d l w s E) (fun p x => hQ.cu G s p E x) j x).symm)
-  rw [sum_congr rfl fun i _ => congrArg (fun y : LV d l w => ‖y‖ ^ 2) (h1 (i : ℕ))]
+  refine (le_of_eq (sum_congr rfl fun (i : Fin (P + 1)) _ => congrArg (fun y : LV d l w => ‖y‖ ^ 2) (h1 (i : ℕ)))).trans ?_
   refine (shb_energy o fun j => band (Q G s) P j (Cu d l w s E x)).trans (le_of_eq ?_)
   exact band_energy hP (hQ.sym G s) (hQ.idem G s) (hQ.pad G s) (Cu d l w s E x)
 
@@ -851,7 +851,7 @@ theorem blk_bd (hK : 1 ≤ K) (S1 : ∀ s ∈ S, 4 * K ≤ s) {C C' : ℝ}
         rw [hcel J a1, hcel J' b1, c2, c3]
       have e2 : ∑ J ∈ Nn.filter (fun J => bSt K i ≤ dpt Rt J ∧ dpt Rt J < bSt K i + K), g i (dpt Rt J - bSt K i) (ix J) =
           ∑ z ∈ (Nn.filter fun J => bSt K i ≤ dpt Rt J ∧ dpt Rt J < bSt K i + K).image (fun J => (dpt Rt J - bSt K i, ix J)), g i z.1 z.2 :=
-        (sum_image hinj).symm
+        by rw [sum_image hinj]
       have e3 : ∑ j ∈ range K, ∑ c ∈ Nn.image ix, g i j c = ∑ z ∈ range K ×ˢ Nn.image ix, g i z.1 z.2 :=
         (sum_product (range K) (Nn.image ix) fun z : ℕ × ℤ => g i z.1 z.2).symm
       rw [e2, e3]
@@ -1103,7 +1103,10 @@ theorem nX_nb {Pa : ℕ → 𝓕 → LV d (cellLeft L Rt) (L.scale Rt.1) →L[�
         (ph (band (fun q => Pa s (ql p.1 q)) R i (Tw θ (v p.1) Pa s (Sa p.1 p.2 s)))) (ph (Sb p.1 p.2 s)) (ph (Cc p.1 i s)) (ph (Dd p.1 s)) := by
   have e1 : dpt Rt (cel L Rt s c) = s := dpt_cel L Rt s c
   have e2 : ((cel L Rt s c).1 - Rt.1).toNat = s := e1
-  refine sum_congr rfl fun i _ => ?_
+  show (∑ i : Fin (R + 1), fm (L.scale (cel L Rt s c).1) (wt (cel L Rt s c)) e
+    (ph (band (fun q => Pa (dpt Rt (cel L Rt s c)) (ql p.1 q)) R i (Tw θ (v p.1) Pa (dpt Rt (cel L Rt s c)) (Sa p.1 p.2 (dpt Rt (cel L Rt s c))))))
+      (ph (Sb p.1 p.2 (dpt Rt (cel L Rt s c)))) (ph (Cc p.1 i ((cel L Rt s c).1 - Rt.1).toNat)) (ph (Dd p.1 ((cel L Rt s c).1 - Rt.1).toNat))) = _
+  refine Finset.sum_congr rfl fun i _ => ?_
   show fm (L.scale (cel L Rt s c).1) (wt (cel L Rt s c)) e
     (ph (band (fun q => Pa (dpt Rt (cel L Rt s c)) (ql p.1 q)) R i (Tw θ (v p.1) Pa (dpt Rt (cel L Rt s c)) (Sa p.1 p.2 (dpt Rt (cel L Rt s c))))))
       (ph (Sb p.1 p.2 (dpt Rt (cel L Rt s c)))) (ph (Cc p.1 i ((cel L Rt s c).1 - Rt.1).toNat)) (ph (Dd p.1 ((cel L Rt s c).1 - Rt.1).toNat)) = _
@@ -1247,8 +1250,10 @@ theorem shθ_sum (P : ℕ) (u : List (Tg Unit)) : ∑ q, ‖shθ P u q‖ ≤ 2 
 
 theorem shv_len (P : ℕ) (u : List (Tg Unit)) (q : PA P (Trf.lt u).length × Bool) : (shv P u q).length ≤ u.length + 1 := by
   unfold shv
-  rw [List.length_append, List.length_map, zw_length, lt_length]
-  exact le_rfl
+  have h := lt_length u
+  rw [List.length_append, List.length_map, zw_length]
+  show (Trf.lt u).length + 1 ≤ u.length + 1
+  omega
 
 /-- **A history of cumulative filters is a coupled average of shared words.** -/
 theorem hs_shared (H : Slot l w D birth φ α P g0 MG Mc bl m0 Use) (g : 𝒢) {u : List (Tg Unit)} (hu : ∀ t ∈ u, IsC t) (s : ℕ) (F : LV d l w) :
@@ -1537,7 +1542,7 @@ theorem gz_slot (Gr : Grow (BCol.dat B T x y a r W z Act P) cat (cB 5 H)) {N b' 
 /-- **At a cell of the group** the masks give the individual projections of the slot. -/
 theorem mgZ_atC (Gr : Grow (BCol.dat B T x y a r W z Act P) cat (cB 5 H)) {N b' c h : ℕ} (hN : h ≤ N) {m : ℤ} (hm : m ∈ Finset.Ico (0 : ℤ) (2 ^ h))
     (i : Fin 4) {G : Gz T H N b' c} (hG : Czg G (wd h m)) :
-    AtC (BCol.dat B T x y a r W z Act P) cat Gr.hr N h m i (pf (hG Gr N) (mgZ B x y a r W z Act P cat N b' c i G)) := by
+    AtC (BCol.dat B T x y a r W z Act P) cat Gr.hr N h m i (pf (Sec7.hG Gr N) (mgZ B x y a r W z Act P cat N b' c i G)) := by
   rintro ⟨t, p⟩ X
   cases t with
   | cum k => exact UG_PP Gr hN hm i (.cum k, p) X
@@ -1595,7 +1600,7 @@ theorem gsm_blk (hlt : ∀ s ∈ S, stdB K s < nB) (z : 𝒢 → GridCell → �
       rw [← e, dpt_cel]
       exact hlt s hs
     rw [if_pos h, sum_eq_single (⟨stdB K (dpt Rt I), h1⟩ : Fin nB)]
-    · exact if_pos (mem_filter.2 ⟨h, rfl⟩)
+    · exact if_pos (show I ∈ bU L Rt S Ac K (g, ⟨stdB K (dpt Rt I), h1⟩) from mem_filter.2 ⟨h, rfl⟩)
     · intro i _ hi
       refine if_neg fun h2 => hi ?_
       have h3 : stdB K (dpt Rt I) = i := (mem_filter.1 h2).2

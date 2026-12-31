@@ -63,10 +63,17 @@ theorem prod01 {I : Type*} (s : Finset I) (f : I → ℝ) (h : ∀ i ∈ s, f i 
     exact Or.inl (prod_eq_zero hi h1)
   · exact Or.inr (prod_eq_one fun i hi => (h i hi).resolve_left fun h1 => h0 ⟨i, hi, h1⟩)
 
+private theorem cmps_card_le {V : Type*} {L : Finset V} {A : V → V → Prop} {Q : Finset V} : (cmps L A Q).card ≤ Q.card := by
+  unfold cmps
+  exact card_image_le
+
+private theorem mem_filter_dec' {α : Type*} {s : Finset α} {p : α → Prop} {dp : DecidablePred p} {a : α}
+    (h : a ∈ @Finset.filter α p dp s) : a ∈ s ∧ p a := Finset.mem_filter.1 h
+
 /-- **A mask is an indicator.** -/
 theorem mk01 {n : ℕ} (good : Hh → Prop) (φ : Fin n → Fin m) (η : Fin n → Hh) (h : Hh) (j : Fin m) :
     mk good φ η h j = 0 ∨ mk good φ η h j = 1 := by
-  unfold mk
+  unfold Mask1.mk
   rcases prod01 univ (fun i => cnd good (φ i) j (η i)) fun i _ => cnd01 _ _ _ _ with h1 | h1
   · left
     rw [h1, zero_mul]
@@ -79,7 +86,7 @@ theorem ind_congr {p q : Prop} (h : p ↔ q) : ind p = ind q := by rw [propext h
 theorem mk_congr {n : ℕ} {good good' : Hh → Prop} (hg : ∀ h ∈ Hs, (good h ↔ good' h)) (φ : Fin n → Fin m)
     {η : Fin n → Hh} (hη : η ∈ hist Hs n) {h : Hh} (hh : h ∈ Hs) (j : Fin m) : mk good φ η h j = mk good' φ η h j := by
   have h1 : ∀ i, η i ∈ Hs := Fintype.mem_piFinset.1 hη
-  unfold mk
+  unfold Mask1.mk
   rw [ind_congr (hg h hh)]
   refine congrArg (fun y => y * ind (good' h)) (prod_congr rfl fun i _ => ?_)
   unfold cnd
@@ -88,7 +95,7 @@ theorem mk_congr {n : ℕ} {good good' : Hh → Prop} (hg : ∀ h ∈ Hs, (good 
 /-- A mode with a nonzero mask is good at the final height and bad at the trials assigned to its role. -/
 theorem mk_ne {n : ℕ} {good : Hh → Prop} {φ : Fin n → Fin m} {η : Fin n → Hh} {h : Hh} {j : Fin m}
     (hk : mk good φ η h j ≠ 0) : good h ∧ ∀ i, φ i = j → ¬ good (η i) := by
-  unfold mk at hk
+  unfold Mask1.mk at hk
   obtain ⟨h1, h2⟩ := mul_ne_zero_iff.1 hk
   refine ⟨by_contra fun h3 => h2 (ind_false h3), fun i hi => ?_⟩
   have h3 := prod_ne_zero_iff.1 h1 i (mem_univ i)
@@ -137,7 +144,7 @@ theorem core_agree (hδ : 0 < δ) (hδ' : δ ≤ 1 / 16) (hJ : 2 ≤ Jm) {i : �
     (hD : D ∈ cmps ((𝔐.sy x).list i) ((𝔐.sy x).cur i 0) Q) {m m' : Fin d'} (hm : m ∈ coreM 𝔐 Jm δ i x D)
     (hm' : m' ∈ coreM 𝔐 Jm δ i x D) : ∀ h ∈ hup δ Jm, (gd 𝔐 i x m h ↔ gd 𝔐 i x m' h) := by
   intro h hh
-  obtain ⟨a, _, rfl⟩ := mem_image.1 hD
+  obtain ⟨a, _, rfl⟩ := mem_cmps.1 hD
   obtain ⟨h1, h2⟩ := mem_filter.1 hm
   obtain ⟨h3, h4⟩ := mem_filter.1 hm'
   have c1 := mem_comp.1 h1
@@ -435,7 +442,7 @@ theorem atom_int {w : ℝ → ℝ → ℂ} (hw : Continuous fun p : ℝ × ℝ =
     Finset.measurable_fun_prod _ fun j _ => (hm j).comp (measurable_fst.add (measurable_const.mul measurable_snd))
   have h1 := hc.bdd_mul (c := ∏ j, A j) hmz.aestronglyMeasurable (Filter.Eventually.of_forall fun p => by
     rw [norm_prod]
-    exact prod_le_prod (fun j _ => norm_nonneg _) fun j _ => hb j _)
+    exact prod_le_prod₀ (fun j _ => norm_nonneg _) fun j _ => hb j _)
   refine h1.congr (Filter.Eventually.of_forall fun p => ?_)
   exact mul_comm _ _
 
@@ -510,7 +517,7 @@ theorem sel_test4 {X e e' N₀ Cf E₀ B ε U D r : ℝ} {L : ℕ} (HG : 𝒢.Ok
         (124 * D * (e + e') + errF L D ε U * Cf ^ 5) * ∏ j, 𝒮.A j := by
   have he : 0 ≤ e := (norm_nonneg _).trans (HF.ca 0 0)
   have he' := HS.e0
-  have h1 := form_core (l := 0) HG HF HS hee hco H.weak hS
+  have h1 := form_core HG HF HS hee hco H.weak hS
   have hD := H.weak.D0
   have herr : 0 ≤ errF L D ε U := by
     unfold errF
@@ -946,7 +953,7 @@ theorem core33 (HC : Core4 𝔐 birth φ α 𝒢 nB N lag A₀ W Dc δc Ξ Jm δ
     have hfS : ∀ τ ∈ Fintype.piFinset (fun j => coreM (𝔐 j) Jm δ i x (F j)), τ ∈ S := by
       intro τ hτ
       rw [← hfib fun _ => Classical.propDecidable _] at hτ
-      exact (mem_filter.1 hτ).1
+      exact (mem_filter_dec' hτ).1
     rw [hfib]
     obtain ⟨τ₀, hτ₀, hFe⟩ := mem_image.1 hF
     have hFj : ∀ j, F j = ((𝔐 j).sy x).F i h (τ₀ j) := fun j => (congrFun hFe j).symm
@@ -958,9 +965,17 @@ theorem core33 (HC : Core4 𝔐 birth φ α 𝒢 nB N lag A₀ W Dc δc Ξ Jm δ
       exact F_closed (𝔐 j) (τ₀ j)
     choose nv hnv using fun j => hrw j h (τ₀ j)
     -- the selection
-    obtain ⟨𝒮, h𝒮⟩ : ∃ 𝒮 : Sel d d', 𝒮 = { co := univ, M := fun j => selM (𝔐 j) Jm δ i x (F j) ψ η h j, β := β,
-      slope := fun j => (𝔐 j).slope, offset := fun j => (𝔐 j).offset, x := x, hh := h - lag,
-      γ := fun j => gT 𝔐 Jm δ i x h F j, n := nv } := ⟨_, rfl⟩
+    obtain ⟨𝒮, h𝒮⟩ : ∃ 𝒮 : Sel d d', 𝒮 = 
+        {
+          co := (univ)
+          M := (fun j => selM (𝔐 j) Jm δ i x (F j) ψ η h j)
+          β := (β)
+          slope := (fun j => (𝔐 j).slope)
+          offset := (fun j => (𝔐 j).offset)
+          x := (x)
+          hh := (h - lag)
+          γ := (fun j => gT 𝔐 Jm δ i x h F j)
+          n := (nv) } := ⟨_, rfl⟩
     have s1 : 𝒮.co = univ := by rw [h𝒮]
     have s2 : ∀ j, 𝒮.M j = selM (𝔐 j) Jm δ i x (F j) ψ η h j := fun j => by rw [h𝒮]
     have s3 : 𝒮.β = β := by rw [h𝒮]
@@ -1085,7 +1100,7 @@ theorem core33 (HC : Core4 𝔐 birth φ α 𝒢 nB N lag A₀ W Dc δc Ξ Jm δ
         have hsub : selD (𝔐 j) Jm δ i x (F j) ψ η h j ⊆ cmps (((𝔐 j).sy x).list i) (((𝔐 j).sy x).cur i 0) (F j) :=
           filter_subset _ _
         have hcN : (selD (𝔐 j) Jm δ i x (F j) ψ η h j).card ≤ N :=
-          ((card_le_card hsub).trans card_image_le).trans ((card_le_card (hFl j)).trans (hcard j))
+          ((card_le_card hsub).trans cmps_card_le).trans ((card_le_card (hFl j)).trans (hcard j))
         have hBj : (0 : ℝ) ≤ 𝒢.Q0 * 6 ^ 𝒮.hh * N₀ + N * (A₀ : ℝ) ^ (h - lag + 1) :=
           add_nonneg (mul_nonneg (by positivity) hN₀) hE₀
         have ha := amp_sel (hΨ := hΨ j) (Jm := Jm) (δ := δ) (𝒮 := 𝒮) (𝒢 := 𝒢) (𝒻 := 𝒻) (F := F j)
@@ -1098,7 +1113,7 @@ theorem core33 (HC : Core4 𝔐 birth φ α 𝒢 nB N lag A₀ W Dc δc Ξ Jm δ
           HG HF HS hCf (l' := 0) hgap' (by linarith) hN₀ hE₀ (by linarith) h₁ h₂ h₃ h₄
         rw [s3, s6] at ha
         exact ha
-      refine ht.trans (add_le_add (mul_le_mul_of_nonneg_left (prod_le_prod (fun j _ => l2c_nonneg) fun j _ => hamp j)
+      refine ht.trans (add_le_add (mul_le_mul_of_nonneg_left (prod_le_prod₀ (fun j _ => l2c_nonneg) fun j _ => hamp j)
         (mul_nonneg zero_le_two hκ)) (le_refl _))
     · -- an empty selection
       obtain ⟨j, hj⟩ := not_forall.1 hall
@@ -1282,7 +1297,7 @@ theorem prod_small {k : ℕ} {σ : Fin (k + 1) → ℝ} {τ Am : ℝ} (h0 : ∀ 
     (hj : σ j ≤ τ) : ∏ q, σ q ≤ τ * Am ^ k := by
   rw [Fin.prod_univ_succAbove σ j]
   have h1 : ∏ q, σ (j.succAbove q) ≤ Am ^ k := by
-    refine (prod_le_prod (fun q _ => h0 _) fun q _ => hA _).trans (le_of_eq ?_)
+    refine (prod_le_prod₀ (fun q _ => h0 _) fun q _ => hA _).trans (le_of_eq ?_)
     rw [prod_const, card_univ, Fintype.card_fin]
   exact mul_le_mul hj h1 (prod_nonneg fun q _ => h0 _) ((h0 j).trans hj)
 
@@ -1716,8 +1731,8 @@ theorem sdA_meas (x r : ℝ) {Sd : ℝ → ℂ} (hSd : Measurable Sd) :
   have h2 : Measurable fun q : (Fin d → ℝ) × ℝ => ep (-((𝒢.c l : ℝ) * gaugeP 𝒢.z q.1 (x + r * q.2))) :=
     Weyl.ep_continuous.measurable.comp (measurable_const.mul hp).neg
   have h3 := (hζ.mul h2).mul (hSd.comp hy)
-  refine h3.congr (funext fun q => ?_)
-  exact (sdA_eq x r Sd q.2).symm
+  rw [show (fun q : (Fin d → ℝ) × ℝ => sdA 𝒢 l x r Sd q.1 q.2) = _ from funext fun q => sdA_eq x r Sd q.2]
+  exact h3
 
 theorem sdA_sideF {x r θ : ℝ} {Sd : ℝ → ℂ} (hSd : Measurable Sd) (hσ : SideF (fun u => Sd (x + r * u)) θ) (ρ : Fin d → ℝ) :
     SideF (sdA 𝒢 l x r Sd ρ) θ where
@@ -1728,8 +1743,9 @@ theorem sdA_sideF {x r θ : ℝ} {Sd : ℝ → ℂ} (hSd : Measurable Sd) (hσ :
     have h1 : Sd (x + r * y) = 0 := hσ.van y hy
     rw [sdA_eq, h1, mul_zero]
   mem := by
-    have hm : Measurable fun u => sdA 𝒢 l x r Sd ρ u := (sdA_meas (𝒢 := 𝒢) (l := l) x r hSd).comp
-      (measurable_const.prodMk measurable_id)
+    have hm : Measurable fun u => sdA 𝒢 l x r Sd ρ u := by
+      have b := (sdA_meas (𝒢 := 𝒢) (l := l) x r hSd).comp (measurable_const.prodMk measurable_id : Measurable fun u : ℝ => (ρ, u))
+      exact b
     exact hσ.mem.of_le hm.aestronglyMeasurable (Filter.Eventually.of_forall fun u => sdA_le x r Sd u)
 
 /-! ### The shells -/
@@ -1957,7 +1973,7 @@ theorem avg_test3 {𝒮 : Sel d d'} {X e e' N₀ Cf E₀ B ε U D θ r : ℝ} {L
     · -- the main part
       have h2 : ∏ j ∈ univ.erase l, (𝒮.pol (Gau.fr 𝒢 l ρ) (𝒻 ρ) l).amp pr j ≤ Pa := by
         rw [hPa]
-        exact prod_le_prod (fun j _ => l2c_nonneg) fun j hj => ha ρ hρ j (ne_of_mem_erase hj)
+        exact prod_le_prod₀ (fun j _ => l2c_nonneg) fun j hj => ha ρ hρ j (ne_of_mem_erase hj)
       have h3 : 0 ≤ c0 * shS (xiv 𝒢.ϑ 𝒮.hh) r 𝒮.Q B A I (sdA 𝒢 l 𝒮.x r Sd ρ) := mul_nonneg hc0 shS_nonneg
       calc _ ≤ 2 * (c0 * shS (xiv 𝒢.ϑ 𝒮.hh) r 𝒮.Q B A I (sdA 𝒢 l 𝒮.x r Sd ρ)) * Pa :=
             mul_le_mul_of_nonneg_left h2 (mul_nonneg zero_le_two h3)
@@ -2106,7 +2122,7 @@ theorem atom_int3 {w : ℝ → ℝ → ℂ} (hw : Continuous fun p : ℝ × ℝ 
     (Filter.Eventually.of_forall fun p => by
       show ‖w p.1 p.2 * ∏ k : Fin 3, g k (progressionCoordinate p.1 p.2 (o.succAbove k))‖ ≤ max C 0 * ∏ k, A k
       rw [norm_mul, norm_prod]
-      exact mul_le_mul (hwb p) (prod_le_prod (fun k _ => norm_nonneg _) fun k _ => hb k _)
+      exact mul_le_mul (hwb p) (prod_le_prod₀ (fun k _ => norm_nonneg _) fun k _ => hb k _)
         (prod_nonneg fun k _ => norm_nonneg _) (le_max_right _ _))
   refine h4.congr (Filter.Eventually.of_forall fun p => ?_)
   show w p.1 p.2 * (∏ k : Fin 3, g k (progressionCoordinate p.1 p.2 (o.succAbove k))) *
@@ -2362,7 +2378,7 @@ theorem core33_three (HC : Core3 𝔐 birth φ α 𝒢 o nB N lag A₀ W Dc δc 
     have hfS : ∀ τ ∈ Fintype.piFinset (fun k => coreM (𝔐 k) Jm δ i x (F k)), τ ∈ S := by
       intro τ hτ
       rw [← hfib fun _ => Classical.propDecidable _] at hτ
-      exact (mem_filter.1 hτ).1
+      exact (mem_filter_dec' hτ).1
     rw [hfib]
     obtain ⟨τ₀, hτ₀, hFe⟩ := mem_image.1 hF
     have hFj : ∀ k, F k = ((𝔐 k).sy x).F i h (τ₀ k) := fun k => (congrFun hFe k).symm
@@ -2374,22 +2390,33 @@ theorem core33_three (HC : Core3 𝔐 birth φ α 𝒢 o nB N lag A₀ W Dc δc 
       exact F_closed (𝔐 k) (τ₀ k)
     choose nv hnv using fun k => hrw k h (τ₀ k)
     -- the selection
-    obtain ⟨𝒮, h𝒮⟩ : ∃ 𝒮 : Sel d d', 𝒮 = { co := univ.erase o, M := ins o ∅ fun k => selM (𝔐 k) Jm δ i x (F k) ψ η h k,
-      β := ins o (fun _ => 0) β, slope := ins o (fun _ => 0) fun k => (𝔐 k).slope,
-      offset := ins o (fun _ => 0) fun k => (𝔐 k).offset, x := x, hh := h - lag,
-      γ := ins o 0 fun k => gT 𝔐 Jm δ i x h F k, n := ins o (fun _ => 0) nv } := ⟨_, rfl⟩
+    obtain ⟨𝒮, h𝒮⟩ : ∃ 𝒮 : Sel d d', 𝒮 = 
+        {
+          co := (univ.erase o)
+          M := (ins o ∅ fun k => selM (𝔐 k) Jm δ i x (F k) ψ η h k)
+          β := (ins o (fun _ => 0) β)
+          slope := (ins o (fun _ => 0) fun k => (𝔐 k).slope)
+          offset := (ins o (fun _ => 0) fun k => (𝔐 k).offset)
+          x := (x)
+          hh := (h - lag)
+          γ := (ins o 0 fun k => gT 𝔐 Jm δ i x h F k)
+          n := (ins o (fun _ => 0) nv) } := ⟨_, rfl⟩
     have s1 : 𝒮.co = univ.erase o := by rw [h𝒮]
     have s2 : ∀ k, 𝒮.M (o.succAbove k) = selM (𝔐 k) Jm δ i x (F k) ψ η h k := fun k => by
       rw [h𝒮]
+      dsimp only
       exact ins_s o _ _ k
     have s3 : ∀ k, 𝒮.β (o.succAbove k) = β k := fun k => by
       rw [h𝒮]
+      dsimp only
       exact ins_s o _ _ k
     have s4 : ∀ k, 𝒮.slope (o.succAbove k) = (𝔐 k).slope := fun k => by
       rw [h𝒮]
+      dsimp only
       exact ins_s o _ _ k
     have s5 : ∀ k, 𝒮.offset (o.succAbove k) = (𝔐 k).offset := fun k => by
       rw [h𝒮]
+      dsimp only
       exact ins_s o _ _ k
     have s6 : 𝒮.x = x := by rw [h𝒮]
     have s7 : 𝒮.hh = h - lag := by rw [h𝒮]
@@ -2552,7 +2579,7 @@ theorem core33_three (HC : Core3 𝔐 birth φ α 𝒢 o nB N lag A₀ W Dc δc 
         have hsub : selD (𝔐 k) Jm δ i x (F k) ψ η h k ⊆ cmps (((𝔐 k).sy x).list i) (((𝔐 k).sy x).cur i 0) (F k) :=
           filter_subset _ _
         have hcN : (selD (𝔐 k) Jm δ i x (F k) ψ η h k).card ≤ N :=
-          ((card_le_card hsub).trans card_image_le).trans ((card_le_card (hFl k)).trans (hcard k))
+          ((card_le_card hsub).trans cmps_card_le).trans ((card_le_card (hFl k)).trans (hcard k))
         have ha := amp_sel (hΨ := hΨ k) (Jm := Jm) (δ := δ) (𝒮 := 𝒮) (𝒢 := Gau.fr 𝒢 o ρ) (𝒻 := 𝒻 ρ) (F := F k)
           (t := selD (𝔐 k) Jm δ i x (F k) ψ η h k) (s := s) (HC.ana k) (HC.sm k) HC.iB HC.vs HC.st (by rw [s6]; exact HC.xR)
           (HC.mφ k) (by rw [s6]; exact hsub) hcN (j := o.succAbove k) (hco k)

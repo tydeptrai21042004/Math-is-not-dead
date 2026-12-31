@@ -1015,7 +1015,7 @@ theorem rep_gen (hw : 0 < w)
     · exact absurd ((hc v I).trans (if_neg hvI)) hne
   · filter_upwards [gen_ae hΦ h m i, ae_restrict_mem hI] with x a1 a2
     have h1 : x ∈ CC l w (wd h m) ↔ gi l w h x = m := by
-      have h2 := cc_iff hw (wd h m) x
+      have h2 := cc_iff (a := l) hw (wd h m) x
       rw [hlen, hl] at h2
       exact h2
     have h3 : ∀ v, avf l w {wd h m} (c v) x = if gi l w h x = m then c v (wd h m) else 0 := by

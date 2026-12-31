@@ -93,7 +93,7 @@ theorem lintegral_vertex (μ : Measure G) [SFinite μ] [μ.IsAddLeftInvariant] {
     [MeasurableSpace W] (ν : Measure W) [IsProbabilityMeasure ν] {F : G → ℝ≥0∞}
     (hF : Measurable F) {s : W → G} (hs : Measurable s) :
     ∫⁻ z, F (z.1 + s z.2) ∂(μ.prod ν) = ∫⁻ x, F x ∂μ := by
-  rw [lintegral_prod_symm _ (hF.comp (measurable_fst.add (hs.comp measurable_snd))).aemeasurable]
+  rw [lintegral_prod_symm _ (Measurable.aemeasurable (f := fun z : G × W => F (z.1 + s z.2)) (hF.comp (measurable_fst.add (hs.comp measurable_snd))))]
   have inner : ∀ w, ∫⁻ x, F (x + s w) ∂μ = ∫⁻ x, F x ∂μ := fun w => by
     calc ∫⁻ x, F (x + s w) ∂μ = ∫⁻ x, F (s w + x) ∂μ :=
           lintegral_congr fun x => by rw [add_comm]
@@ -273,7 +273,7 @@ theorem floorAtom_eq (a : Atom ι) {η ρ₀ : ℝ → ℂ} (hη : ∀ h, η h �
         a.β * (v - m)) *
       ep (qf a.C (a.hv v) (a.hv v - lat n) - alph a * v * (v - m)) with hQ
   -- the `ℓ`-sum is one
-  have hl : ∀ n m, ∑' ℓ : ℤ, chiT a η ρ₀ (a.hv v - lat n) (v - m) (alph a * v - ℓ) *
+  have hl : ∀ (n : ι → ℤ) (m : ℤ), ∑' ℓ : ℤ, chiT a η ρ₀ (a.hv v - lat n) (v - m) (alph a * v - ℓ) *
       ep (qf a.C (a.hv v) (a.hv v - lat n) - alph a * v * (v - m)) = Q n m := by
     intro n m
     calc ∑' ℓ : ℤ, chiT a η ρ₀ (a.hv v - lat n) (v - m) (alph a * v - ℓ) *
@@ -1124,7 +1124,6 @@ theorem ybox_card (r N : ℕ) : (ybox r N).card = N ^ r := by
   unfold ybox
   rw [Fintype.card_piFinset, prod_const, card_univ, Fintype.card_fin, Int.card_Ico]
   congr 1
-  omega
 
 theorem gbox_card (p N : ℕ) : (gbox p N).card = (2 * N + 3) ^ p := by
   unfold gbox
@@ -1203,7 +1202,7 @@ theorem grid_approx {G : TwoStep p r} {F : (Fin p → ℝ) × (Fin r → ℝ) �
     have r2 : rho (fun j => (N : ℝ) * ((u j - (q.2 j : ℝ) / N) -
       (round (u j - (q.2 j : ℝ) / N) : ℝ))) ≠ 0 := right_ne_zero_of_mul h0
     set k : Fin r → ℤ := fun j => round (u j - (q.2 j : ℝ) / N) with hk
-    rw [← hF.inv.central (gp N q.1) (gp N q.2) k]
+    rw [← TwoStep.Invariant.central (G := G) hF.inv (gp N q.1) (gp N q.2) k]
     have a1 : ∀ i, |w i - gp N q.1 i| ≤ 1 / N := fun i => by
       refine small_of hN0 ?_
       have e : (N : ℝ) * (w i - gp N q.1 i) = (N : ℝ) * w i - (q.1 i : ℝ) := by
@@ -1404,7 +1403,7 @@ theorem nil_expand {G : TwoStep p r} {F : (Fin p → ℝ) × (Fin r → ℝ) →
   have havg := avg_approx (box z 1) (f := fun m => rho (z - lat m)) (fun m _ => rho_norm _)
     (rho_sum z le_rfl) (x := F (z, s)) (y := fun m => Y (z - lat m) (s - G.B z (lat m)))
     (e := M / N + (N ^ r : ℕ) * (M * e₀)) fun m _ hm => by
-      have h1 : F (z - lat m, s - G.B z (lat m)) = F (z, s) := hF.inv.horizontal z s m
+      have h1 : F (z - lat m, s - G.B z (lat m)) = F (z, s) := TwoStep.Invariant.horizontal (G := G) hF.inv z s m
       rw [← h1]
       exact hpt _ _ fun i => (rho_support hm i).le
   have e1 : ∑ m ∈ box z 1, rho (z - lat m) * Y (z - lat m) (s - G.B z (lat m)) =

@@ -1276,12 +1276,13 @@ theorem inp_neg {X₀ : ℝ} {Fs : ℤ → κ → V2} (hF : Inp N q J a X₀ Fs)
 
 theorem inp_sub {X₀ X₁ : ℝ} {Fs Gs : ℤ → κ → V2} (hq : ∀ n, 0 < q n) (hX : 0 ≤ X₀) (hY : 0 ≤ X₁) (hF : Inp N q J a X₀ Fs)
     (hG : Inp N q J a X₁ Gs) : Inp N q J a (2 * (X₀ + X₁)) fun n k => Fs n k - Gs n k := by
-  have h := inp_add hq hX hY hF (inp_neg hG)
+  have h : Inp N q J a (2 * (X₀ + X₁)) fun n k => Fs n k + -Gs n k := inp_add hq hX hY hF (inp_neg hG)
   have e : (fun n k => Fs n k - Gs n k) = fun n k => Fs n k + -Gs n k := by
     funext n k
     exact sub_eq_add_neg _ _
   rw [e]
-  exact h
+  intro ψ hh
+  exact h hh
 
 /-- The form is linear in the second input. -/
 theorem form_sub' {a₀ r E : ℝ} {W : ℝ → ℝ → ℂ} (hW : Ker a₀ r E W) {i j : Fin 4} (hij : i ≠ j)
@@ -1319,6 +1320,7 @@ theorem Ker.cut_sub {a r E : ℝ} {W : ℝ → ℝ → ℂ} (hW : Ker a r E W) {
 
 /-! ### The replacement for one pair -/
 
+set_option maxHeartbeats 2000000 in
 /-- **Replacing both high inputs against one pair of low atoms** (Proposition 5.6, p. 35), with admissible
 sequences `Ga`, `Gb` subtracted: in (9) these are the older projections `g_{e,prev}`.  The finite list of
 predictors depends only on the atoms, the slots and the scales `N`; the estimate holds for all sets
@@ -2497,10 +2499,10 @@ theorem lamT_inj (u : List Bool) {j j' : ℕ} (h : lamT L u j = lamT L u j') : j
     · rw [if_pos h1, if_pos h2] at h
       exact congrArg (fun q : Bool × List Bool × ℕ => q.2.2) h
     · rw [if_pos h1, if_neg h2] at h
-      exact absurd (congrArg (fun q : Bool × List Bool × ℕ => q.1) h) (by decide)
+      exact absurd (congrArg (fun q : Bool × List Bool × ℕ => q.1) h) (by simp)
   · by_cases h2 : j' < (L true u).length
     · rw [if_neg h1, if_pos h2] at h
-      exact absurd (congrArg (fun q : Bool × List Bool × ℕ => q.1) h) (by decide)
+      exact absurd (congrArg (fun q : Bool × List Bool × ℕ => q.1) h) (by simp)
     · rw [if_neg h1, if_neg h2] at h
       have h3 : j - (L true u).length = j' - (L true u).length :=
         congrArg (fun q : Bool × List Bool × ℕ => q.2.2) h
@@ -2534,6 +2536,7 @@ def labs (L : Bool → List Bool → List (ℝ → ℂ)) (Z Q : ℕ) : Finset (B
 
 theorem mem_labs {L : Bool → List Bool → List (ℝ → ℂ)} {Z Q : ℕ} {q : Bool × List Bool × ℕ} :
     q ∈ labs L Z Q ↔ q.2.1.length ≤ Z ∧ q.2.2 < Q ∧ isB (L q.1) q.2.1 q.2.2 := by
+  classical
   unfold labs
   rw [Finset.mem_filter, Finset.mem_product, Finset.mem_product, Finset.mem_biUnion, Finset.mem_range]
   constructor
@@ -2689,8 +2692,8 @@ theorem tree_fam (hr : 0 < r) {D s B : ℝ} (hD : 2 ≤ D) (hs0 : 0 < s) (hs : 1
           · exact Finset.mem_coe.2 (Finset.mem_product.2 ⟨Finset.mem_univ _,
               Finset.mem_range.2 (hlbm i).2.1⟩)
           · intro i hi i' hi' hii
-            have k1 : (lb i).1 = (lb i').1 := congrArg Prod.fst hii
-            have k2 : (lb i).2.2 = (lb i').2.2 := congrArg Prod.snd hii
+            have k1 : (lb i).1 = (lb i').1 := (Prod.ext_iff.1 hii).1
+            have k2 : (lb i).2.2 = (lb i').2.2 := (Prod.ext_iff.1 hii).2
             have b1 := (hlbm i).2.2
             have b2 := (hlbm i').2.2
             rw [← k1, ← k2] at b2
@@ -2911,7 +2914,7 @@ theorem form_ae {a₀ r₀ E : ℝ} {W : ℝ → ℝ → ℂ} (hW : Ker a₀ r�
     · rw [Set.indicator_of_notMem h1, Set.indicator_of_notMem h1]
   rw [form_cut hW.supp hij u g, form_cut hW.supp hij u' g']
   exact form_congr hW hij (mu.indicator hm) (mu'.indicator hm) (mg.indicator hm) (mg'.indicator hm)
-    (hu.indicator hm) (hg.indicator hm) (h e1) (h e2)
+    (hu.indicator hm.nullMeasurableSet) (hg.indicator hm.nullMeasurableSet) (h e1) (h e2)
 
 /-- The kernel with two atoms. -/
 theorem pair_ker {ι κ' : Type} [Fintype ι] [Fintype κ'] {g H : ℕ} {φ₁ : Atom ι} {φ₂ : Atom κ'}
@@ -3638,25 +3641,29 @@ theorem acc_inh (b : Bool) (u : List Bool) : acc P u <+: acc P (b :: u) :=
 
 theorem acc_mem (hP : ∀ b u, P u ⊆ P (b :: u)) : ∀ (u : List Bool) (x : α), x ∈ acc P u ↔ x ∈ P u
   | [], x => by
+    classical
     unfold acc
     exact List.mem_dedup
   | b :: u, x => by
+    classical
     unfold acc
-    rw [List.mem_append, List.mem_filter, List.mem_dedup, acc_mem hP u x]
+    rw [List.mem_append, List.mem_filter, List.mem_dedup]
     constructor
     · rintro (h | ⟨h, _⟩)
-      · exact hP b u h
+      · exact hP b u ((acc_mem hP u x).1 h)
       · exact h
     · intro h
-      by_cases h1 : x ∈ P u
+      by_cases h1 : x ∈ acc P u
       · exact Or.inl h1
-      · exact Or.inr ⟨h, decide_eq_true fun h2 => h1 ((acc_mem hP u x).1 h2)⟩
+      · exact Or.inr ⟨h, decide_eq_true h1⟩
 
 theorem acc_nodup : ∀ u : List Bool, (acc P u).Nodup
   | [] => by
+    classical
     unfold acc
     exact List.nodup_dedup _
   | b :: u => by
+    classical
     unfold acc
     refine List.Nodup.append (acc_nodup u) ((List.nodup_dedup _).filter _) ?_
     intro x h1 h2
@@ -3754,6 +3761,7 @@ theorem CD_exp {D Z : ℝ} (hZ : 1 ≤ Z) (hD : 2 ≤ D) (hDZ : D ≤ 2 * Real.e
   rw [Nat.cast_one]
   linarith
 
+set_option maxHeartbeats 2000000 in
 /-- **The choice of the parameters.**  The first conclusion is the bound of `pair_error`; the second bounds
 the number of predictor columns for one pair. -/
 theorem choose_params {C : ℝ} (hC : 0 ≤ C) (C₀ K₁ p₀ c : ℕ) : ∃ (e : ℕ) (X₀ : ℝ), 1 ≤ X₀ ∧
@@ -4068,7 +4076,7 @@ theorem choose_params {C : ℝ} (hC : 0 ≤ C) (C₀ K₁ p₀ c : ℕ) : ∃ (e
     have h1 : (1 + 2 * (CD D + Z)) ^ 2 ≤ (2 * (c₇ * V ^ 4)) ^ 2 :=
       pow_le_pow_left₀ (by linarith) hc3 2
     have e2 : Y ^ ((b + 5) * ((c + 1) * 16)) = V ^ 16 := by
-      rw [hV, hZY, ← pow_mul, ← pow_mul, mul_assoc]
+      rw [hV, hZY, ← pow_mul, ← pow_mul]
     rw [e2, hc₈]
     calc 8 * (1 + 2 * (CD D + Z)) ^ 2 * (1 + 2 * CD D) ^ 2 ≤
           8 * (2 * (c₇ * V ^ 4)) ^ 2 * (2 * (c₇ * V ^ 4)) ^ 2 :=
@@ -4467,7 +4475,6 @@ theorem ub_spec {p : PL} (h : p.1.2.1 <:+ p.2.2.1 ∨ p.2.2.1 <:+ p.1.2.1) :
     · exact h
     · have h2 := h.eq_of_length (le_antisymm h.length_le h1)
       rw [h2]
-      exact List.suffix_rfl
   · refine ⟨List.suffix_rfl, ?_⟩
     rcases h with h | h
     · exact absurd h.length_le h1
@@ -4561,10 +4568,10 @@ theorem prs_mult {a r : ℝ} (hr : 0 < r) (h1 : ∀ t b u, L₁ t u <+: L₁ t (
       have e1 : (p.1.1, p.1.2.2) = (p'.1.1, p'.1.2.2) := congrArg Prod.fst hpp
       have e2 : (p.2.1, p.2.2.2) = (p'.2.1, p'.2.2.2) := congrArg Prod.snd hpp
       exact Prod.ext
-        (one h1 a1 a1' (cc_suffix hr b1.1 k2) (cc_suffix hr b2.1 k2') (congrArg Prod.fst e1)
-          (congrArg Prod.snd e1))
-        (one h2 a2 a2' (cc_suffix hr b1.2 k2) (cc_suffix hr b2.2 k2') (congrArg Prod.fst e2)
-          (congrArg Prod.snd e2))
+        (one h1 a1 a1' (cc_suffix hr b1.1 k2) (cc_suffix hr b2.1 k2') (Prod.ext_iff.1 e1).1
+          (Prod.ext_iff.1 e1).2)
+        (one h2 a2 a2' (cc_suffix hr b1.2 k2) (cc_suffix hr b2.2 k2') (Prod.ext_iff.1 e2).1
+          (Prod.ext_iff.1 e2).2)
   have h4 : (T ×ˢ T).card = (2 * Q) ^ 2 := by
     rw [Finset.card_product, hT, Finset.card_product, Finset.card_univ, Fintype.card_bool,
       Finset.card_range, sq]
@@ -4761,7 +4768,7 @@ theorem seg_error {κ : Type*} [Fact ((0 : ℝ) < 16)] {g : ℕ} (hg : 5 ≤ g) 
       MemLp ((Cl (A n k) (q n)).indicator f) 2 (volume : Measure ℝ) := by
     intro n hn k hk f hf
     have hm : MeasurableSet (Cl (A n k) (q n)) := measurableSet_Ioo
-    refine (memLp_indicator_iff_restrict hm).2 (hf.mono_measure (Measure.restrict_mono ?_ le_rfl))
+    refine (memLp_indicator_iff_restrict hm.nullMeasurableSet).2 (hf.mono_measure (Measure.restrict_mono ?_ le_rfl))
     exact fun y hy => (cell_root hr hCe hR hn hk hy).1
   have mU₀ : ∀ n k, Measurable (U₀ n k) := fun n k => ma.sub (dlL_meas hOa.meas _)
   have mV₀ : ∀ n k, Measurable (V₀ n k) := fun n k => mb.sub (dlL_meas hOb.meas _)
@@ -4904,7 +4911,6 @@ theorem sr_suffix : ∀ c : List Bool, sr Rs c <:+ c
     by_cases h : b :: w ∈ Rs
     · have e : sr Rs (b :: w) = b :: w := if_pos h
       rw [e]
-      exact List.suffix_rfl
     · have e : sr Rs (b :: w) = sr Rs w := if_neg h
       rw [e]
       exact (sr_suffix w).trans (List.suffix_cons b w)
@@ -4964,7 +4970,7 @@ theorem dly_sub (pre : List Bool → List (ℝ → ℂ)) (l : List (ℝ → ℂ)
   have e1 : lphys (ca a r u) (cr r u) f (fun w => pre (w ++ u)) l (v' ++ v) =
       lphys a r f pre l (v' ++ (v ++ u)) := by
     unfold lphys cf
-    rw [ca_app, cr_app, List.append_assoc]
+    simp only [ca_app, cr_app, List.append_assoc]
   rw [e1, cc_app, List.append_assoc]
 
 /-- The lists of the segment with root `v`: predictors, and the extra columns `col`, continued below the
@@ -4990,11 +4996,11 @@ theorem seg_lists (hT : ∀ {b : Bool} {w : List Bool}, b :: w ∈ T → w ∈ T
         (fun {b w} h => hcin (show b :: (w ++ v) ∈ T from h.2) (gs_step h).1) b w) b u
   pre := fun u => hpre (u ++ v)
   ext := fun u => shf_prop (p := fun l => ∀ φ ∈ l, φ ∈ Col) (fun _ h => absurd h List.not_mem_nil)
-    (frz_prop (p := fun l => ∀ φ ∈ l, φ ∈ Col) (hcol v hv) fun w hw => hcol _ hw.2) u
+    (frz_prop (G := Gs Rs T v) (p := fun l => ∀ φ ∈ l, φ ∈ Col) (hcol v hv) fun w hw => hcol _ hw.2) u
   num := fun t u => match t with
     | true => hpn (u ++ v)
     | false => shf_prop (p := fun l => l.length ≤ Q) (Nat.zero_le _)
-        (frz_prop (p := fun l => l.length ≤ Q) (hcn v hv) fun w hw => hcn _ hw.2) u
+        (frz_prop (G := Gs Rs T v) (p := fun l => l.length ≤ Q) (hcn v hv) fun w hw => hcn _ hw.2) u
 
 /-- **On the cells of the segment** the lists give the delayed approximants of the construction. -/
 theorem seg_dly {v w : List Bool} (hw : w ∈ Gs Rs T v) :
@@ -5639,7 +5645,9 @@ def Old.zero (g H N : ℕ) (a : ℝ) {r : ℝ} (hr : 0 < r) (T : Set (List Bool)
 theorem Old.zero_val (hr : 0 < r) (f : ℝ → ℂ) (w : List Bool) :
     (Old.zero g H N a hr T).val f w = fun _ => 0 := by
   funext y
-  exact Finset.sum_range_zero _
+  show LocalFit.phys [] _ y = 0
+  unfold LocalFit.phys
+  simp
 
 section Adaptive
 
@@ -5871,7 +5879,7 @@ theorem oL_inh (𝒪 : Old g H N a r T) {Rs : Set (List Bool)} (hRs : 𝒪.Rst �
 
 theorem oL_prop (𝒪 : Old g H N a r T) {Rs : Set (List Bool)} {p : List (ℝ → ℂ) → Prop} {v : List Bool}
     (hv : v ∈ T) (h : ∀ w ∈ T, p (𝒪.col w)) (u : List Bool) : p (oL 𝒪 Rs v u) :=
-  frz_prop (h v hv) (fun w hw => h _ hw.2) u
+  frz_prop (G := Gs Rs T v) (h v hv) (fun w hw => h _ hw.2) u
 
 /-- Two lists as one family. -/
 def pairL (A B : List Bool → List (ℝ → ℂ)) : Bool → List Bool → List (ℝ → ℂ)
@@ -6206,6 +6214,7 @@ theorem prop_5_6_old {κ : Type*} (hLSS : LengSahSawhney) {g : ℕ} (hg : 5 ≤ 
       le_trans (le_of_eq ?_) ((hP v (hV v hv).1 (hV v hv).2).2.2.2 hNN hCe hR hJT hDX hkr hadm)) ?_
     · refine Finset.sum_congr rfl fun n _ => Finset.sum_congr rfl fun k hk => ?_
       have h1 : sr Rs (wd (dp n) (m n k)) = v := (mem_jseg.1 hk).2
+      beta_reduce
       rw [h1]
     · rw [← Finset.mul_sum]
       calc _ ≤ Real.exp (-X) * (7 * r) :=
@@ -6268,6 +6277,7 @@ theorem levels_exist (hLSS : LengSahSawhney) {g : ℕ} (hg : 5 ≤ g) :
       ∀ {F : Fin 4 → ℝ → ℂ}, (∀ e, Measurable (F e)) →
       (∀ e, ∀ w ∈ T, eLpNorm (nw a r w (F e)) (ENNReal.ofReal q) Decomposition.ν0 ≤ 1) →
       Nonempty (LevF g Nn q D₀ Kk C a r T F) := by
+  haveI : Fact ((0 : ℝ) < 16) := ⟨by norm_num⟩
   obtain ⟨C, h54⟩ := lemma_5_4 hLSS hg
   refine ⟨C + 1, Nat.succ_le_succ (Nat.zero_le C), fun q D₀ hq hD => ?_⟩
   obtain ⟨k₀, hk₀, h54⟩ := h54 q D₀ hq hD

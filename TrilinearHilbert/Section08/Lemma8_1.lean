@@ -1377,13 +1377,13 @@ theorem wo_cell {mask : ℕ → ℤ → Finset (Fin d)} {n h : ℕ} {c₀ c : �
     rw [map_zero]
     exact (sum_eq_zero fun j _ => zero_smul ℂ _).symm
   · rintro y z _ _ ⟨β, h1, h2⟩ ⟨γ, h3, h4⟩
-    refine ⟨fun i => β i + γ i, fun i hi => by rw [h1 i hi, h3 i hi, add_zero], ?_⟩
+    refine ⟨fun i => β i + γ i, fun i hi => by beta_reduce; rw [h1 i hi, h3 i hi, add_zero], ?_⟩
     rw [map_add, h2, h4]
     unfold cg
     rw [← sum_add_distrib]
     exact sum_congr rfl fun i _ => (add_smul _ _ _).symm
   · rintro s y _ ⟨β, h1, h2⟩
-    refine ⟨fun i => s * β i, fun i hi => by rw [h1 i hi, mul_zero], ?_⟩
+    refine ⟨fun i => s * β i, fun i hi => by beta_reduce; rw [h1 i hi, mul_zero], ?_⟩
     rw [map_smul, h2]
     unfold cg
     rw [smul_sum]

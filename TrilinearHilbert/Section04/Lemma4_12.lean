@@ -686,7 +686,7 @@ theorem Kf_prod {f g : ℝ → ℂ} (had : a ≠ d) (hf : Free f) (hg : Free g) 
       have hgy : Measurable fun s => ‖g (y + s)‖ₑ := mg.comp (measurable_const_add y)
       have h1 : ∀ t, ‖f y * g (y + (sl d - sl a) * t)‖ₑ =
           ‖f y‖ₑ * ‖g (y + (sl d - sl a) * t)‖ₑ := fun t => enorm_mul _ _
-      rw [lintegral_congr h1, lintegral_const_mul _ (hgy.comp (measurable_const_mul _)),
+      rw [lintegral_congr h1, lintegral_const_mul (f := fun t => ‖g (y + (sl d - sl a) * t)‖ₑ) _ (hgy.comp (measurable_const_mul _)),
         LocalForm.lintegral_comp_mul_real hs (g := fun s => ‖g (y + s)‖ₑ) hgy,
         lintegral_add_left_eq_self (fun s => ‖g s‖ₑ) y]
     rw [lintegral_congr e, lintegral_mul_const _ mf]
@@ -773,7 +773,7 @@ theorem trunc_dom {D : ℕ} {α : (Fin D → ℤ) → ℝ} (h0 : ∀ ν, 0 ≤ �
   refine ⟨t1, le_trans ?_ t3⟩
   -- the tails
   have k1 : HasSum (fun ν => if ν ∈ zbox D n₀ then 0 else f ν) (s - ∑ ν ∈ zbox D n₀, f ν) := by
-    have h1 := hasSum_sum_of_ne_finset_zero (s := zbox D n₀)
+    have h1 := hasSum_sum_of_ne_finset_zero (L := SummationFilter.unconditional _) (s := zbox D n₀)
       (f := fun ν => if ν ∈ zbox D n₀ then f ν else 0) fun ν hν => if_neg hν
     rw [sum_congr rfl fun ν hν => if_pos hν] at h1
     refine (hs.sub h1).congr_fun fun ν => ?_
@@ -781,7 +781,7 @@ theorem trunc_dom {D : ℕ} {α : (Fin D → ℤ) → ℝ} (h0 : ∀ ν, 0 ≤ �
     · rw [sub_self]
     · rw [sub_zero]
   have k2 : HasSum (fun ν => if ν ∈ zbox D n₀ then 0 else α ν) (S - ∑ ν ∈ zbox D n₀, α ν) := by
-    have h1 := hasSum_sum_of_ne_finset_zero (s := zbox D n₀)
+    have h1 := hasSum_sum_of_ne_finset_zero (L := SummationFilter.unconditional _) (s := zbox D n₀)
       (f := fun ν => if ν ∈ zbox D n₀ then α ν else 0) fun ν hν => if_neg hν
     rw [sum_congr rfl fun ν hν => if_pos hν] at h1
     refine (hSα.sub h1).congr_fun fun ν => ?_
@@ -865,20 +865,18 @@ theorem one_sep {g H : ℕ} (hg : 5 ≤ g) {φ : Atom ι} (hφ : Cx g H φ) {i a
       (2 * massC g 2 (Fintype.card ι) H) (2 * massC g 2 (Fintype.card ι) H / 2 ^ n₀) ι := by
   obtain ⟨c, c1, _, c3⟩ := lemma_4_5_one hg hφ hab hba hia
   have hH1 : 1 ≤ H := by have := hφ.base; omega
-  set d := Fintype.card ι with hd
-  set DD := Fintype.card (T3 ι) + 1 with hDD
-  set KK := massC g 2 d H with hKK
-  have hK0 : 0 ≤ KK := massC_nonneg g 2 d hH1
-  have h5 : (0 : ℝ) < 5 ^ d := by positivity
-  have h125 : (0 : ℝ) < 125 ^ d := by positivity
-  set α : (Fin DD → ℤ) → ℝ := fun ν => ∑ k ∈ cube ι H ×ˢ cube ι H, ‖c k ν‖ * 125 ^ d with hα
+  set KK := massC g 2 (Fintype.card ι) H with hKK
+  have hK0 : 0 ≤ KK := massC_nonneg g 2 (Fintype.card ι) hH1
+  have h5 : (0 : ℝ) < 5 ^ Fintype.card ι := by positivity
+  have h125 : (0 : ℝ) < 125 ^ Fintype.card ι := by positivity
+  set α : (Fin (Fintype.card (T3 ι) + 1) → ℤ) → ℝ := fun ν => ∑ k ∈ cube ι H ×ˢ cube ι H, ‖c k ν‖ * 125 ^ Fintype.card ι with hα
   have hα0 : ∀ ν, 0 ≤ α ν := fun ν => sum_nonneg fun k _ => by positivity
-  have hshell : ∀ n, ∑ v : PhaseShell DD n, α v.1 ≤ KK / ((2 : ℝ) ^ n) ^ 2 := by
+  have hshell : ∀ n, ∑ v : PhaseShell (Fintype.card (T3 ι) + 1) n, α v.1 ≤ KK / ((2 : ℝ) ^ n) ^ 2 := by
     intro n
     have h1 := shellMass_le (H := H) (q := 2) (fun k n => c1 k 2 n) n
     refine le_trans (le_of_eq ?_) h1
-    show ∑ v : PhaseShell DD n, ∑ k ∈ cube ι H ×ˢ cube ι H, ‖c k v.1‖ * 125 ^ d =
-      ∑ k ∈ cube ι H ×ˢ cube ι H, ∑ v : PhaseShell DD n, ‖c k v.1‖ * 125 ^ d
+    show ∑ v : PhaseShell (Fintype.card (T3 ι) + 1) n, ∑ k ∈ cube ι H ×ˢ cube ι H, ‖c k v.1‖ * 125 ^ Fintype.card ι =
+      ∑ k ∈ cube ι H ×ˢ cube ι H, ∑ v : PhaseShell (Fintype.card (T3 ι) + 1) n, ‖c k v.1‖ * 125 ^ Fintype.card ι
     exact sum_comm
   have hdom : ∀ x t ν, ‖φ.c * ∑ k ∈ cube ι H ×ˢ cube ι H, c k ν * sepTerm φ i a b k ν x t‖ ≤ α ν := by
     intro x t ν
@@ -887,8 +885,8 @@ theorem one_sep {g H : ℕ} (hg : 5 ≤ g) {φ : Atom ι} (hφ : Cx g H φ) {i a
     rw [norm_mul]
     exact mul_le_mul_of_nonneg_left (sepTerm_norm φ i a b k ν x t) (norm_nonneg _)
   -- the index set and the normalized factors
-  set I := (cube ι H ×ˢ cube ι H) ×ˢ zbox DD n₀ with hI
-  set s : ℝ := 1 / 5 ^ d with hs
+  set I := (cube ι H ×ˢ cube ι H) ×ˢ zbox (Fintype.card (T3 ι) + 1) n₀ with hI
+  set s : ℝ := 1 / 5 ^ Fintype.card ι with hs
   have s0 : 0 ≤ s := (one_div_pos.2 h5).le
   have s1 : s ≤ 1 := by
     rw [hs, div_le_one h5]
@@ -897,18 +895,18 @@ theorem one_sep {g H : ℕ} (hg : 5 ≤ g) {φ : Atom ι} (hφ : Cx g H φ) {i a
       ‖(ψ.shrink s).eval y‖ ≤ 1 := by
     intro ψ p h1 h2 y
     rw [eval_shrink, norm_mul, Complex.norm_real, Real.norm_of_nonneg s0]
-    calc s * ‖ψ.eval y‖ ≤ s * 5 ^ d := mul_le_mul_of_nonneg_left (eval_le_five h1 h2 y) s0
+    calc s * ‖ψ.eval y‖ ≤ s * 5 ^ Fintype.card ι := mul_le_mul_of_nonneg_left (eval_le_five h1 h2 y) s0
       _ = 1 := by rw [hs, one_div, inv_mul_cancel₀ h5.ne']
-  have hs3 : (125 : ℝ) ^ d * (s * (s * s)) = 1 := by
-    have e : (125 : ℝ) ^ d = 5 ^ d * (5 ^ d * 5 ^ d) := by
+  have hs3 : (125 : ℝ) ^ Fintype.card ι * (s * (s * s)) = 1 := by
+    have e : (125 : ℝ) ^ Fintype.card ι = 5 ^ Fintype.card ι * (5 ^ Fintype.card ι * 5 ^ Fintype.card ι) := by
       rw [← mul_pow, ← mul_pow]
       norm_num
-    have e' : (5 : ℝ) ^ d * s = 1 := by rw [hs, mul_one_div_cancel h5.ne']
-    calc (125 : ℝ) ^ d * (s * (s * s)) = (5 ^ d * s) * ((5 ^ d * s) * (5 ^ d * s)) := by
+    have e' : (5 : ℝ) ^ Fintype.card ι * s = 1 := by rw [hs, mul_one_div_cancel h5.ne']
+    calc (125 : ℝ) ^ Fintype.card ι * (s * (s * s)) = (5 ^ Fintype.card ι * s) * ((5 ^ Fintype.card ι * s) * (5 ^ Fintype.card ι * s)) := by
           rw [e]
           ring
       _ = 1 := by rw [e', one_mul, one_mul]
-  refine ⟨I, inferInstance, fun z => φ.c * c z.1.1 z.1.2 * ((125 ^ d : ℝ) : ℂ),
+  refine ⟨I, inferInstance, fun z => φ.c * c z.1.1 z.1.2 * ((125 ^ Fintype.card ι : ℝ) : ℂ),
     fun z => (atomA φ i a b z.1.1.1 fun j => z.1.2 (emb (inA j))).shrink s,
     fun z => (atomB φ i a b z.1.1.1 z.1.1.2 fun j => z.1.2 (emb (inB j))).shrink s,
     fun z => (atomT φ i a b fun j => z.1.2 (emb (inT j))).shrink s, ?_, fun z => ?_,
@@ -916,26 +914,26 @@ theorem one_sep {g H : ℕ} (hg : 5 ≤ g) {φ : Atom ι} (hφ : Cx g H φ) {i a
   · -- the mass
     have h1 := (trunc_dom hα0 hK0 hshell n₀ (hdom 0 0) (c3 0 0)).1
     refine le_trans (le_of_eq ?_) h1
-    have h2 : ∀ z : I, ‖φ.c * c z.1.1 z.1.2 * ((125 ^ d : ℝ) : ℂ)‖ = ‖c z.1.1 z.1.2‖ * 125 ^ d :=
+    have h2 : ∀ z : I, ‖φ.c * c z.1.1 z.1.2 * ((125 ^ Fintype.card ι : ℝ) : ℂ)‖ = ‖c z.1.1 z.1.2‖ * 125 ^ Fintype.card ι :=
       fun z => by
         rw [norm_mul, norm_mul, hφ.unit, one_mul, Complex.norm_real, Real.norm_of_nonneg h125.le]
-    rw [sum_congr rfl fun z _ => h2 z, sum_coe_sort I fun z => ‖c z.1 z.2‖ * 125 ^ d, hI,
+    rw [sum_congr rfl fun z _ => h2 z, sum_coe_sort I fun z => ‖c z.1 z.2‖ * 125 ^ Fintype.card ι, hI,
       sum_product, sum_comm]
-  · have hν : z.1.2 ∈ zbox DD n₀ := (mem_product.1 z.2).2
+  · have hν : z.1.2 ∈ zbox (Fintype.card (T3 ι) + 1) n₀ := (mem_product.1 z.2).2
     exact ⟨(zbox_factor hg hφ (alA_height hab hba hib) rfl hν (fun j => emb (inA j)) rfl rfl).shrink
         s0 s1,
       (zbox_factor hg hφ (alB_height hab hba hia) rfl hν (fun j => emb (inB j)) rfl rfl).shrink
         s0 s1,
       (zbox_factor hg hφ (alS_height hia hib) rfl hν (fun j => emb (inT j)) rfl rfl).shrink s0 s1⟩
   · have h1 := (trunc_dom hα0 hK0 hshell n₀ (hdom x t) (c3 x t)).2
-    have h2 : ∀ z : I, φ.c * c z.1.1 z.1.2 * ((125 ^ d : ℝ) : ℂ) *
+    have h2 : ∀ z : I, φ.c * c z.1.1 z.1.2 * ((125 ^ Fintype.card ι : ℝ) : ℂ) *
         (((atomA φ i a b z.1.1.1 fun j => z.1.2 (emb (inA j))).shrink s).eval (x + a * t) *
           (((atomB φ i a b z.1.1.1 z.1.1.2 fun j => z.1.2 (emb (inB j))).shrink s).eval (x + b * t) *
             ((atomT φ i a b fun j => z.1.2 (emb (inT j))).shrink s).eval t)) =
               φ.c * (c z.1.1 z.1.2 * sepTerm φ i a b z.1.1 z.1.2 x t) := by
       intro z
       rw [eval_shrink, eval_shrink, eval_shrink]
-      have e : ((125 ^ d : ℝ) : ℂ) * ((s : ℂ) * ((s : ℂ) * (s : ℂ))) = 1 := by
+      have e : ((125 ^ Fintype.card ι : ℝ) : ℂ) * ((s : ℂ) * ((s : ℂ) * (s : ℂ))) = 1 := by
         rw [← Complex.ofReal_mul, ← Complex.ofReal_mul, ← Complex.ofReal_mul, hs3,
           Complex.ofReal_one]
       unfold sepTerm
@@ -943,13 +941,13 @@ theorem one_sep {g H : ℕ} (hg : 5 ≤ g) {φ : Atom ι} (hφ : Cx g H φ) {i a
             ((atomA φ i a b z.1.1.1 fun j => z.1.2 (emb (inA j))).eval (x + a * t) *
               ((atomB φ i a b z.1.1.1 z.1.1.2 fun j => z.1.2 (emb (inB j))).eval (x + b * t) *
                 (atomT φ i a b fun j => z.1.2 (emb (inT j))).eval t))) *
-                  (((125 ^ d : ℝ) : ℂ) * ((s : ℂ) * ((s : ℂ) * (s : ℂ)))) := by ring
+                  (((125 ^ Fintype.card ι : ℝ) : ℂ) * ((s : ℂ) * ((s : ℂ) * (s : ℂ)))) := by ring
         _ = _ := by rw [e, mul_one]
-    have h3 : ∑ z : I, φ.c * c z.1.1 z.1.2 * ((125 ^ d : ℝ) : ℂ) *
+    have h3 : ∑ z : I, φ.c * c z.1.1 z.1.2 * ((125 ^ Fintype.card ι : ℝ) : ℂ) *
         (((atomA φ i a b z.1.1.1 fun j => z.1.2 (emb (inA j))).shrink s).eval (x + a * t) *
           (((atomB φ i a b z.1.1.1 z.1.1.2 fun j => z.1.2 (emb (inB j))).shrink s).eval (x + b * t) *
             ((atomT φ i a b fun j => z.1.2 (emb (inT j))).shrink s).eval t)) =
-        ∑ ν ∈ zbox DD n₀, φ.c * ∑ k ∈ cube ι H ×ˢ cube ι H, c k ν * sepTerm φ i a b k ν x t := by
+        ∑ ν ∈ zbox (Fintype.card (T3 ι) + 1) n₀, φ.c * ∑ k ∈ cube ι H ×ˢ cube ι H, c k ν * sepTerm φ i a b k ν x t := by
       rw [sum_congr rfl fun z _ => h2 z,
         sum_coe_sort I fun z => φ.c * (c z.1 z.2 * sepTerm φ i a b z.1 z.2 x t), hI, sum_product,
         sum_comm]
@@ -1209,7 +1207,7 @@ theorem ft_small {m : ℕ} {W : ℝ → ℝ → ℂ} (hW : Admissible 0 1 m W) (
         (ENNReal.ofReal m * ENNReal.ofReal m))) :=
         mul_le_mul' le_rfl (mul_le_mul' le_rfl (mul_le_mul' le_rfl (mul_le_mul' k1 k2)))
     _ = ENNReal.ofReal (256 * ((Cq ^ 2 * m) * ((A / 16) * ((m : ℝ) * m)))) := by
-        rw [ENNReal.ofReal_mul (by norm_num), ENNReal.ofReal_mul (by positivity : 0 ≤ Cq ^ 2 * (m : ℝ)),
+        rw [ENNReal.ofReal_mul (by norm_num : (0:ℝ) ≤ 256), ENNReal.ofReal_mul (by positivity : 0 ≤ Cq ^ 2 * (m : ℝ)),
           ENNReal.ofReal_mul (by positivity : 0 ≤ A / 16), ENNReal.ofReal_mul hm0,
           ENNReal.ofReal_ofNat]
     _ = _ := by
@@ -1256,6 +1254,7 @@ theorem int_le_N1 {f : ℝ → ℂ} (hf : Free f) : ‖∫ y, f y‖ₑ ≤ N1 f
   · rw [indicator_of_mem h]
   · rw [indicator_of_notMem h, hf.van y h, enorm_zero]
 
+set_option maxHeartbeats 2000000 in
 /-- **A large separated term gives a large moment of `R`.** -/
 theorem term_moment {g : ℕ} (hg : 5 ≤ g) :
     ∃ K₀ : ℕ, ∀ {ι : Type} [Fintype ι] {H m : ℕ} {W : ℝ → ℝ → ℂ} (σ : Equiv.Perm (Fin 4))
@@ -1375,7 +1374,9 @@ theorem term_moment {g : ℕ} (hg : 5 ≤ g) :
   have hti : ∀ j, Integrable fun p : ℝ × ℝ => c j *
       ((R (yy (σ 0) p) * (modAtom ψa (sa j)).eval (yy (σ 0) p)) *
         (v (yy (σ 3) p) * (modAtom ψb (sb j)).eval (yy (σ 3) p))) := fun j => by
-    refine Kf_integrable (K := fun _ => c j) had measurable_const (fA (sa j)) (fB (sb j))
+    refine Kf_integrable (K := fun _ => c j)
+      (f := fun y => R y * (modAtom ψa (sa j)).eval y) (g := fun y => v y * (modAtom ψb (sb j)).eval y)
+      had measurable_const (fA (sa j)) (fB (sb j))
       (e := ‖c j‖ₑ) enorm_lt_top fun _ _ _ => le_rfl
   have hsplit : T = Kf (σ 0) (σ 3) Kr R v + ∑ j, ∫ p : ℝ × ℝ, c j *
       ((R (yy (σ 0) p) * (modAtom ψa (sa j)).eval (yy (σ 0) p)) *
@@ -1490,6 +1491,7 @@ theorem atoms_le {g H : ℕ} {φ : ℝ → ℂ} (h : φ ∈ atoms g H) (y : ℝ)
 variable [Fact ((0 : ℝ) < 16)] [MeasurableAdd₂ T16] [MeasurableNeg T16] [MeasurableSub₂ T16]
   [MeasurableConstSMul ℤ T16]
 
+set_option maxHeartbeats 2000000 in
 theorem pair_detect {g : ℕ} (hg : 5 ≤ g) :
     ∃ K₀ Cm Cf : ℕ, ∀ {H₃ m n₀ H₄ : ℕ} {W : ℝ → ℝ → ℂ} (σ : Equiv.Perm (Fin 4)) {R v φ₁ φ₂ : ℝ → ℂ}
       {δ₀ : ℝ}, φ₁ ∈ atoms g H₃ → φ₂ ∈ atoms g H₃ → Admissible 0 1 m W → 1 ≤ m → R ∈ EE → v ∈ EE →
@@ -1535,7 +1537,7 @@ theorem pair_detect {g : ℕ} (hg : 5 ≤ g) :
   have he0 : 0 ≤ e := by positivity
   have t₁ := s₁.mono le_rfl k₁ (div_le_div_of_nonneg_right k₁ hN0.le : _ ≤ e)
   have t₂ := s₂.mono le_rfl k₂ (div_le_div_of_nonneg_right k₂ hN0.le : _ ≤ e)
-  have hp := pair_sep hg he0 (fun x t => b₂ _) t₁ t₂
+  have hp := pair_sep (φ := a₁) (φ' := a₂) hg he0 (fun x t => b₂ _) t₁ t₂
   -- the complexity
   have hfac : 4 * facC (Fintype.card (Fin d₁)) H₃ n₀ * facC (Fintype.card (Fin d₂)) H₃ n₀ + m + LZ ≤
       H₄ := by
@@ -1614,7 +1616,7 @@ theorem pair_detect {g : ℕ} (hg : 5 ≤ g) :
         ≤ ENNReal.ofReal (m * err) * (ENNReal.ofReal m * ENNReal.ofReal m) :=
           mul_le_mul' le_rfl (mul_le_mul' n1R n1v)
       _ = ENNReal.ofReal (m * err * ((m : ℝ) * m)) := by
-          rw [ENNReal.ofReal_mul (mul_nonneg hm0.le herr0), ENNReal.ofReal_mul hm0.le]
+          rw [ENNReal.ofReal_mul (mul_nonneg hm0.le herr0), ENNReal.ofReal_mul (p := (m : ℝ)) (q := (m : ℝ)) hm0.le]
       _ ≤ _ := ENNReal.ofReal_le_ofReal hesm
   -- the separated terms
   set Tj : J → ℝ × ℝ → ℂ := fun j p => (W p.1 p.2 * (Q j).eval p.2) *
@@ -1622,7 +1624,8 @@ theorem pair_detect {g : ℕ} (hg : 5 ≤ g) :
   have fA : ∀ j, Free fun y => R y * (A j).eval y := fun j => fR.mul (mA j) fun y => (hbd j y).1
   have fB : ∀ j, Free fun y => v y * (B j).eval y := fun j => fv.mul (mB j) fun y => (hbd j y).2.1
   have hTi : ∀ j, Integrable (Tj j) := fun j => by
-    refine Kf_integrable (K := fun p => W p.1 p.2 * (Q j).eval p.2) had
+    refine Kf_integrable (K := fun p => W p.1 p.2 * (Q j).eval p.2) (f := fun y => R y * (A j).eval y)
+      (g := fun y => v y * (B j).eval y) had
       (hK.meas.mul ((mQ j).comp measurable_snd)) (fA j) (fB j) (e := ENNReal.ofReal m)
         ENNReal.ofReal_lt_top fun p _ _ => ?_
     rw [enorm_mul]
@@ -2002,7 +2005,7 @@ theorem to_pair {g : ℕ} {Hs : ℝ → ℕ} {As : ℝ → ℝ} (hd : ∀ t : �
             mul_le_mul' le_rfl (mul_le_mul' le_rfl (mul_le_mul' (mul_le_mul' (mul_le_mul' hR2 hx)
               (ENNReal.ofReal_le_ofReal hB)) le_rfl))
         _ = ENNReal.ofReal (256 * ((Cq ^ 2 * m) * ((m : ℝ) * (m / t) * m * m))) := by
-            rw [ENNReal.ofReal_mul (by norm_num),
+            rw [ENNReal.ofReal_mul (by norm_num : (0:ℝ) ≤ 256),
               ENNReal.ofReal_mul (by positivity : 0 ≤ Cq ^ 2 * (m : ℝ)),
               ENNReal.ofReal_mul (by positivity : 0 ≤ (m : ℝ) * (m / t) * m),
               ENNReal.ofReal_mul (by positivity : 0 ≤ (m : ℝ) * (m / t)), ENNReal.ofReal_mul hm0.le,

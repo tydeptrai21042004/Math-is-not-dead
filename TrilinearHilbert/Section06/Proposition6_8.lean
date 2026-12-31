@@ -565,10 +565,10 @@ def addl (B : Fin 4 → List (ℕ × Bool)) (c : Fin 4) (q : ℕ × Bool) : Fin 
   Function.update B c (q :: B c)
 
 theorem addl_self (B : Fin 4 → List (ℕ × Bool)) (c : Fin 4) (q : ℕ × Bool) : addl B c q c = q :: B c :=
-  Function.update_self c (q :: B c) B
+  by unfold addl; simp
 
 theorem addl_ne (B : Fin 4 → List (ℕ × Bool)) {c l : Fin 4} (h : l ≠ c) (q : ℕ × Bool) : addl B c q l = B l :=
-  Function.update_of_ne h (q :: B c) B
+  by unfold addl; simp [h]
 
 /-- **The binary search** on the range `[a, b]`, with at most `n` further splits. -/
 def srch : ℕ → ℕ → ℕ → Fin 4 → Option (Fin 4) → (Fin 4 → List (ℕ × Bool)) → List Leaf
@@ -1597,7 +1597,11 @@ theorem priv_sq {Q : Type*} (x : Vec Q) (J : Finset Q) : ∑ j ∈ J, ‖crd x (
   exact h
 
 /-! ### Labels -/
+private theorem filter_congr_dec {α : Type*} {s : Finset α} {p q : α → Prop} {dp : DecidablePred p} {dq : DecidablePred q}
+    (h : ∀ x ∈ s, p x ↔ q x) : @Finset.filter α p dp s = @Finset.filter α q dq s := Finset.filter_congr h
 
+private theorem mem_filter_of_dec {α : Type*} {s : Finset α} {p : α → Prop} {dp : DecidablePred p} {a : α}
+    (h : a ∈ @Finset.filter α p dp s) : a ∈ s := (Finset.mem_filter.1 h).1
 /-- The number of positions of a list with a property. -/
 theorem idx_card {𝒞 : Type*} (p : 𝒞 → Prop) [DecidablePred p] (l : List 𝒞) :
     ((range l.length).filter fun n => ∃ c, l[n]? = some c ∧ p c).card = l.countP fun c => decide (p c) := by
@@ -1612,7 +1616,7 @@ theorem idx_card {𝒞 : Type*} (p : 𝒞 → Prop) [DecidablePred p] (l : List 
         | done
         | rfl
     have h1 : ((range l.length).filter fun n => ∃ c', (l ++ [c])[n]? = some c' ∧ p c') =
-        (range l.length).filter fun n => ∃ c', l[n]? = some c' ∧ p c' := filter_congr fun n hn => by
+        (range l.length).filter fun n => ∃ c', l[n]? = some c' ∧ p c' := filter_congr_dec fun n hn => by
       rw [List.getElem?_append_left (mem_range.1 hn)]
     have h2 : (∃ c', (l ++ [c])[l.length]? = some c' ∧ p c') ↔ p c := by
       rw [List.getElem?_concat_length]
@@ -1622,7 +1626,7 @@ theorem idx_card {𝒞 : Type*} (p : 𝒞 → Prop) [DecidablePred p] (l : List 
         exact h'
       · exact fun h => ⟨c, rfl, h⟩
     have h3 : l.length ∉ (range l.length).filter fun n => ∃ c', l[n]? = some c' ∧ p c' := fun hh =>
-      notMem_range_self (mem_filter.1 hh).1
+      notMem_range_self (mem_filter_of_dec hh)
     have h4 : (List.countP (fun c => decide (p c)) [c]) = if decide (p c) = true then 1 else 0 :=
       List.countP_singleton
     rw [h0, Finset.range_add_one, filter_insert, h1, List.countP_append, h4]
@@ -1664,7 +1668,9 @@ theorem lset_card (f : Fil 𝒱) : (lset I sl vx l f).card ≤ I.card + cntle La
   rw [card_disjSum]
   refine Nat.add_le_add (card_filter_le _ _) ?_
   have h1 : ((range l.length).filter fun n => ∃ c, l[n]? = some c ∧ c.rank ≤ f.rank).card =
-      cntle Lab.rank f.rank l := idx_card (fun c : Lab tg => c.rank ≤ f.rank) l
+      cntle Lab.rank f.rank l := by
+    unfold cntle
+    convert idx_card (fun c : Lab tg => c.rank ≤ f.rank) l
   rw [← h1]
   refine card_le_card fun n hn => ?_
   obtain ⟨h2, c, h3, _, h4, _⟩ := mem_filter.1 hn

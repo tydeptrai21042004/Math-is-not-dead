@@ -116,7 +116,7 @@ theorem extend_eq (g : ℝ → ℂ) : cubeExtend (opn g) = cir (opn g) := by
 theorem opn_ae (g : ℝ → ℂ) : opn g =ᵐ[ν0] g := by
   have h1 : ∀ᵐ x ∂ν0, x ≠ 0 := ae_restrict_of_ae (Measure.ae_ne volume 0)
   filter_upwards [ae_restrict_mem measurableSet_Ico, h1] with x hx h0
-  exact Set.indicator_of_mem ⟨lt_of_le_of_ne hx.1 (Ne.symm h0), hx.2⟩ g
+  exact Set.indicator_of_mem (s := Set.Ioo (0:ℝ) 1) ⟨lt_of_le_of_ne hx.1 (Ne.symm h0), hx.2⟩ g
 
 variable [MeasurableNeg T16] [MeasurableSub₂ T16] [(hm : Measure T16).IsNegInvariant]
 

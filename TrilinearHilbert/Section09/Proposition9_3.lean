@@ -1035,6 +1035,7 @@ theorem cfg_ok (H : 𝓛.Ok w ϑ h h' Ξ E μ ν B Qb) : (𝓛.cfg d).Ok w (xiv 
 
 /-! ### The incidence budget -/
 
+set_option maxHeartbeats 2000000 in
 /-- **The incidence budget of the side role** from the shells (32): the windows of tested tuples with a common core label are
 disjoint, and each of them carries at least `σ²` of the mean square of the Fourier coefficients of the side argument. -/
 theorem side_inc {Ω : Type*} [MeasurableSpace Ω] (Pr : Measure Ω) {l : Fin 4} (hl : 𝓛.core = univ.erase l) {s : ℕ}

@@ -785,20 +785,43 @@ theorem Q_measurable₂ : Measurable fun p : (G × G) × G => Q g p.1 p.2 := by
   fun_prop
 
 theorem φ_measurable : Measurable (φ g) := by
-  have hP := P_measurable₂ g hm
-  have hQ := Q_measurable₂ g hm
-  have h1 : Measurable fun u : (G × G) × G × G => P g u.1 u.2.1 :=
-    hP.comp (measurable_fst.prodMk (measurable_fst.comp measurable_snd))
-  have h2 : Measurable fun u : (G × G) × G × G => Q g u.1 (u.2.1 + u.2.2) :=
-    hQ.comp (measurable_fst.prodMk
-      ((measurable_fst.comp measurable_snd).add (measurable_snd.comp measurable_snd)))
-  exact h1.mul h2
+  have h000 := hm 0 0 0
+  have h001 := hm 0 0 1
+  have h010 := hm 0 1 0
+  have h011 := hm 0 1 1
+  have h100 := hm 1 0 0
+  have h101 := hm 1 0 1
+  have h110 := hm 1 1 0
+  have h111 := hm 1 1 1
+  have hc : Measurable (starRingEnd ℂ) := Complex.continuous_conj.measurable
+  unfold φ P Q
+  fun_prop
 
-theorem P_measurable (w : G × G) : Measurable (P g w) :=
-  (P_measurable₂ g hm).comp (measurable_const.prodMk measurable_id)
+theorem P_measurable (w : G × G) : Measurable (P g w) := by
+  have h000 := hm 0 0 0
+  have h001 := hm 0 0 1
+  have h010 := hm 0 1 0
+  have h011 := hm 0 1 1
+  have h100 := hm 1 0 0
+  have h101 := hm 1 0 1
+  have h110 := hm 1 1 0
+  have h111 := hm 1 1 1
+  have hc : Measurable (starRingEnd ℂ) := Complex.continuous_conj.measurable
+  unfold P
+  fun_prop
 
-theorem Q_measurable (w : G × G) : Measurable (Q g w) :=
-  (Q_measurable₂ g hm).comp (measurable_const.prodMk measurable_id)
+theorem Q_measurable (w : G × G) : Measurable (Q g w) := by
+  have h000 := hm 0 0 0
+  have h001 := hm 0 0 1
+  have h010 := hm 0 1 0
+  have h011 := hm 0 1 1
+  have h100 := hm 1 0 0
+  have h101 := hm 1 0 1
+  have h110 := hm 1 1 0
+  have h111 := hm 1 1 1
+  have hc : Measurable (starRingEnd ℂ) := Complex.continuous_conj.measurable
+  unfold Q
+  fun_prop
 
 variable (μ : Measure G) [SFinite μ]
 
@@ -1421,9 +1444,9 @@ theorem eLpNorm_ext16_le (g : ℝ → ℂ) (hg : Measurable g) (hext : Measurabl
         le_mul_of_one_le_left zero_le (ENNReal.one_le_ofReal.2 (by norm_num))
     _ = ∫⁻ y, ‖ext16 g y‖ₑ ^ (2 : ℝ) ∂volume := by
         rw [AddCircle.volume_eq_smul_haarAddCircle, lintegral_smul_measure, smul_eq_mul]
-    _ = ∫⁻ x in Ioc 0 (0 + 16), ‖ext16 g (x : AddCircle (16 : ℝ))‖ₑ ^ (2 : ℝ) :=
+    _ = ∫⁻ x in Ioc (0 : ℝ) (0 + 16), ‖ext16 g (x : AddCircle (16 : ℝ))‖ₑ ^ (2 : ℝ) :=
         ((AddCircle.measurePreserving_mk 16 0).lintegral_comp hF).symm
-    _ = ∫⁻ x in Ioc 0 (0 + 16), ‖g x‖ₑ ^ (2 : ℝ) := by
+    _ = ∫⁻ x in Ioc (0 : ℝ) (0 + 16), ‖g x‖ₑ ^ (2 : ℝ) := by
         refine setLIntegral_congr_fun measurableSet_Ioc fun x hx => ?_
         show ‖AddCircle.liftIoc 16 0 g (x : AddCircle (16 : ℝ))‖ₑ ^ (2 : ℝ) = ‖g x‖ₑ ^ (2 : ℝ)
         rw [AddCircle.liftIoc_coe_apply hx]
@@ -1548,7 +1571,7 @@ theorem prod_upd_le (G0 : Fin 2 → Fin 2 → Fin 2 → G → ℂ) {M : ℝ≥0�
     simp only [hP, upd]
     split_ifs with h
     · rfl
-    · exact absurd rfl h
+    · exact absurd trivial h
   have hrest : ∀ x ∈ univ.erase ω, P x ≤ M := by
     intro x hx
     have hne : (x.1, x.2.1, x.2.2) ≠ ω := (Finset.mem_erase.1 hx).1
@@ -1696,7 +1719,7 @@ theorem unorm_tendsto {F : ℕ → G → ℂ} {f : G → ℂ} (hFm : ∀ n, Meas
   have hb : ∀ n, ‖gowers8 μ (F n) - gowers8 μ f‖ₑ ≤ 8 * (eLpNorm (F n - f) 2 μ * M ^ 7) :=
     fun n => gowers8_L2_lipschitz μ f (F n) hf (hFm n) hM hfM (hFM n)
   have h0 : Tendsto (fun n => 8 * (eLpNorm (F n - f) 2 μ * M ^ 7)) atTop (𝓝 0) := by
-    have h1 := ENNReal.Tendsto.mul_const hconv (Or.inr (ENNReal.pow_ne_top hM.ne))
+    have h1 := ENNReal.Tendsto.mul_const hconv (Or.inr (ENNReal.pow_ne_top (n := 7) hM.ne))
     rw [zero_mul] at h1
     have h2 := ENNReal.Tendsto.const_mul h1 (Or.inr (by norm_num : (8 : ℝ≥0∞) ≠ ⊤))
     rw [mul_zero] at h2
@@ -1759,10 +1782,10 @@ def NU : Seminorm ℝ (Lp ℂ 2 μ) :=
       have hF := lp_measurable μ F
       have hH := lp_measurable μ H
       have hFH := lp_measurable μ (F + H)
-      have hsum : eLpNorm ((F : G → ℂ) + H) 2 μ < ⊤ :=
+      have hsum : eLpNorm ((F : G → ℂ) + (H : G → ℂ)) 2 μ < ⊤ :=
         (eLpNorm_add_le one_le_two).trans_lt
           (ENNReal.add_lt_top.2 ⟨Lp.eLpNorm_lt_top F, Lp.eLpNorm_lt_top H⟩)
-      have e : unorm μ ((F + H : Lp ℂ 2 μ) : G → ℂ) = unorm μ ((F : G → ℂ) + H) :=
+      have e : unorm μ ((F + H : Lp ℂ 2 μ) : G → ℂ) = unorm μ ((F : G → ℂ) + (H : G → ℂ)) :=
         unorm_congr_ae μ hFH (hF.add hH) (Lp.eLpNorm_lt_top _) hsum (Lp.coeFn_add F H)
       show (unorm μ ((F + H : Lp ℂ 2 μ) : G → ℂ)).toReal ≤
         (unorm μ (F : G → ℂ)).toReal + (unorm μ (H : G → ℂ)).toReal
@@ -1780,8 +1803,9 @@ def NU : Seminorm ℝ (Lp ℂ 2 μ) :=
         rw [← eLpNorm_congr_ae e1]
         exact Lp.eLpNorm_lt_top _
       show (unorm μ ((r • F : Lp ℂ 2 μ) : G → ℂ)).toReal = ‖r‖ * (unorm μ (F : G → ℂ)).toReal
-      rw [unorm_congr_ae μ hrF (measurable_const.mul hF) (Lp.eLpNorm_lt_top _) hfin e1,
-        unorm_const_mul, ENNReal.toReal_mul, toReal_enorm, Complex.norm_real])
+      rw [unorm_congr_ae μ hrF (measurable_const.mul hF) (Lp.eLpNorm_lt_top _) hfin e1]
+      change (unorm μ (fun y => (r : ℂ) * F y)).toReal = _
+      rw [unorm_const_mul, ENNReal.toReal_mul, toReal_enorm, Complex.norm_real])
 
 /-- The normalized `L¹` norm on `L²`. -/
 def N1 : Seminorm ℝ (Lp ℂ 2 μ) :=
@@ -1847,18 +1871,18 @@ theorem rep_null (S : Set ℝ) (hS : volume S = 0) :
   let T := toMeasurable (volume : Measure ℝ) S
   have hT : MeasurableSet T := measurableSet_toMeasurable _ _
   have hST : S ⊆ T := subset_toMeasurable _ _
-  have hT0 : volume T = 0 := (measure_toMeasurable _ _).trans hS
+  have hT0 : volume T = 0 := (measure_toMeasurable _).trans hS
   have hr : Measurable cubeRepresentative :=
     measurable_subtype_coe.comp (AddCircle.measurableEquivIoc (16:ℝ) (-1:ℝ)).measurable
   have hv : (volume : Measure CubeCircle) = (16:ℝ≥0∞) • cubeHaar := by
     simpa [cubeHaar] using (AddCircle.volume_eq_smul_haarAddCircle (T:=(16:ℝ)))
   have hhaar : cubeHaar = (1/16:ℝ≥0∞) • (volume : Measure CubeCircle) := by
-    rw [hv, smul_smul]; norm_num
+    rw [hv, smul_smul, one_div, ENNReal.inv_mul_cancel (by norm_num) (by norm_num), one_smul]
   have hpre : volume (cubeRepresentative ⁻¹' T) = 0 := by
     rw [AddCircle.add_projection_respects_measure (16:ℝ) (-1:ℝ) (hT.preimage hr)]
     apply measure_mono_null _ hT0
     intro x hx
-    have hwin : x ∈ Set.Ioc (-1:ℝ) 15 := by simpa using hx.2
+    have hwin : x ∈ Set.Ioc (-1:ℝ) 15 := ⟨hx.2.1, by linarith [hx.2.2]⟩
     have hx' : cubeRepresentative (x : CubeCircle) ∈ T := hx.1
     rwa [cube_rep_coe x hwin] at hx'
   have hpre' : cubeHaar (cubeRepresentative ⁻¹' T) = 0 := by
@@ -1869,7 +1893,7 @@ theorem rep_null (S : Set ℝ) (hS : volume S = 0) :
 theorem extend_ae (f g : ℝ → ℂ) (h : f =ᵐ[volume] g) :
     cubeExtend f =ᵐ[cubeHaar] cubeExtend g := by
   have hn : volume {x | ¬ f x = g x} = 0 := by
-    simpa only [ae_iff] using h
+    exact ae_iff.mp h
   have hrep : ∀ᵐ x ∂cubeHaar, f (cubeRepresentative x) = g (cubeRepresentative x) := by
     rw [ae_iff]
     exact rep_null _ hn
@@ -1930,8 +1954,9 @@ theorem indicator_le_one :
     intro x; unfold cubeExtend; split <;> simp
   have hn : ‖cubeProduct cubeHaar (fun _ => cubeExtend (fun _ => (1:ℂ)))‖ ≤ 1 := by
     unfold cubeProduct
-    apply norm_integral_le_of_norm_le_const
-    exact Eventually.of_forall (raw_bound _ (fun _ => hb))
+    refine (norm_integral_le_of_norm_le_const (C := 1)
+      (Eventually.of_forall (raw_bound _ (fun _ => hb)))).trans (le_of_eq ?_)
+    rw [one_mul, probReal_univ]
   exact (Complex.re_le_norm _).trans hn
 
 /-- From the exact raw continuous U lower bound, obtain the normalized
@@ -2100,6 +2125,7 @@ theorem cell_correlation (L j : ℕ) (hL : 0 < L)
   rw [← intervalIntegral.integral_mul_const]
   apply intervalIntegral.integral_congr_Ioo_of_le hab
   intro x hx
+  beta_reduce
   rw [mesh_floor L j hL x hx]
 
 /-- The manuscript's exact averaging equality on [0,1], before the
@@ -2216,8 +2242,8 @@ theorem total_cutoff_defect (L : ℕ) (hL : 0 < L)
   have hpart := intervalIntegral.sum_integral_adjacent_intervals
     (a:=fun j : ℕ => (j:ℝ)/L) (n:=L) (fun k _ => hi ((k:ℝ)/L) (((k+1:ℕ):ℝ)/L))
   change (∑ j ∈ Finset.range L, ∫ x in (j:ℝ)/L..((j+1:ℕ):ℝ)/L, F x) =
-    (∫ x in (0:ℝ)/L..(L:ℝ)/L, F x) at hpart
-  rw [zero_div, div_self hp] at hpart
+    (∫ x in ((0:ℕ):ℝ)/L..(L:ℝ)/L, F x) at hpart
+  rw [Nat.cast_zero, zero_div, div_self hp] at hpart
   change (∫ x in (0:ℝ)..1, F x) ≤ _
   rw [← hpart]
   calc

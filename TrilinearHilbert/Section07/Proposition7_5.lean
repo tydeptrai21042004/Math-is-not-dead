@@ -1170,6 +1170,9 @@ def nbf (L : GridLattice) (w : GridCell → ℝ → ℝ → ℂ) (e : Equiv.Perm
     (D : ℝ → ℂ) (I : GridCell) : ℂ :=
   ∑ p, fourLinearLocalForm (L.scale I.1) (w I) fun k => ro (A p) B (C p) D (e k)
 
+private theorem mem_filter_dec' {α : Type*} {s : Finset α} {p : α → Prop} {dp : DecidablePred p} {a : α}
+    (h : a ∈ @Finset.filter α p dp s) : a ∈ s ∧ p a := Finset.mem_filter.1 h
+
 /-- **The near-band sum over one piece**, by Lemma 7.2 for the randomized inputs. -/
 theorem piece_bound (h72 : L72 q c0 C0 4 Cq) (hc0 : 0 < c0) (hC0 : 1 ≤ C0) (hG : Good A B C D) (hH : Hull L H U d₀ K)
     (hC : Cpl L H C D c₁) (hc₁ : c₁ ≠ ⊤) (hN : CellDepthRange U N) (hw : ∀ I ∈ U, AdmissibleKernel L I c0 C0 (w I))
@@ -1331,7 +1334,7 @@ theorem charge_one (hfin : ∀ Q, ∀ i, ∫⁻ y in cellInterval L Q, F i y ≠
 /-- The comparison function vanishes outside the root. -/
 theorem gfn_out {Rt : GridCell} (hR : ∀ C ∈ H, cellInterval L C ⊆ cellInterval L Rt) {x : ℝ} (hx : x ∉ cellInterval L Rt) :
     gfn L H F x = 0 :=
-  sum_eq_zero fun Q hQ => Set.indicator_of_notMem (fun h => hx (hR Q (mem_filter.1 hQ).1 h.1)) _
+  sum_eq_zero fun Q hQ => Set.indicator_of_notMem (s := Eg L H F Q) (fun h => hx (hR Q (mem_filter.1 hQ).1 h.1)) _
 
 end One
 
@@ -1404,7 +1407,7 @@ theorem near_sum (h72 : L72 q c0 C0 4 Cq) (hc0 : 0 < c0) (hC0 : 1 ≤ C0) (hG : 
     · rw [mul_sum]
       refine sum_le_sum fun Q hQ => ?_
       exact piece_bound h72 hc0 hC0 (hG ν) (hH ν) (hC ν) hc₁ (hN ν) (hw ν) (mem_filter.1 hQ).2
-        (fun I hI => ⟨(mem_filter.1 hI).1, (mem_filter.1 hI).2⟩) e (pa ν) (pb ν)
+        (fun I hI => ⟨(mem_filter_dec' hI).1, (mem_filter_dec' hI).2⟩) e (pa ν) (pb ν)
   refine (sum_le_sum fun ν _ => h1 ν).trans ?_
   rw [← mul_sum]
   exact mul_le_mul_right (charge (F := fun ν => Fab (A ν) (B ν)) (d₀ := d₀) (fun ν J hJ => ((hH ν).dep J hJ).1) hR
@@ -1857,7 +1860,7 @@ theorem fm_sub (hw : Admissible l r D₀ W) (e : Equiv.Perm (Fin 4)) {a' : ℝ �
         x (yj (e.symm 3) p)) - W p.1 p.2 * (a' (yj (e.symm 0) p) * b (yj (e.symm 1) p) * c (yj (e.symm 2) p) *
           x (yj (e.symm 3) p))
     ring
-  have h4 : ∫ p, fi W e (fun y => a y - a' y) b c x p = ∫ p, fi W e a b c x p - ∫ p, fi W e a' b c x p := by
+  have h4 : ∫ p, fi W e (fun y => a y - a' y) b c x p = (∫ p, fi W e a b c x p) - ∫ p, fi W e a' b c x p := by
     rw [integral_congr_ae (ae_of_all _ h2)]
     exact integral_sub (fi_int hw e ha hb hc hx) (fi_int hw e ha' hb hc hx)
   rw [fm_int hw e (ok2_sub ha ha') hb hc hx, fm_int hw e ha hb hc hx, fm_int hw e ha' hb hc hx, h4]
@@ -2375,7 +2378,7 @@ theorem s1_tri (L : GridLattice) {f h : ℝ → ℂ} (hf : Ok2 f) (hh : Ok2 h) (
     s1 L f I ≤ 2 * s1 L (fun y => h y - f y) I + 2 * s1 L h I := by
   have m1 : Measurable fun y => 2 * ‖h y - f y‖ₑ ^ 2 := ((hh.1.sub hf.1).enorm.pow_const 2).const_mul 2
   have h1 : ∫⁻ y in cellInterval L I, ‖f y‖ₑ ^ 2 ≤
-      2 * ∫⁻ y in cellInterval L I, ‖h y - f y‖ₑ ^ 2 + 2 * ∫⁻ y in cellInterval L I, ‖h y‖ₑ ^ 2 := by
+      2 * (∫⁻ y in cellInterval L I, ‖h y - f y‖ₑ ^ 2) + 2 * ∫⁻ y in cellInterval L I, ‖h y‖ₑ ^ 2 := by
     refine (lintegral_mono fun y => nsq_tri (f y) (h y)).trans (le_of_eq ?_)
     have m2 : Measurable fun y => ‖h y - f y‖ₑ ^ 2 := (hh.1.sub hf.1).enorm.pow_const 2
     have m3 : Measurable fun y => ‖h y‖ₑ ^ 2 := hh.1.enorm.pow_const 2
@@ -2772,7 +2775,7 @@ theorem rp_good (hB : Blk L U Nc d₀ K xc xd fc fd c₀) (hA : Rp L U xa fa pa 
   sD := (hB.okfd g).2
 
 theorem nb_one (f : ι' → Fin 1 → ℝ → ℂ) (y : ℝ) : nb (fun j => f j 0) y = na f y :=
-  sum_congr rfl fun _ _ => (Fin.sum_univ_one _).symm
+  sum_congr rfl fun i _ => (Fin.sum_univ_one (fun p => ‖f i p y‖ ^ 2)).symm
 
 /-- **The near-band estimate for the frozen terms.**  `Ea`, `Eb` are the energies of the fixed stacks, summed over the groups, the
 blocks and the pairs of configurations; `M` bounds the total length of the supports.  After cuts of total length at most

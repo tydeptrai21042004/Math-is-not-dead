@@ -1507,14 +1507,14 @@ structure LiftIn (d' : ℕ) (l w : ℝ) (𝒢 : Type*) where
   nA : ℕ
   θ : Fin nA → ℂ
   bm : Fin nA → 𝒢 → ℕ → ℤ → Finset (Fin d)
-  mk : Fin nA → ℕ → ℕ → ℤ → Finset (Fin d)
+  mkf : Fin nA → ℕ → ℕ → ℤ → Finset (Fin d)
   u : Fin nA → List (ℕ × Bool)
   F : LV d l w
   Use : 𝒢 → ℕ → ℤ → Prop
   R : 𝒢 → (LV d l w →L[ℂ] LV d' l w)
 
 /-- The lifted output `Z̃_{l,G}` frozen at the depth `n`. -/
-def LiftIn.Z (𝔩 : LiftIn d' l w 𝒢) (G : 𝒢) (n : ℕ) : LV d' l w := 𝔩.R G (Zfr 𝔩.hΦ 𝔩.θ 𝔩.bm 𝔩.mk 𝔩.u 𝔩.F G n)
+def LiftIn.Z (𝔩 : LiftIn d' l w 𝒢) (G : 𝒢) (n : ℕ) : LV d' l w := 𝔩.R G (Zfr 𝔩.hΦ 𝔩.θ 𝔩.bm 𝔩.mkf 𝔩.u 𝔩.F G n)
 
 /-- The budgets of the localized outputs. -/
 structure LBud where
@@ -1537,7 +1537,7 @@ structure LiftIn.Ok (𝔩 : LiftIn d' l w 𝒢) (H : 𝔦.Ok p X nB S) (j : Fin 
   D2 : 2 ≤ b.D
   fam : ∀ a G, Fam l w b.D (𝔩.bm a G) 𝔩.birthΦ 𝔩.φΦ 𝔩.αΦ
   sepd : ∃ (Sep : ℕ → Fin 𝔩.d → Fin 𝔩.d → Prop) (BΦ WΦ τ Dm : ℝ), ∀ a, Sepd l w 𝔩.birthΦ 𝔩.φΦ 𝔩.αΦ (𝔩.bm a) 𝔩.Use Sep BΦ WΦ τ Dm
-  msk : ∀ a i, Fam l w b.D (𝔩.mk a i) 𝔩.birthΦ 𝔩.φΦ 𝔩.αΦ
+  msk : ∀ a i, Fam l w b.D (𝔩.mkf a i) 𝔩.birthΦ 𝔩.φΦ 𝔩.αΦ
   len : ∀ a, (𝔩.u a).length ≤ b.m
   th : ∑ a, ‖𝔩.θ a‖ ≤ b.Θ
   nF : ‖𝔩.F‖ ^ 2 ≤ b.Φ * w

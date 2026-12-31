@@ -1288,7 +1288,6 @@ theorem smw_comp (Pr : 𝓕 → X →L[ℂ] X) (g : 𝓛 → ℕ → 𝓕) (P : 
       have e : smr (fun f : 𝓛 × ℕ => Pr (g f.1 f.2)) P (fun p => (t, p)) b = smr Pr P (g t) b := by
         unfold smr
         congr 1
-        exact sum_congr rfl fun p _ => ltr_comp Pr (fun f : 𝓛 × ℕ => g f.1 f.2) (t, p) b
       show smr (fun f : 𝓛 × ℕ => Pr (g f.1 f.2)) P (fun p => (t, p)) b
           (smw (fun f : 𝓛 × ℕ => Pr (g f.1 f.2)) P (w.map fun q => (fun p => (q.1, p), q.2)) x) =
         smr Pr P (g t) b (smw Pr P (w.map fun q => (g q.1, q.2)) x)
@@ -1989,7 +1988,8 @@ theorem pre_of (h : S.Use tg g Hh M Nv n Ht m D₀ Dn n₀ Z₀ Hm τ τ₂ ge n
           obtain ⟨_, v', hv', h2, h3⟩ := ha
           refine ⟨hv, v', hv', h2, (h.tri v a v').trans ?_⟩
           rw [ec]
-          linarith
+          have hda1 : S.d w v a ≤ 1 := hda
+          linarith [hda1, h3]
       src := fun s t _ p _ x => by
         refine ((hL s).src (S.fil w (sl s) t p) x).mono ?_ (le_of_eq ?_)
         · rintro φ ⟨ρ, hρ, v, hv, hφ⟩

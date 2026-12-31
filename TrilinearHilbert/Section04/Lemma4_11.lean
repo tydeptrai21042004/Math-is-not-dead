@@ -87,7 +87,7 @@ theorem progression_two_L1 {i j : ℝ} (hij : i ≠ j) {f g : ℝ → ℝ≥0∞
         refine lintegral_congr fun x => ?_
         show f (x + j * t) * g (x + i * t) = f (x + j * t) * g (x + j * t + (i - j) * t)
         rw [show x + j * t + (i - j) * t = x + i * t by ring]
-    _ = ∫⁻ y, ∫⁻ t, f y * g (y + (i - j) * t) := lintegral_lintegral_swap hm2
+    _ = ∫⁻ y, ∫⁻ t, f y * g (y + (i - j) * t) := (lintegral_lintegral_swap hm2).symm
     _ = ∫⁻ y, f y * (ENNReal.ofReal |(i - j)⁻¹| * ∫⁻ s, g s) := by
         refine lintegral_congr fun y => ?_
         have hgy : Measurable fun s => g (y + s) := hg.comp (measurable_const_add y)
@@ -107,7 +107,7 @@ theorem enorm_prod_two_slots {a b : Fin 4} (hab : a ≠ b) (u : Fin 4 → ℂ) (
     rw [← ofReal_norm, Complex.norm_prod,
       ENNReal.ofReal_prod_of_nonneg (fun j _ => norm_nonneg _)]
     simp only [ofReal_norm]
-  have hc : (univ \ ({a, b} : Finset (Fin 4))).card = 2 := by
+  have hc : (Finset.univ \ ({a, b} : Finset (Fin 4))).card = 2 := by
     have h1 := Finset.card_sdiff_of_subset (Finset.subset_univ ({a, b} : Finset (Fin 4)))
     rw [Finset.card_univ, Fintype.card_fin, Finset.card_pair_eq_two_iff.2 hab] at h1
     omega
@@ -286,7 +286,7 @@ theorem jensen2 {X : Type*} [MeasurableSpace X] (ν : Measure X) [IsProbabilityM
   have e1 : ∫⁻ _x, (1 : ℝ≥0∞) ^ (2 : ℝ) ∂ν = 1 := by
     simp only [ENNReal.one_rpow, lintegral_const, measure_univ, one_mul]
   rw [e1, ENNReal.one_rpow, mul_one] at h
-  calc ∫⁻ x, f x ∂ν = ∫⁻ x, (f * fun _ => (1 : ℝ≥0∞)) x ∂ν :=
+  calc ∫⁻ x, f x ∂ν = ∫⁻ x, (f * fun _ => (1 : ℝ≥0∞) : X → ℝ≥0∞) x ∂ν :=
         lintegral_congr fun x => (mul_one _).symm
     _ ≤ _ := h
 
@@ -416,8 +416,8 @@ theorem integral_shift {F : G → G → ℂ} (hF : Measurable fun p : G × G => 
     ∫ x, ∫ t, F (x + n • t) t ∂μ ∂μ = ∫ x, ∫ t, F x t ∂μ ∂μ := by
   have hs : Measurable fun p : G × G => F (p.1 + n • p.2) p.2 :=
     hF.comp ((measurable_fst.add (measurable_snd.const_smul n)).prodMk measurable_snd)
-  rw [integral_integral_swap (int1 _ hs fun p => h1 _ _),
-    integral_integral_swap (int1 _ hF fun p => h1 _ _)]
+  rw [integral_integral_swap (f := fun x t => F (x + n • t) t) (int1 _ hs fun p => h1 _ _),
+    integral_integral_swap (f := fun x t => F x t) (int1 _ hF fun p => h1 _ _)]
   refine integral_congr_ae (ae_of_all _ fun t => ?_)
   show ∫ x, F (x + n • t) t ∂μ = ∫ x, F x t ∂μ
   calc ∫ x, F (x + n • t) t ∂μ = ∫ x, (fun y => F y t) (n • t + x) ∂μ :=
@@ -449,7 +449,7 @@ theorem integral_mul_conj_shift {K : G → ℂ} (hK : Measurable K) (h1 : ∀ y,
   have hc : Measurable (starRingEnd ℂ) := Complex.continuous_conj.measurable
   have hm : Measurable fun p : G × G => K p.2 * conj (K (p.2 + p.1)) :=
     (hK.comp measurable_snd).mul (hc.comp (hK.comp (measurable_snd.add measurable_fst)))
-  rw [integral_integral_swap (int1 _ hm fun p => nle1 (h1 _) (cle1 (h1 _))),
+  rw [integral_integral_swap (f := fun s y => K y * conj (K (y + s))) (int1 _ hm fun p => nle1 (h1 _) (cle1 (h1 _))),
     ← integral_mul_const]
   refine integral_congr_ae (ae_of_all _ fun y => ?_)
   show ∫ s, K y * conj (K (y + s)) ∂μ = K y * conj (∫ y, K y ∂μ)
@@ -462,6 +462,7 @@ section cube
 variable (hsc : ∀ n : ℤ, n ≠ 0 → MeasurePreserving (fun z : G => n • z) μ μ)
 include hsc
 
+set_option maxHeartbeats 2000000 in
 /-- **The last integral is `‖g‖_U⁸`**: rescaling `h ↦ α h`, `h' ↦ α' h'`. -/
 theorem gowers8_eq_G2 (g : G → ℂ) (hg : Measurable g) (hg1 : ∀ y, ‖g y‖ ≤ 1) {α α' : ℤ}
     (hα : α ≠ 0) (hα' : α' ≠ 0) :
@@ -518,6 +519,7 @@ theorem gowers8_eq_G2 (g : G → ℂ) (hg : Measurable g) (hg1 : ∀ y, ‖g y�
             ((‖∫ y, G2 g α α' h h' y ∂μ‖ ^ 2 : ℝ) : ℂ)
           rw [Complex.mul_conj', Complex.ofReal_pow]))
 
+set_option maxHeartbeats 2000000 in
 /-- **`‖g‖_U⁸` as the iterated integral of `|∫ Δ_{h,h'} g|²`.** -/
 theorem gowers8_eq_Z (g : G → ℂ) (hg : Measurable g) (hg1 : ∀ y, ‖g y‖ ≤ 1) {α α' : ℤ}
     (hα : α ≠ 0) (hα' : α' ≠ 0) :
@@ -536,8 +538,13 @@ theorem gowers8_eq_Z (g : G → ℂ) (hg : Measurable g) (hg1 : ∀ y, ‖g y‖
     exact pow_le_one₀ (norm_nonneg _) (hI1 h h')
   have hrm : Measurable fun q : G × G => ‖∫ y, G2 g α α' q.1 q.2 y ∂μ‖ ^ 2 :=
     hI.norm.pow_const 2
-  have hInner : ∀ h, Integrable (fun h' => ‖∫ y, G2 g α α' h h' y ∂μ‖ ^ 2) μ := fun h =>
-    int1 _ (hrm.comp (measurable_const.prodMk measurable_id)) fun h' => hr1 h h'
+  have hInner : ∀ h, Integrable (fun h' => ‖∫ y, G2 g α α' h h' y ∂μ‖ ^ 2) μ := by
+    intro h
+    have hp : Measurable fun h' : G => (h, h') := measurable_const.prodMk measurable_id
+    have a : Measurable fun h' : G => ‖∫ y, G2 g α α' h h' y ∂μ‖ ^ 2 := by
+      have b := hrm.comp hp
+      exact b
+    exact int1 μ a (hr1 h)
   have hOuter : Integrable (fun h => ∫ h', ‖∫ y, G2 g α α' h h' y ∂μ‖ ^ 2 ∂μ) μ :=
     int1 _ (meas_param_real μ (F := fun h h' => ‖∫ y, G2 g α α' h h' y ∂μ‖ ^ 2) hrm)
       fun h => nint1 μ fun h' => hr1 h h'
@@ -866,7 +873,8 @@ theorem IsChar.mul_conj_self {χ : G → ℂ} (hχ : IsChar χ) (x : G) : χ x *
 theorem IsChar.mul_conj {χ ψ : G → ℂ} (hχ : IsChar χ) (hψ : IsChar ψ) :
     IsChar fun x => χ x * conj (ψ x) := by
   refine ⟨fun x y => ?_, fun x => ?_⟩
-  · rw [hχ.1, hψ.1, map_mul]
+  · beta_reduce
+    rw [hχ.1, hψ.1, map_mul]
     ring
   · rw [norm_mul, Complex.norm_conj, hχ.2, hψ.2, one_mul]
 
@@ -926,9 +934,9 @@ theorem integral_shiftM {F : G → G → ℂ} (hF : Measurable fun p : G × G =>
     ∫ x, ∫ t, F (x + n • t) t ∂μ ∂μ = ∫ x, ∫ t, F x t ∂μ ∂μ := by
   have hs : Measurable fun p : G × G => F (p.1 + n • p.2) p.2 :=
     hF.comp ((measurable_fst.add (measurable_snd.const_smul n)).prodMk measurable_snd)
-  rw [integral_integral_swap (Integrable.of_bound hs.aestronglyMeasurable M
+  rw [integral_integral_swap (f := fun x t => F (x + n • t) t) (Integrable.of_bound hs.aestronglyMeasurable M
       (ae_of_all _ fun p => hM _ _)),
-    integral_integral_swap (Integrable.of_bound hF.aestronglyMeasurable M
+    integral_integral_swap (f := fun x t => F x t) (Integrable.of_bound hF.aestronglyMeasurable M
       (ae_of_all _ fun p => hM _ _))]
   refine integral_congr_ae (ae_of_all _ fun t => ?_)
   show ∫ x, F (x + n • t) t ∂μ = ∫ x, F x t ∂μ
@@ -2109,7 +2117,7 @@ theorem A2_x {F : ℝ × ℝ → ℂ} (hF : Good 2 F) {m : ℤ} (hm : m ≠ 0) (
 theorem A2_t {F : ℝ × ℝ → ℂ} (hF : Good 2 F) (m : ℤ) {n : ℤ} (hn : n ≠ 0) :
     A2 F m n = (om n ^ 2)⁻¹ * A2 (Dtt F) m n := by
   rw [A2_swap hF.smooth.continuous,
-    A2_swap ((hF.dir (0, 1)).dir (k := 0) (0, 1)).smooth.continuous, ← cf_const_mul]
+    A2_swap (F := Dtt F) ((hF.dir (0, 1)).dir (k := 0) (0, 1)).smooth.continuous m n, ← cf_const_mul]
   congr 1
   funext x
   exact cf_t hF x hn

@@ -114,8 +114,8 @@ theorem ofs_ex {κ : ℝ} (hκ : 1 ≤ κ) (θ : Fin d → ℝ) {h : ℝ → ℝ
   rw [← h3]
   refine h2.trans ?_
   rw [hf]
-  have h4 : ∫⁻ ρ, ∫⁻ y, ENNReal.ofReal (dfc (dlt κ d) ρ fun i => θ i * y) * h y ∂(ofs d) =
-      ∫⁻ y, ∫⁻ ρ, ENNReal.ofReal (dfc (dlt κ d) ρ fun i => θ i * y) * h y ∂(ofs d) := lintegral_lintegral_swap hm.aemeasurable
+  have h4 : ∫⁻ ρ, (∫⁻ y, ENNReal.ofReal (dfc (dlt κ d) ρ fun i => θ i * y) * h y) ∂(ofs d) =
+      ∫⁻ y, (∫⁻ ρ, ENNReal.ofReal (dfc (dlt κ d) ρ fun i => θ i * y) * h y ∂(ofs d)) := lintegral_lintegral_swap hm.aemeasurable
   rw [h4, ← lintegral_const_mul _ hh]
   refine lintegral_mono fun y => ?_
   have h5 : Measurable fun ρ : Fin d → ℝ => ENNReal.ofReal (dfc (dlt κ d) ρ fun i => θ i * y) := by
@@ -271,22 +271,24 @@ theorem out_amp {nB' : ℕ} (L : 𝔪.Loc H.w0 p nB' S Ac j b Az) (g : 𝒢) (i 
   have hw := H.w0
   have hW := WΦ_nonneg H
   rcases isEmpty_or_nonempty (Fin (𝔪.loc j).nA) with hE | hA
-  · have e0 : 𝔪.out p.K j g i = 0 := sum_eq_zero fun q _ => hE.elim q
+  · have e0 : 𝔪.out p.K j g i = 0 := by
+      unfold MSrc.out Zfr
+      exact sum_eq_zero fun q _ => hE.elim q
     rw [e0, map_zero, norm_zero, zero_pow two_ne_zero]
     exact mul_nonneg (azB_nonneg H L.Φ0) (gs_pos hw s).le
   obtain ⟨n, hn⟩ : ∃ n, n = (stdS p.K).ub i := ⟨_, rfl⟩
   obtain ⟨c₀, hc₀⟩ : ∃ c₀, c₀ = gi l w n x := ⟨_, rfl⟩
-  have hout : 𝔪.out p.K j g i = Zfr (𝔪.loc j).hΦ (𝔪.loc j).θ (𝔪.loc j).bm (𝔪.loc j).mk (𝔪.loc j).u (𝔪.loc j).F g n := by
+  have hout : 𝔪.out p.K j g i = Zfr (𝔪.loc j).hΦ (𝔪.loc j).θ (𝔪.loc j).bm (𝔪.loc j).mkf (𝔪.loc j).u (𝔪.loc j).F g n := by
     rw [hn]
     rfl
   rw [← hn] at hs hF
   rw [← hc₀] at hF
   rw [hout]
-  obtain ⟨Zo, hZo⟩ : ∃ Zo, Zo = Zfr (𝔪.loc j).hΦ (𝔪.loc j).θ (𝔪.loc j).bm (𝔪.loc j).mk (𝔪.loc j).u (𝔪.loc j).F g n := ⟨_, rfl⟩
+  obtain ⟨Zo, hZo⟩ : ∃ Zo, Zo = Zfr (𝔪.loc j).hΦ (𝔪.loc j).θ (𝔪.loc j).bm (𝔪.loc j).mkf (𝔪.loc j).u (𝔪.loc j).F g n := ⟨_, rfl⟩
   rw [← hZo]
   have hg := gs_pos hw n
   -- the coefficients on the frozen cell
-  obtain ⟨β, b1, b2⟩ := zfr_cell hw (𝔪.loc j).hΦ (𝔪.loc j).θ (𝔪.loc j).bm (𝔪.loc j).mk (𝔪.loc j).u (𝔪.loc j).F g (n := n) (h := n)
+  obtain ⟨β, b1, b2⟩ := zfr_cell hw (𝔪.loc j).hΦ (𝔪.loc j).θ (𝔪.loc j).bm (𝔪.loc j).mkf (𝔪.loc j).u (𝔪.loc j).F g (n := n) (h := n)
     (c₀ := c₀) (c := c₀) fun _ _ h => h
   rw [← hZo] at b2
   have hborn : Born l w (𝔪.loc j).birthΦ n c₀ (pads (𝔪.loc j).bm g n c₀) := by
@@ -332,7 +334,7 @@ theorem out_amp {nB' : ℕ} (L : 𝔪.Loc H.w0 p nB' S Ac j b Az) (g : 𝒢) (i 
 /-- The frozen output vanishes on the cells where the masks are empty. -/
 theorem out_zero (hw : 0 < w) (K : ℕ) (g : 𝒢) (i : ℕ) {c : ℤ} (h0 : pads (𝔪.loc j).bm g ((stdS K).ub i) c = ∅) :
     RR (cS_meas l w ((stdS K).ub i) c) (𝔪.out K j g i) = 0 := by
-  obtain ⟨β, _, b2⟩ := zfr_cell hw (𝔪.loc j).hΦ (𝔪.loc j).θ (𝔪.loc j).bm (𝔪.loc j).mk (𝔪.loc j).u (𝔪.loc j).F g (n := (stdS K).ub i)
+  obtain ⟨β, _, b2⟩ := zfr_cell hw (𝔪.loc j).hΦ (𝔪.loc j).θ (𝔪.loc j).bm (𝔪.loc j).mkf (𝔪.loc j).u (𝔪.loc j).F g (n := (stdS K).ub i)
     (h := (stdS K).ub i) (c₀ := c) (c := c) fun _ _ h => h
   refine Eq.trans b2 ?_
   rw [h0]
@@ -531,27 +533,27 @@ theorem ht_ex (m d1 K₁ : ℕ) : ∃ C : ℕ, ∀ (K P : ℕ) (x : ℝ), 1 ≤ 
       X = fun i => i.1.2.2.1 + (i.1.2.1 : ℝ) := ⟨_, rfl⟩
   have x0 : ∀ i : {q : ℕ × ℕ × ℝ × ℕ // 1 ≤ q.1 ∧ (q.1 : ℝ) ≤ q.2.2.1 ∧ 1 ≤ q.2.2.2 ∧ (q.2.2.2 : ℝ) ≤ qp K₁ q.2.2.1}, 0 ≤ i.1.2.2.1 :=
     fun i => (Nat.cast_nonneg _).trans i.2.2.1
-  have xX : ∀ i, i.1.2.2.1 ≤ X i := fun i => by
+  have xX : ∀ (i : {q : ℕ × ℕ × ℝ × ℕ // 1 ≤ q.1 ∧ (q.1 : ℝ) ≤ q.2.2.1 ∧ 1 ≤ q.2.2.2 ∧ (q.2.2.2 : ℝ) ≤ qp K₁ q.2.2.1}), i.1.2.2.1 ≤ X i := fun i => by
     rw [hXe]
     exact le_add_of_nonneg_right (Nat.cast_nonneg _)
-  have hX : ∀ i, 0 ≤ X i := fun i => (x0 i).trans (xX i)
+  have hX : ∀ (i : {q : ℕ × ℕ × ℝ × ℕ // 1 ≤ q.1 ∧ (q.1 : ℝ) ≤ q.2.2.1 ∧ 1 ≤ q.2.2.2 ∧ (q.2.2.2 : ℝ) ≤ qp K₁ q.2.2.1}), 0 ≤ X i := fun i => (x0 i).trans (xX i)
   -- bounds in terms of `x` are bounds in terms of `X`
-  have up : ∀ (c : ℕ) i, (c : ℝ) * (1 + i.1.2.2.1) ^ c ≤ c * (1 + X i) ^ c := fun c i =>
+  have up : ∀ (c : ℕ) (i : {q : ℕ × ℕ × ℝ × ℕ // 1 ≤ q.1 ∧ (q.1 : ℝ) ≤ q.2.2.1 ∧ 1 ≤ q.2.2.2 ∧ (q.2.2.2 : ℝ) ≤ qp K₁ q.2.2.1}), (c : ℝ) * (1 + i.1.2.2.1) ^ c ≤ c * (1 + X i) ^ c := fun c i =>
     mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (by linarith [x0 i]) (by linarith [xX i]) c) (Nat.cast_nonneg _)
-  have upq : ∀ (c : ℕ) i, qp c i.1.2.2.1 ≤ qp c (X i) := fun c i => Real.exp_le_exp.2 (up c i)
+  have upq : ∀ (c : ℕ) (i : {q : ℕ × ℕ × ℝ × ℕ // 1 ≤ q.1 ∧ (q.1 : ℝ) ≤ q.2.2.1 ∧ 1 ≤ q.2.2.2 ∧ (q.2.2.2 : ℝ) ≤ qp K₁ q.2.2.1}), qp c i.1.2.2.1 ≤ qp c (X i) := fun c i => Real.exp_le_exp.2 (up c i)
   have hP : PO X fun i => ((i.1.2.1 : ℕ) : ℝ) := by
     refine ⟨1, fun i => ?_⟩
     rw [Nat.cast_one, one_mul, pow_one, hXe]
     show (i.1.2.1 : ℝ) ≤ 1 + (i.1.2.2.1 + (i.1.2.1 : ℝ))
     linarith [x0 i]
-  have hHs : ∀ i, ((Hs m i.1.1 : ℕ) : ℝ) ≤ qp (m + 10) i.1.2.2.1 := fun i => (sizes m i.2.1 i.2.2.1).2.1
-  have hHs2 : ∀ i, 2 ≤ Hs m i.1.1 := fun i => (sizes m i.2.1 i.2.2.1).1
+  have hHs : ∀ (i : {q : ℕ × ℕ × ℝ × ℕ // 1 ≤ q.1 ∧ (q.1 : ℝ) ≤ q.2.2.1 ∧ 1 ≤ q.2.2.2 ∧ (q.2.2.2 : ℝ) ≤ qp K₁ q.2.2.1}), ((Hs m i.1.1 : ℕ) : ℝ) ≤ qp (m + 10) i.1.2.2.1 := fun i => (sizes m i.2.1 i.2.2.1).2.1
+  have hHs2 : ∀ (i : {q : ℕ × ℕ × ℝ × ℕ // 1 ≤ q.1 ∧ (q.1 : ℝ) ≤ q.2.2.1 ∧ 1 ≤ q.2.2.2 ∧ (q.2.2.2 : ℝ) ≤ qp K₁ q.2.2.1}), 2 ≤ Hs m i.1.1 := fun i => (sizes m i.2.1 i.2.2.1).1
   have q1 : QP X fun i => ((3 * Hs m i.1.1 : ℕ) : ℝ) :=
     Core.QP.nmul hX (Core.QP.nat hX 3) ⟨m + 10, fun i => (hHs i).trans (upq _ i)⟩
-  have pos3 : ∀ i, (0 : ℝ) < ((3 * Hs m i.1.1 : ℕ) : ℝ) := fun i => Nat.cast_pos.2 (by have := hHs2 i; omega)
+  have pos3 : ∀ (i : {q : ℕ × ℕ × ℝ × ℕ // 1 ≤ q.1 ∧ (q.1 : ℝ) ≤ q.2.2.1 ∧ 1 ≤ q.2.2.2 ∧ (q.2.2.2 : ℝ) ≤ qp K₁ q.2.2.1}), (0 : ℝ) < ((3 * Hs m i.1.1 : ℕ) : ℝ) := fun i => Nat.cast_pos.2 (by have := hHs2 i; omega)
   have lg : PO X fun i => Real.log ((3 * Hs m i.1.1 : ℕ) : ℝ) := Core.QP.lg q1 pos3
-  have lg0 : ∀ i, 0 ≤ Real.log ((3 * Hs m i.1.1 : ℕ) : ℝ) := fun i => Real.log_natCast_nonneg _
-  have dMl : ∀ i, ((dM (Hs m i.1.1) : ℕ) : ℝ) ≤ Real.log ((3 * Hs m i.1.1 : ℕ) : ℝ) := fun i => Nat.floor_le (lg0 i)
+  have lg0 : ∀ (i : {q : ℕ × ℕ × ℝ × ℕ // 1 ≤ q.1 ∧ (q.1 : ℝ) ≤ q.2.2.1 ∧ 1 ≤ q.2.2.2 ∧ (q.2.2.2 : ℝ) ≤ qp K₁ q.2.2.1}), 0 ≤ Real.log ((3 * Hs m i.1.1 : ℕ) : ℝ) := fun i => Real.log_natCast_nonneg _
+  have dMl : ∀ (i : {q : ℕ × ℕ × ℝ × ℕ // 1 ≤ q.1 ∧ (q.1 : ℝ) ≤ q.2.2.1 ∧ 1 ≤ q.2.2.2 ∧ (q.2.2.2 : ℝ) ≤ qp K₁ q.2.2.1}), ((dM (Hs m i.1.1) : ℕ) : ℝ) ≤ Real.log ((3 * Hs m i.1.1 : ℕ) : ℝ) := fun i => Nat.floor_le (lg0 i)
   have p1 : PO X fun i => ((dM (Hs m i.1.1) : ℕ) : ℝ) := Core.PO.mono lg dMl
   -- the length of the delays
   have p30 : PO X fun i => (((dL d1 (Hs m i.1.1)) ^ 30 : ℕ) : ℝ) :=
@@ -775,7 +777,7 @@ theorem ug_zgat (H : Grow S cat B₀) {N h : ℕ} (hN : h ≤ N) {m : ℤ} (hm :
     (mk : 𝒜 → ℕ → ℕ → ℤ → Finset (Fin (gd S cat N))) (u : 𝒜 → List (ℕ × Bool)) (F : LV (gd S cat N) S.a S.r) :
     UG S cat H.hr N h m (Zfr (hG H N) θ (fun a G => gat (C G) N (msk S cat N i₀ (t G) (p a))) mk u F G h) =
       UG S cat H.hr N h m (Zfr (hG H N) θ (fun a G => msk S cat N i₀ (t G) (p a)) mk u F G h) := by
-  rw [ug_zfr, ug_zfr]
+  rw [ug_zfr H, ug_zfr H]
   refine sum_congr rfl fun a _ => congrArg (fun y => θ a • y) ?_
   exact ug_gat H hN hm hC i₀ (t G) (p a) (act (pf (hG H N) (mk a) h) (u a) F)
 
@@ -898,7 +900,7 @@ theorem lc_out (Gr : Grow (BCol.dat B T x y a r W z Act P) cat (cB 5 H)) {N h b'
     (hm : m ∈ Finset.Ico (0 : ℤ) (2 ^ h)) (lf : Leaf) (i : Fin 4) {𝒜 : Type*} [Fintype 𝒜] (θ : 𝒜 → ℂ) (pk : 𝒜 → List ℕ)
     (F : LV (gd (BCol.dat B T x y a r W z Act P) cat N) a r) {G : Gz T H N b' c} (hC : Czg G (wd h m)) :
     UG (BCol.dat B T x y a r W z Act P) cat Gr.hr N h m (Zfr (lcG Gr N b' c lf i θ pk F).hΦ (lcG Gr N b' c lf i θ pk F).θ
-      (lcG Gr N b' c lf i θ pk F).bm (lcG Gr N b' c lf i θ pk F).mk (lcG Gr N b' c lf i θ pk F).u (lcG Gr N b' c lf i θ pk F).F G h) =
+      (lcG Gr N b' c lf i θ pk F).bm (lcG Gr N b' c lf i θ pk F).mkf (lcG Gr N b' c lf i θ pk F).u (lcG Gr N b' c lf i θ pk F).F G h) =
     UG (BCol.dat B T x y a r W z Act P) cat Gr.hr N h m (Zfr (hG Gr N) θ (fun a' => bmG (BCol.dat B T x y a r W z Act P) cat N lf i (pk a'))
       (fun a' => mkG (BCol.dat B T x y a r W z Act P) cat N lf i (pk a')) (fun _ => uu 0 (twd (ℕ × GroupData) lf i))
         (PP (hG Gr N) (mba (BCol.dat B T x y a r W z Act P) cat N (Abs i False)) h F -
@@ -1298,6 +1300,12 @@ theorem ub_le {K s : ℕ} (hK : 1 ≤ K) (h : 4 * K ≤ s) : (Core.stdS K).ub (C
   have h2 : s / K - 4 ≤ s / K := Nat.sub_le _ _
   exact (Nat.mul_le_mul_right K h2).trans h1
 
+set_option maxHeartbeats 2000000 in
+/-- Cardinalities of filters for arbitrary decidability instances. -/
+private theorem card_filter_dec {α : Type*} [Fintype α] {p q : α → Prop} {dp : DecidablePred p} {dq : DecidablePred q} (h : ∀ a, p a → q a) :
+    (@Finset.filter α p dp univ).card ≤ (@Finset.filter α q dq univ).card :=
+  Finset.card_le_card fun a ha => Finset.mem_filter.2 ⟨mem_univ a, h a (Finset.mem_filter.1 ha).2⟩
+
 /-- **The number of the retained groups on a path.**  `M₀` is the bound `cnt` of Lemma 6.5 for the largest masks of the four roles. -/
 theorem ng_le (hr : 0 < r) {N b' : ℕ} {lf : Leaf} {K nB : ℕ} (hK : 1 ≤ K) {Sd : Finset ℕ} (S1 : ∀ s ∈ Sd, 4 * K ≤ s)
     {Ac : Gz T H N b' lf.col → ℕ → ℤ → Prop} (hAc : ∀ G s c, Ac G s c → AcV B x y a r W z Act P cat N b' lf K G s c) {M₀ : ℝ} {NG : ℕ}
@@ -1321,7 +1329,7 @@ theorem ng_le (hr : 0 < r) {N b' : ℕ} {lf : Leaf} {K nB : ℕ} (hK : 1 ≤ K) 
     have hu := ub_le hK (S1 s hs)
     rw [hb] at hk hu
     have e : gi a r ((Core.stdS K).ub i) (lpt a r s (c' : ℤ)) = gi a r ((Core.stdS K).ub i) x' := gi_coarse hr ((Core.stdS K).ubvb i) he
-    have hC := acz_use hr hZ hu
+    have hC := acz_use (a := a) hr hZ hu
     rw [e] at hk hC
     refine mem_biUnion.2 ⟨j, mem_univ j, mem_image.2 ⟨(G, k), ?_, rfl⟩⟩
     rw [hA]
@@ -1336,6 +1344,7 @@ theorem ng_le (hr : 0 < r) {N b' : ℕ} {lf : Leaf} {K nB : ℕ} (hK : 1 ≤ K) 
     exact ((Nat.cast_le.2 h2).trans h3).trans hNG
   exact (card_le_card hsub).trans (Nat.cast_le.1 h1)
 
+set_option maxHeartbeats 2000000 in
 /-- **All conditions `Loc` for the outputs of one leaf**, for the visible uses.  `hsep` is the conclusion of `att_sepd`, `H𝔪` that of `msrc_ex`,
 and the inputs satisfy `hFn`, `hF`.  No cells have been removed. -/
 theorem srcG_full (Gr : Grow (BCol.dat B T x y a r W z Act P) cat (cB 5 H)) {N b' : ℕ} (lf : Leaf) {𝒜 : Fin 4 → Type*} [∀ i, Fintype (𝒜 i)]
@@ -1391,7 +1400,8 @@ theorem srcG_full (Gr : Grow (BCol.dat B T x y a r W z Act P) cat (cB 5 H)) {N b
       (bm := fun Γ => msk (BCol.dat B T x y a r W z Act P) cat N i (.ball Γ.1 (jj lf i)) (P - 1)) (hS (jj_le lf i) (Nat.sub_lt hP one_pos))
     exact k.cnt y' hy
   subst h𝔰
-  exact Core.MSrc.loc_full H𝔪 L0 hrg S1 hF htop fun x' hx => ng_le hr hK S1 hAc hcnt hNG hx
+  exact Core.MSrc.loc_full H𝔪 L0 hrg S1 hF htop fun x' hx =>
+    (card_filter_dec fun g hg => hg).trans (ng_le (nB := nB) hr hK S1 hAc hcnt hNG hx)
 
 end Count
 

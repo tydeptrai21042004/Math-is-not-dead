@@ -40,7 +40,7 @@ open scoped Classical
 
 noncomputable section
 
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
+variable {ι κ : Type} [Fintype ι] [Fintype κ]
 
 /-- **Reindexing** an atom. -/
 def re (a : Atom ι) (e : κ ≃ ι) : Atom κ where
@@ -187,9 +187,13 @@ namespace TrilinearHilbert.Manuscript.Sec6
 
 open Finset MeasureTheory
 open Mask TagGraph
-open MeanZero (gi gi_measurable Ro wd wd_length lIdx lIdx_wd wd_lIdx cc_iff cc_suffix cc_sub_root root_index mur)
+open MeanZero (gi gi_measurable Ro wd wd_length lIdx lIdx_wd wd_lIdx cc_iff cc_suffix cc_sub_root root_index)
 open LocalFit (ca cr cr_pos CC)
 open Catalog (Geo geo_of_path)
+
+/-- The measure on the root. -/
+private noncomputable abbrev mur (l w : ℝ) : Measure ℝ := (volume : Measure ℝ).restrict (Ro l w)
+
 open scoped Classical
 
 noncomputable section
@@ -950,7 +954,7 @@ theorem cls_null : cls (fun _ : ℝ => (0 : ℂ)) = 0 := by
 theorem cls_bdd {B₀ : ℝ} (hB : 0 ≤ B₀) {f : ℝ → ℂ} (hf : f ∈ ColB B₀) (a r : ℝ) : ‖cls (nrm a r f)‖ ≤ B₀ := by
   have hm := col_mem hf a r
   have h1 : eLpNorm (nrm a r f) 2 ν0 ≤ ν0 Set.univ ^ (2 : ENNReal).toReal⁻¹ * ENNReal.ofReal B₀ :=
-    eLpNorm_le_of_ae_bound hm.1 (ae_of_all _ fun y => hf.2 _)
+    eLpNorm_le_of_ae_bound hm.aestronglyMeasurable (ae_of_all _ fun y => hf.2 _)
   rw [measure_univ, ENNReal.one_rpow, one_mul, cls_norm hm] at h1
   exact (ENNReal.ofReal_le_ofReal_iff hB).1 h1
 
@@ -1287,7 +1291,7 @@ def dL (d1 Q : ℕ) : ℕ := max (max d1 36) ⌈1000 * Real.log (2 * (nV Q : ℝ
 
 theorem dL_facts (d1 Q : ℕ) : d1 ≤ dL d1 Q ∧ 36 ≤ dL d1 Q ∧ 1000 * Real.log (2 * (nV Q : ℝ)) ≤ dL d1 Q := by
   refine ⟨(le_max_left _ _).trans (le_max_left _ _), (le_max_right _ _).trans (le_max_left _ _), (Nat.le_ceil _).trans ?_⟩
-  exact_mod_cast le_max_right (max d1 36) ⌈1000 * Real.log (2 * (nV Q : ℝ))⌉₊
+  exact Nat.cast_le.mpr <| (le_max_right (max d1 36) ⌈1000 * Real.log (2 * (nV Q : ℝ))⌉₊)
 
 /-- The constant of the number of colours. -/
 def kL (d1 K₀ : ℕ) : ℕ := (d1 + 3037 + 1000 * K₀) ^ 30 + 30 * K₀
@@ -1536,7 +1540,7 @@ theorem seg_loc {g : ℕ} (hg : 5 ≤ g) (D₀ : ℝ) (K₀ : ℕ) {e : ℝ} (he
     (fun w _ => by
       have h4 := (B.card_I (w := w) fun i => hlen i w).trans hVQ
       exact_mod_cast h4)
-    (fun w => (actc_mono (fun _ hw => hw.1) w).trans (hact w)) (fun w _ => hvl' w) rfl (le_of_eq (by
+    (fun w => (actc_mono (A := ret Act 𝒟) (A' := Act) (fun _ hw => hw.1) w).trans (hact w)) (fun w _ => hvl' w) rfl (le_of_eq (by
       show 20 * (P : ℝ) * ((((dL d1 Q) ^ 30 : ℕ) : ℝ) + 1) + 31 * P = ((pM P (dL d1 Q) : ℕ) : ℝ)
       unfold pM
       rw [Nat.cast_add, Nat.cast_mul, Nat.cast_mul, Nat.cast_add, Nat.cast_mul, Nat.cast_one, Nat.cast_ofNat, Nat.cast_ofNat]))

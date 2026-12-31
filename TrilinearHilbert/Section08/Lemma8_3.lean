@@ -595,7 +595,7 @@ theorem tor_val {d k : ℕ} (pr : (Fin d → ℤ) →ₗ[ℤ] (Fin k → ℤ)) (
       ring
   have hn : n = ∑ i, n i • (Pi.single i 1 : Fin d → ℤ) := by
     funext j
-    rw [sum_apply]
+    rw [Finset.sum_apply]
     have h2 : ∀ i ∈ (univ : Finset (Fin d)), i ≠ j → (n i • (Pi.single i 1 : Fin d → ℤ)) j = 0 := fun i _ hij => by
       rw [Pi.smul_apply, Pi.single_eq_of_ne (Ne.symm hij), smul_zero]
     rw [sum_eq_single_of_mem j (mem_univ j) h2, Pi.smul_apply, Pi.single_eq_same, smul_eq_mul, mul_one]
@@ -1591,7 +1591,7 @@ theorem height_stabilization (Φ : FreqData Mode Prim) {i : ℕ} {q : Prim} {D H
     -- the descent of Lemma 8.3
     obtain ⟨m1, hm1, hm1K⟩ := descent 𝒬 K Z Bd E (C : ℚ) d r R Φ.lag hlag.le (hZ0 r)
       (hBd0 r) (by linarith) hV hU
-      (fun b hb hbS => cramerExp_of_height hD hC _ (fun v hv => hv.1) hb hbS)
+      (fun b hb hbS => cramerExp_of_height hD hC _ (fun v hv => (show _ ∧ _ from hv).1) hb hbS)
       (by exact_mod_cast hCR) (hBsize r) (hEsize r) haD hWit
     -- Lemma 8.2 and the PRE threshold
     have hm1' : ∀ k, |m1 k| ≤ (Φ.A0 : ℤ) ^ (r + R - Φ.lag + 1) := by

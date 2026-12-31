@@ -462,8 +462,8 @@ def inT (j : ι) : T3 ι := Sum.inr (Sum.inr j)
 /-- The coupled amplitude in the three lifts `(d_a, d_b, d)`. -/
 def amp (φ : Atom ι) (i a b : ℤ) (ki kb : ι → ℤ) (z : T3 ι → ℝ) : ℂ :=
   rho (resL inA z) * rho (resL inB z) * rho (resL inT z) *
-    rho ((resL inB - resL inA - ((b : ℝ) - a) • resL inT) z + -lat kb) *
-      φ.χ ((resL inA + ((i : ℝ) - a) • resL inT) z + lat ki)
+    rho ((resL inB - resL inA - ((b : ℝ) - a) • resL inT : (T3 ι → ℝ) →L[ℝ] (ι → ℝ)) z + -lat kb) *
+      φ.χ ((resL inA + ((i : ℝ) - a) • resL inT : (T3 ι → ℝ) →L[ℝ] (ι → ℝ)) z + lat ki)
 
 theorem amp_support {φ : Atom ι} {i a b : ℤ} {ki kb : ι → ℤ} {z : T3 ι → ℝ}
     (h : amp φ i a b ki kb z ≠ 0) (j : T3 ι) : |z j| < 1 := by
@@ -655,11 +655,13 @@ def cube (ι : Type*) [Fintype ι] (H : ℕ) : Finset (ι → ℤ) :=
   Fintype.piFinset fun _ => Icc (-((H : ℤ) + 5)) ((H : ℤ) + 5)
 
 theorem mem_cube {H : ℕ} {k : ι → ℤ} : k ∈ cube ι H ↔ ∀ j, |k j| ≤ (H : ℤ) + 5 := by
+  classical
   unfold cube
   rw [Fintype.mem_piFinset]
   exact forall_congr' fun j => by rw [mem_Icc, abs_le]
 
 theorem cube_card (H : ℕ) : (cube ι H).card = (2 * H + 11) ^ Fintype.card ι := by
+  classical
   unfold cube
   rw [Fintype.card_piFinset, prod_const, card_univ, Int.card_Icc]
   congr 1
@@ -1009,14 +1011,14 @@ theorem bh_ratio {m n : ℤ} {K : ℕ} (hn : n ≠ 0) (hm : |m| ≤ K) (hn' : |n
       omega
     · have e : ((n.natAbs : ℕ) : ℚ) = -(n : ℚ) := by
         have h1 : ((n.natAbs : ℕ) : ℤ) = -n := by omega
-        exact_mod_cast h1
+        rw [← Int.cast_neg, ← h1, Int.cast_natCast]
       rw [e, Int.cast_neg, neg_div_neg_eq]
   · refine ⟨m, n.natAbs, by omega, ?_, hm, ?_⟩
     · have := Int.natCast_natAbs n
       omega
     · have e : ((n.natAbs : ℕ) : ℚ) = (n : ℚ) := by
         have h1 : ((n.natAbs : ℕ) : ℤ) = n := by omega
-        exact_mod_cast h1
+        rw [← Int.cast_natCast, h1]
       rw [e]
 
 theorem alA_height {i a b : ℤ} (hab : a ≠ b) (hba : |b - a| ≤ 3) (hib : |i - b| ≤ 3) :
@@ -1141,7 +1143,7 @@ theorem atomT_cx (hg : 5 ≤ g) (hφ : Cx g H φ) (hia : |i - a| ≤ 3) (hib : |
 /-! ### Supremum norms -/
 
 theorem st_norm (x : ℝ) : ‖st x‖ ≤ 1 := by
-  unfold st
+  unfold st Native.cutoffStep
   rw [Complex.norm_real, Real.norm_of_nonneg (Real.smoothTransition.nonneg _)]
   exact Real.smoothTransition.le_one _
 
@@ -1268,19 +1270,19 @@ theorem mass_quasi (g q : ℕ) : ∃ C : ℕ, ∀ {d H : ℕ}, 2 ≤ H → (d : 
   have hB0 : gB g (ampC d H) 0 ≤ qp c₃ x := by
     refine h₃ hx0 hamp0 hampq ?_
     push_cast
-    nlinarith
+    linarith only [hqx, hx0, hq0, hd]
   have hB1 : gB g (ampC d H) (3 * d + 1 + q) ≤ qp c₃ x := by
     refine h₃ hx0 hamp0 hampq ?_
     push_cast
-    nlinarith
+    linarith only [hqx, hx0, hq0, hd]
   have hexp5 : (5 : ℝ) ^ (3 * d + 1) ≤ qp c₄ x := by
     refine pow_le_qp (C := 5) (m := q + 5) hx0 (by norm_num) n5 ?_
     push_cast
-    nlinarith
+    linarith only [hqx, hx0, hq0, hd]
   have hexp2 : (2 : ℝ) ^ (3 * d + 1 + q) ≤ qp c₅ x := by
     refine pow_le_qp (C := 2) (m := q + 5) hx0 (by norm_num) n2 ?_
     push_cast
-    nlinarith
+    linarith only [hqx, hx0, hq0, hd]
   have hb0 := gB_nonneg (g := g) hamp0
   have b0 := hb0 0
   have b1 := hb0 (3 * d + 1 + q)
@@ -1519,6 +1521,7 @@ theorem one_summable {H : ℕ} {φ : Atom ι}
 
 end Pair
 
+set_option maxHeartbeats 2000000 in
 /-- **Lemma 4.5 (Progression separation).**  Let `φ, φ'` be atoms of complexity at most `H`, read
 at `y_i = x + i t` and `y_{i'} = x + i' t`, and let `a ≠ b` be two further slots.  Then
 `φ(y_i) φ'(y_{i'})` is the sum of an absolutely convergent series of terms
@@ -1562,8 +1565,10 @@ theorem lemma_4_5 {g : ℕ} (hg : 5 ≤ g) : ∃ C : ℕ, ∀ {ι κ : Type} [Fi
   have hx0 : 0 ≤ Real.log H := (Nat.cast_nonneg _).trans hφ.dim
   have n4 : (4 : ℝ) ≤ qp 4 (Real.log H) := by exact_mod_cast nat_le_qp 4 hx0
   refine ⟨c, c', fun x t => ?_, fun N => ?_, fun N n n' hn hn' => ?_⟩
-  · have hprod := (e1 x t).mul (e2 x t) (summable_mul_of_summable_norm
-      (one_summable s1 i a b x t) (one_summable s2 i' a b x t))
+  · have g1 := one_summable (φ := φ) (H := H) (c := c) s1 i a b x t
+    have g2 := one_summable (φ := φ') (H := H) (c := c') s2 i' a b x t
+    have g3 := summable_mul_of_summable_norm g1 g2
+    have hprod := (e1 x t).mul (e2 x t) g3
     refine hprod.congr_fun fun p => ?_
     show _ = (φ.c * ∑ k ∈ cube ι H ×ˢ cube ι H, c k p.1 * sepTerm φ i a b k p.1 x t) *
       (φ'.c * ∑ k' ∈ cube κ H ×ˢ cube κ H, c' k' p.2 * sepTerm φ' i' a b k' p.2 x t)

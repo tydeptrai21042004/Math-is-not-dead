@@ -548,10 +548,14 @@ def cutoff_data (L : GridLattice) (S : Finset GridCell)
       Real.exp (-c*(accuracyTailAccuracy A k j)^θ)*(1+CN)*R)
     (hlim : Filter.Tendsto (fun n => remainderCost L S w f slot d (12+n)) Filter.atTop (nhds 0)) :
     CutoffData A c θ k 1 initial CN R (realLocalSum L S w f) := by
-  refine {tuples := fun j => Finset.range (j+12),
-    cost := fun j u => tupleCost L S w f slot d (j+12) u,
-    remainder := fun n => remainderCost L S w f slot d (12+n),
-    count := ?_, tuple_bound := ?_, cutoff_bound := ?_, residual_limit := hlim}
+  refine {
+    tuples := (fun j => Finset.range (j+12))
+    cost := (fun j u => tupleCost L S w f slot d (j+12) u)
+    remainder := (fun n => remainderCost L S w f slot d (12+n))
+    count := ?_
+    tuple_bound := ?_
+    cutoff_bound := ?_
+    residual_limit := hlim }
   · intro j
     simp [Nat.cast_add]
   · intro j u hu

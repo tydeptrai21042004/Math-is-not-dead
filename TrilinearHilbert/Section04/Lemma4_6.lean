@@ -166,6 +166,7 @@ theorem conv_coeff {G K : T16 → ℂ} (hG : Measurable G) (hG2 : eLpNorm G 2 hm
       one G one one 0 m 0 0) (hm.prod hm) :=
     Itg_integrable hm (((fr_measurable (-n)).comp measurable_fst).mul (hK.comp measurable_snd))
       one_meas hG one_meas one_meas (W := MK) (fun z => by
+        change ‖(fourier (-n) z.1 : ℂ) * K z.2‖ₑ ≤ MK
         rw [enorm_mul, fr_enorm, one_mul]
         exact hKb _) one_le one_le hMK ENNReal.one_lt_top ENNReal.one_lt_top one_L2 hG2 0 m 0 0
   have hI' : Integrable (Function.uncurry fun x t : T16 =>
@@ -534,7 +535,9 @@ theorem lemma_4_6_first {a r D : ℝ} (hr : 0 < r) {w : ℝ → ℝ → ℂ} (hw
   have e : LocalForm.HI r (fun x t => w x t * Q t) z =
       256 * Lam hm W (Cube.ext16 (nrm a r (z (σ 0)))) (Cube.ext16 (nrm a r (z (σ 1)))) one one
         (slot σ 0) (slot σ 1) (slot σ 2) (slot σ 3) := by
-    rw [HI_scale hr a (fun x t => w x t * Q t) z,
+    rw [HI_scale hr a (fun x t => w x t * Q t) z]
+    change LocalForm.HI 1 (fun x t => w (a + r * x) (r * t) * Q (r * t)) (fun j => nrm a r (z j)) = _
+    rw [
       HI_eq_circle (fun x t => w (a + r * x) (r * t) * Q (r * t)) (fun j => nrm a r (z j)) W
         hsupp' hWbox]
     congr 1
@@ -707,8 +710,9 @@ theorem EApp.of_series {G : ℝ → ℝ → Prop} {S : Set (ℝ × ℝ)} {D : �
         ∑ ν ∈ zbox D n₀, c ν * ep (p ν * x + s ν * t + κ ν) := by
       rw [← sum_coe_sort (zbox D n₀) fun ν => c ν * ep (p ν * x + s ν * t + κ ν)]
       refine sum_congr rfl fun ν _ => ?_
-      rw [ep_add]
-      ring
+      have e0 : p ν.1 * x + s ν.1 * t + κ ν.1 = κ ν.1 + (p ν.1 * x + s ν.1 * t) := by ring
+      show _ = c ν.1 * ep (p ν.1 * x + s ν.1 * t + κ ν.1)
+      rw [e0, ep_add (κ ν.1), mul_assoc]
     rw [e]
     exact h1
 
@@ -1045,7 +1049,7 @@ theorem kernel_app [Fact ((0 : ℝ) < 16)] {F : ℝ × ℝ → ℂ} (hF : Good 4
     have hfs : Summable f := Summable.of_norm (hs.congr fun m => (hfn m).symm)
     set f' : ℤ × ℤ → ℂ := fun m => if m ∈ mbox M then 0 else f m with hf'
     have hin : HasSum (fun m => if m ∈ mbox M then f m else 0) (∑ m ∈ mbox M, f m) := by
-      have h1 := hasSum_sum_of_ne_finset_zero (s := mbox M)
+      have h1 := hasSum_sum_of_ne_finset_zero (L := SummationFilter.unconditional _) (s := mbox M)
         (f := fun m => if m ∈ mbox M then f m else 0) fun m hm => if_neg hm
       rwa [sum_congr rfl fun m hm => if_pos hm] at h1
     have hd : HasSum f' (∑' m, f m - ∑ m ∈ mbox M, f m) := by
@@ -1369,6 +1373,12 @@ def lineV {ι : Type} [Fintype ι] (θ : ι → ℝ) : ℝ →ₗ[ℝ] (ι → �
 def lineb (β : ℝ) : ℝ →ₗ[ℝ] ℝ := LinearMap.toSpanSingleton ℝ ℝ β
 
 /-- `u ↦ Q(ru)` is a chart in the sense of Lemma 4.3. -/
+theorem lineB_apply (lam z e : ℝ) : lineB lam z e = lam * (z * e) := rfl
+
+theorem lineV_apply {ι : Type} [Fintype ι] (θ : ι → ℝ) (u : ℝ) : lineV θ u = u • θ := rfl
+
+theorem lineb_apply (β u : ℝ) : lineb β u = u * β := rfl
+
 theorem eval_mchart {ι : Type} [Fintype ι] (Qt : Atom ι) (r u : ℝ) :
     Qt.eval (r * u) = Qt.c * mchart (lineB (r ^ 2 * Qt.lam)) (lineb (r * Qt.β)) (lineV (r • Qt.θ))
       Qt.C Qt.χ u := by
@@ -1376,13 +1386,12 @@ theorem eval_mchart {ι : Type} [Fintype ι] (Qt : Atom ι) (r u : ℝ) :
     funext i
     show Qt.θ i * (r * u) = u * (r * Qt.θ i)
     ring
-  unfold Atom.eval
-  rw [h1, mul_assoc]
-  show Qt.c * (ep (Qt.lam * (r * u) ^ 2 + Qt.β * (r * u)) * _) =
-    Qt.c * (ep (r ^ 2 * Qt.lam * (u * u) + u * (r * Qt.β)) * _)
-  congr 3
-  ring
+  have h2 : Qt.lam * (r * u) ^ 2 + Qt.β * (r * u) = r ^ 2 * Qt.lam * (u * u) + u * (r * Qt.β) := by
+    ring
+  unfold Atom.eval mchart
+  rw [h1, h2, lineB_apply, lineV_apply, lineb_apply, mul_assoc]
 
+set_option maxHeartbeats 2000000 in
 /-- **Lemma 4.6, second assertion.**  Fix the Gevrey order `g` and the radius `ρ` of the support of
 `ζ`.  There is a constant `K₀` such that the following holds with
 `X = qp K₀ (log H + log(1/δ) + log(1/ε))`.  Let `Qt` be the `t`-factor of a term of (4), of
@@ -1405,7 +1414,7 @@ theorem lemma_4_6_second [Fact ((0 : ℝ) < 16)] {g : ℕ} (hg : 5 ≤ g) {ρ : 
         (X : ℝ) ≤ qp K₀ (Real.log H + Real.log (1 / δ) + Real.log (1 / ε)) ∧
         (∀ i j, BH X (Ps i j)) ∧
         |r ^ 2 * (Qt.lam + (1 / 2 * bf Qt.C Qt.θ Qt.θ +
-          1 / 2 * sk Qt.C (Qt.θ - rm Ps *ᵥ Qt.θ) (rm Ps *ᵥ Qt.θ)))| ≤ X ∧
+          1 / 2 * sk Qt.C (Qt.θ - rm Ps *ᵥ Qt.θ) (rm Ps *ᵥ Qt.θ)))| ≤ (X : ℝ) ∧
         EApp (fun p s => p = 0 ∧ ∃ σ : ι → ℚ, (∀ j, BH X (σ j)) ∧ s = ∑ j, (σ j : ℝ) * (r * Qt.θ j))
           {z | |z.2| ≤ 1}
           (fun _ t => ep (-(t ^ 2 * (1 / 2 * bf Qt.C (r • Qt.θ) (r • Qt.θ) +
@@ -1633,7 +1642,6 @@ theorem lemma_4_6_second [Fact ((0 : ℝ) < 16)] {g : ℕ} (hg : 5 ≤ g) {ρ : 
         have : (A₁ / 2 ^ n₀ + A₁ * (A₂ / 2 ^ n₀)) * 4 ≥ 0 := by positivity
         linarith
       have h2 : A₂ / 2 ^ n₀ = 2 * massQ g T / 2 ^ n₀ := rfl
-      rw [← h2]
       linarith)
   -- the outputs are quasipolynomial
   have n2n : ((2 : ℝ) * 2 ^ n₀ + 1) ≤ 2 * (2 * pX g p) + 1 := by linarith
@@ -1729,8 +1737,8 @@ theorem lemma_4_6_second [Fact ((0 : ℝ) < 16)] {g : ℕ} (hg : 5 ≤ g) {ρ : 
     have e : Qt.eval (r * t) = ep (-(t ^ 2 * q2)) * (∑' n, termU Qt.χ Qt.C (t • (r • Qt.θ)) n) *
         ep (Λ * t ^ 2) * (Qt.c * ep (r * Qt.β * t)) := by
       rw [eval_mchart]
-      show Qt.c * (ep (r ^ 2 * Qt.lam * (t * t) + t * (r * Qt.β)) *
-        ∑' n, termU Qt.χ Qt.C (t • (r • Qt.θ)) n) = _
+      unfold mchart
+      rw [lineB_apply, lineV_apply, lineb_apply]
       have e1 : r ^ 2 * Qt.lam * (t * t) + t * (r * Qt.β) =
           -(t ^ 2 * q2) + Λ * t ^ 2 + r * Qt.β * t := by
         rw [hΛq]

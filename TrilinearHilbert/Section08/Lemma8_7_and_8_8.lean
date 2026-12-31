@@ -787,8 +787,7 @@ end Rows
 theorem cu_split {h : ℕ} {c : ℤ} {M L : Finset (Fin d)} (hM : M ⊆ L) (β : Fin d → ℂ) :
     cu hΦ h c L β = cu hΦ h c M β + cu hΦ h c (L \ M) β := by
   unfold cu
-  rw [add_comm]
-  exact (sum_sdiff hM).symm
+  exact ((sum_sdiff hM).symm).trans (add_comm _ _)
 
 /-- The projection of the whole sum differs from the exact subtotal by the projection of the complementary subtotal. -/
 theorem proj_subtotal {h : ℕ} {c : ℤ} {M L : Finset (Fin d)} (hM : M ⊆ L) (β : Fin d → ℂ) :
@@ -1183,7 +1182,7 @@ theorem joint_rows (hw : 0 < w) (hD : 2 ≤ D) (hA : DecRows l w Use grp dep c A
   calc 2 * ∑ G, ‖Y G‖ ^ 2
       ≤ 2 * ∑ G, K * cwD D 1 ^ 2 * ∑ k ∈ univ.filter (fun k => grp k = G), ‖y k‖ ^ 2 :=
         mul_le_mul_of_nonneg_left (sum_le_sum fun G _ => h1 G) zero_le_two
-    _ = 2 * (K * cwD D 1 ^ 2) * ∑ k, ‖y k‖ ^ 2 := by rw [← mul_sum, h5, mul_assoc]
+    _ = 2 * (K * cwD D 1 ^ 2) * ∑ k, ‖y k‖ ^ 2 := by rw [← mul_sum, h5]; ring
 
 /-- **Lemma 8.8 for one choice of the pads.** -/
 theorem rows_choice (hw : 0 < w) (hD : 2 ≤ D) (hA : DecRows l w Use grp dep c A K)

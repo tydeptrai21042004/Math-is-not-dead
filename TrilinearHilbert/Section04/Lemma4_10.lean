@@ -47,6 +47,7 @@ below `1/M`, contradicting `hinv`. An element of `B` within `σ` of `f` gives th
 namespace TrilinearHilbert.Manuscript.Decomposition
 
 open Set
+open scoped Pointwise
 
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [CompleteSpace E]
 
@@ -180,7 +181,7 @@ inverse hypothesis `hinv` in `Section04/Lemma4_10.lean`.
 namespace TrilinearHilbert.Manuscript.Decomposition
 
 open MeasureTheory Set
-open scoped ComplexConjugate
+open scoped ComplexConjugate Pointwise
 
 noncomputable section
 
@@ -323,7 +324,7 @@ The supremum bound for `σ h` comes from `ae_norm_le_of_dual`, as on p. 26.
 namespace TrilinearHilbert.Manuscript.Decomposition
 
 open MeasureTheory
-open scoped ENNReal ComplexConjugate
+open scoped ENNReal ComplexConjugate Pointwise
 
 noncomputable section
 
@@ -419,7 +420,7 @@ Here the abstract decomposition is applied to `L²([0,1))` itself:
 namespace TrilinearHilbert.Manuscript.Decomposition
 
 open MeasureTheory Set VonNeumann
-open scoped ENNReal ComplexConjugate
+open scoped ENNReal ComplexConjugate Pointwise
 
 noncomputable section
 

@@ -448,7 +448,7 @@ theorem pol_mass {e N₀ Cf : ℝ} (HF : 𝒻.Ok 𝒢 e N₀ Cf) (hC : 1 ≤ Cf)
     show ‖𝒻.rb a * ep _‖ = _
     rw [norm_mul, ep_norm, mul_one]
   have h2 : ∏ j, ∑ o ∈ (𝒮.pol 𝒢 𝒻 l).S j, ‖(𝒮.pol 𝒢 𝒻 l).c j o‖ ≤ ∏ j, Cf * 𝒮.A j :=
-    prod_le_prod (fun j _ => sum_nonneg fun _ _ => norm_nonneg _) fun j _ => role_mass HF hC j
+    prod_le_prod₀ (fun j _ => sum_nonneg fun _ _ => norm_nonneg _) fun j _ => role_mass HF hC j
   have h3 : ∏ j : Fin 4, Cf * 𝒮.A j = Cf ^ 4 * ∏ j, 𝒮.A j := by
     rw [prod_mul_distrib, prod_const, card_univ, Fintype.card_fin]
   rw [h3] at h2
@@ -507,7 +507,7 @@ theorem pol_box {r e e' N₀ Cf E₀ B X : ℝ} (HG : 𝒢.Ok X) (HF : 𝒻.Ok �
     have e1 : (((𝒮.pol 𝒢 𝒻 l).NN a i : ℤ) : ℝ) =
         6 ^ 𝒮.hh * (a.1 (Sum.inl i) : ℝ) + ∑ j, ((𝒮.nf 𝒢 j (a.2 j) i : ℤ) : ℝ) := by
       unfold Pol.NN
-      rw [Pi.add_apply, sum_apply, Int.cast_add, Int.cast_sum]
+      rw [Pi.add_apply, Finset.sum_apply, Int.cast_add, Int.cast_sum]
       have h3 : (((𝒮.pol 𝒢 𝒻 l).nr a.1 i : ℤ) : ℝ) = 6 ^ 𝒮.hh * (a.1 (Sum.inl i) : ℝ) := by
         show (((6 ^ 𝒮.hh : ℤ) * a.1 (Sum.inl i) : ℤ) : ℝ) = _
         push_cast <;> ring
@@ -528,7 +528,7 @@ theorem pol_box {r e e' N₀ Cf E₀ B X : ℝ} (HG : 𝒢.Ok X) (HF : 𝒻.Ok �
         6 ^ 𝒮.hh * ((a.1 (Sum.inr i) : ℝ) - (l.val : ℝ) * (a.1 (Sum.inl i) : ℝ)) +
           ∑ j : Fin 4, ((j.val : ℝ) - (l.val : ℝ)) * ((𝒮.nf 𝒢 j (a.2 j) i : ℤ) : ℝ) := by
       unfold Pol.MM
-      rw [Pi.add_apply, sum_apply, Int.cast_add, Int.cast_sum]
+      rw [Pi.add_apply, Finset.sum_apply, Int.cast_add, Int.cast_sum]
       have h3 : (((𝒮.pol 𝒢 𝒻 l).mr a.1 i : ℤ) : ℝ) =
           6 ^ 𝒮.hh * ((a.1 (Sum.inr i) : ℝ) - (l.val : ℝ) * (a.1 (Sum.inl i) : ℝ)) := by
         show (((6 ^ 𝒮.hh : ℤ) * (a.1 (Sum.inr i) - (l.val : ℤ) * a.1 (Sum.inl i)) : ℤ) : ℝ) = _
@@ -1355,7 +1355,9 @@ theorem fresh_form {δ : ℝ} (hδ : 0 < δ) (hδ1 : δ ≤ 1) (θ : Fin d → �
     ring
   have hbi : ∀ ρ : Fin d → ℝ, Integrable (fun p => ((zt δ ρ (Y p) : ℝ) : ℂ) * F p) ((volume : Measure ℝ).prod volume) := by
     intro ρ
-    have hm : Measurable fun p => ((zt δ ρ (Y p) : ℝ) : ℂ) := (zt_meas (δ := δ) hYm).comp (measurable_const.prodMk measurable_id)
+    have hm : Measurable fun p => ((zt δ ρ (Y p) : ℝ) : ℂ) := by
+      have b := (zt_meas (δ := δ) hYm).comp (measurable_const.prodMk measurable_id : Measurable fun p : ℝ × ℝ => (ρ, p))
+      exact b
     exact hFi.bdd_mul (c := 1) hm.aestronglyMeasurable (Filter.Eventually.of_forall fun p => by
       rw [Complex.norm_real]
       exact zt_abs _ _)

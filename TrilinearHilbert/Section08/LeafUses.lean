@@ -107,7 +107,7 @@ theorem lcR_bm (q : Fin (lcR Gr N b' c lf i θ pk).nA) (G : Gz T H N b' c) (h : 
   gat_inh (cz_step _ _) N (Sec7.msk_inh Gr N i (.ball G.1.1 (jj lf i)) (pad (pk (eA 𝒜 q)) 0)) h m
 
 theorem lcR_mk (q : Fin (lcR Gr N b' c lf i θ pk).nA) (j h : ℕ) (m : ℤ) :
-    (lcR Gr N b' c lf i θ pk).mk q j h (m / 2) ⊆ (lcR Gr N b' c lf i θ pk).mk q j (h + 1) m := Sec7.msk_inh Gr N i _ _ h m
+    (lcR Gr N b' c lf i θ pk).mkf q j h (m / 2) ⊆ (lcR Gr N b' c lf i θ pk).mkf q j (h + 1) m := Sec7.msk_inh Gr N i _ _ h m
 
 end Rolling
 
@@ -128,9 +128,9 @@ abbrev atR (Gr : Grow (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat (cB 5 (Hs m�
   lcR (B := atB hs Q) (T := atT P Hed Kd hs Q hd) (x := X₁) (y := X₂) (a := cellLeft L Q) (r := L.scale Q.1) (W := wW L Q S w)
     (z := Sec10.attz 5 (Hs m₀ K) (Real.exp K) L V Q σ f G M M' L₂ L₃ K p) (Act := ret (wT L S Q) 𝒟) (P := P) Gr N b' c lf s θ pk
 
-variable (L V Q σ f G M M' L₂ L₃ K p) in
 /-- **The inputs of a rolling slot** by depth, with no private coordinates. -/
-def roU (d : ℕ) (s : Fin 4) (h : ℕ) : LV d (cellLeft L Q) (L.scale Q.1) :=
+def roU (L : GridLattice) (V Q : GridCell) (σ : Equiv.Perm (Fin 4)) (f : Fin 4 → ℝ → ℂ) (G : Set (List Bool)) (M M' : Fin 4 → List Bool → List (ℝ → ℂ))
+    (L₂ L₃ : Bool → List Bool → List (ℝ → ℂ)) (K : ℕ) (p : Fin 3) (d : ℕ) (s : Fin 4) (h : ℕ) : LV d (cellLeft L Q) (L.scale Q.1) :=
   emt d (cellLeft L Q) (L.scale Q.1) (glu (cellLeft L Q) (L.scale Q.1) h fun u =>
     arg (cellLeft L V) (L.scale V.1) f G M M' L₂ L₃ K p (σ.symm s) (u ++ wo L V Q))
 
@@ -204,6 +204,7 @@ theorem part_eq (hc0 : 0 < c0) (hC0 : 1 ≤ C0) (hQ : cellInterval L Q ⊆ cellI
   rw [← HI_eq_fourLinear]
   show LocalForm.HI (cr (L.scale Q.1) (wo L Q I)) (wW L Q S w (wo L Q I)) _ = _
   rw [cr_wo hIQ, wW_eq hSQ hI]
+  rfl
 
 /-! ### Visible and invisible uses -/
 
@@ -242,7 +243,7 @@ theorem part_split {N b' Kb : ℕ} {lf : Leaf} {Sd : Finset ℕ} {I : GridCell} 
     · intro h
       obtain ⟨s, _, c, _, hA, e⟩ := mem_useC.1 h
       obtain ⟨e1, e2⟩ := cel_inj (e.trans hcel.symm)
-      rw [← e1, ← e2]
+      rw [← e2, ← e1]
       exact hA.2
     · intro h
       exact mem_useC.2 ⟨_, hI, _, hm, ⟨hI, h.1, h.2⟩, hcel⟩
@@ -392,7 +393,7 @@ theorem uen_basic {𝔩 : LiftIn d' (cellLeft L Rt) (L.scale Rt.1) 𝒢} {H : �
   -- the linear parts, over the depths of the blocks
   have k2 : ∀ g, ∑ s ∈ S, ‖E g (stdB p.K s)‖ ^ 2 ≤ p.K * ∑ i : Fin nB, ‖E g i‖ ^ 2 := by
     intro g
-    obtain ⟨φ, hφ⟩ : ∃ φ : ℕ → ℝ, φ = fun i => ‖E g i‖ ^ 2 := ⟨_, rfl⟩
+    obtain ⟨φ, hφ⟩ : ∃ φ : ℕ → ℝ, φ = fun (i : ℕ) => ‖E g i‖ ^ 2 := ⟨_, rfl⟩
     have h0 : ∀ i, 0 ≤ φ i := fun i => by
       rw [hφ]
       exact sq_nonneg _
@@ -502,7 +503,7 @@ theorem roS_iff (p : Fin 3) (σ : Equiv.Perm (Fin 4)) (k : Fin 4) : roS p σ = s
     · rw [if_neg h1, if_pos h2, Option.some.injEq, e]
       exact ⟨fun h => Or.inr ⟨h, h2⟩, fun h => h.elim (fun h => absurd h.2 h1) fun h => h.1⟩
     · rw [if_neg h1, if_neg h2]
-      exact ⟨fun h => Option.noConfusion h, fun h => h.elim (fun h => absurd h.2 h1) fun h => absurd h.2 h2⟩
+      exact ⟨nofun, fun h => h.elim (fun h => absurd h.2 h1) fun h => absurd h.2 h2⟩
 
 /-! ### Counts -/
 
@@ -523,7 +524,7 @@ theorem act_cnt {a r : ℝ} (hr : 0 < r) (Act : Set (List Bool)) (x : ℝ) : ∀
     have e : pw a r (n + 1) x = decide (gi a r (n + 1) x % 2 = 1) :: pw a r n x := by
       show decide (gi a r (n + 1) x % 2 = 1) :: wd n (gi a r (n + 1) x / 2) = decide (gi a r (n + 1) x % 2 = 1) :: wd n (gi a r n x)
       rw [gi_half hr n x]
-    have ih := act_cnt hr Act x n
+    have ih := act_cnt (a := a) hr Act x n
     have h1 : ((range (n + 1 + 1)).filter fun s => pw a r s x ∈ Act).card ≤
         (if pw a r (n + 1) x ∈ Act then 1 else 0) + ((range (n + 1)).filter fun s => pw a r s x ∈ Act).card := by
       rw [card_filter, card_filter, sum_range_succ]
@@ -559,7 +560,7 @@ theorem mt_bd {a r : ℝ} (hr : 0 < r) {Ac : Gz T H N b' c → ℕ → ℤ → P
   rw [h1]
   refine (sum_le_sum h2).trans ?_
   rw [← sum_filter, sum_const, smul_eq_mul, mul_comm]
-  refine Nat.mul_le_mul_left Nv (le_trans (card_le_card fun s hs => ?_) ((act_cnt hr D.Act x (Sd.sup id)).trans (hM _)))
+  refine Nat.mul_le_mul_left Nv (le_trans (card_le_card fun s hs => ?_) ((act_cnt (a := a) hr D.Act x (Sd.sup id)).trans (hM _)))
   obtain ⟨h3, h4⟩ := mem_filter.1 hs
   exact mem_filter.2 ⟨mem_range.2 (Nat.lt_succ_of_le (le_sup (f := id) h3)), h4⟩
 
@@ -595,7 +596,7 @@ end Lengths
 
 /-- **The energies of the outputs of a rolling slot** at the uses. -/
 theorem roll_en {l w : ℝ} {𝒢 : Type*} [Fintype 𝒢] {𝔏 : LocIn l w 𝒢} {U : ℕ → LV 𝔏.d l w} {S : Finset ℕ} {Ac : 𝒢 → ℕ → ℤ → Prop} (hw : 0 < w)
-    (hmk : ∀ a j h m, 𝔏.mk a j h (m / 2) ⊆ 𝔏.mk a j (h + 1) m)
+    (hmk : ∀ a j h m, 𝔏.mkf a j h (m / 2) ⊆ 𝔏.mkf a j (h + 1) m)
     (hS : ∃ (Sep : ℕ → Fin 𝔏.d → Fin 𝔏.d → Prop) (B W τ Dm : ℝ), ∀ a, Sepd l w 𝔏.birthΦ 𝔏.φΦ 𝔏.αΦ (𝔏.bm a) 𝔏.Use Sep B W τ Dm) {Θ : ℝ}
     (hθ : ∑ a, ‖𝔏.θ a‖ ≤ Θ) (hU : ∀ g s c, Ac g s c → 𝔏.Use g s c) {Q : ℝ} (hQ : ∑ s ∈ S, ‖Cu 𝔏.d l w s (actC Ac s) (U s)‖ ^ 2 ≤ Q) :
     ∑ g, ∑ s ∈ S, ‖Cu 𝔏.d l w s {c | Ac g s c} (𝔏.rlO U g s)‖ ^ 2 ≤ 2 * Θ ^ 2 * Q := by
@@ -665,9 +666,17 @@ abbrev atS (Gr : Grow (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat (cB 5 (Hs m�
 
 end Attempt
 
+/-- The offsets of `ofs_src` satisfy the condition, for sources. -/
+theorem ofs_okS {l w : ℝ} {𝒢 : Type*} {𝔰 : Src l w 𝒢} {gau : ∀ g, Gau (𝔰.dg g)} {ex : Adr (fun j => (𝔰.loc j).d) 𝒢 𝔰.N → FExp} {α₀ κ : ℝ}
+    {K : ℕ} {S : Finset ℕ} {Ac : 𝒢 → ℕ → ℤ → Prop}
+    (hg : ∀ g, (gau g).z = 𝔰.z g ∧ (gau g).ρ = 𝔰.ρ g ∧ (gau g).δ = dlt κ (𝔰.dg g))
+    (hρ : ∀ g j, ∫⁻ y, ENNReal.ofReal (dfc (dlt κ (𝔰.dg g)) (𝔰.ρ g j) fun i => (𝔰.z g).θ i * y) * (𝔰.loc j).den K S Ac g y ≤
+      ENNReal.ofReal (1 / κ) * ∫⁻ y, (𝔰.loc j).den K S Ac g y) (j : Fin 4) : MSrc.OfsOk (𝔰.toM gau ex α₀) K S Ac j κ :=
+  MSrc.ofs_ok (𝔪 := 𝔰.toM gau ex α₀) 𝔰.z 𝔰.ρ hg hρ j
+
 /-- The constant of the square budgets of the sides per unit length. -/
 def eBa (pI : Inp) (bd : LBud) (Dm : ℕ) (WΦ δc κ : ℝ) (Mt K : ℕ) : ℝ :=
-  eSide pI bd Dm WΦ δc κ Mt + 2 * (eFz pI bd + pI.K * (2 * (MSrc.eOf Dm WΦ δc κ bd Mt + eSd pI bd))) + 2 * bd.Θ ^ 2 * K
+  MSrc.eSide pI bd Dm WΦ δc κ Mt + 2 * (eFz pI bd + pI.K * (2 * (MSrc.eOf Dm WΦ δc κ bd Mt + eSd pI bd))) + 2 * bd.Θ ^ 2 * K
 
 /-- The constant of the energies of the fixed side stacks per unit length. -/
 def eEa (pI : Inp) (bd : LBud) (Dm : ℕ) (WΦ δc κ : ℝ) (Mt K : ℕ) : ℝ :=
@@ -801,11 +810,11 @@ theorem att_vis (Dk : ℝ) (K₀ Kn : ℕ) : ∃ (C₁ C₂ Cres : ℝ) (Kh : �
     mul_nonneg zero_le_two (add_nonneg c2 (mul_nonneg c4 (mul_nonneg zero_le_two (add_nonneg c0' c1))))
   have c6 : 0 ≤ 5 * (bd.Θ ^ 2 * (2 * Side.vwD bd.D (bd.m + 1) ^ 2 * bd.Φ)) :=
     mul_nonneg (by norm_num) (mul_nonneg (sq_nonneg _) (mul_nonneg (mul_nonneg zero_le_two (sq_nonneg _)) hΦ0))
-  have c7 : 0 ≤ eSide pI bd Dm WΦ δc κ Mt := by
-    have e : eSide pI bd Dm WΦ δc κ Mt = 3 * (eFz pI bd + MSrc.eOf Dm WΦ δc κ bd Mt + pI.K * eSd pI bd) := rfl
+  have c7 : 0 ≤ MSrc.eSide pI bd Dm WΦ δc κ Mt := by
+    have e : MSrc.eSide pI bd Dm WΦ δc κ Mt = 3 * (eFz pI bd + MSrc.eOf Dm WΦ δc κ bd Mt + pI.K * eSd pI bd) := rfl
     rw [e]
     exact mul_nonneg (by norm_num) (add_nonneg (add_nonneg c2 c0') (mul_nonneg c4 c1))
-  have B1 : eSide pI bd Dm WΦ δc κ Mt ≤ eBa pI bd Dm WΦ δc κ Mt K := by
+  have B1 : MSrc.eSide pI bd Dm WΦ δc κ Mt ≤ eBa pI bd Dm WΦ δc κ Mt K := by
     unfold eBa
     linarith
   have B2 : 2 * (eFz pI bd + pI.K * (2 * (MSrc.eOf Dm WΦ δc κ bd Mt + eSd pI bd))) ≤ eBa pI bd Dm WΦ δc κ Mt K := by
@@ -824,7 +833,7 @@ theorem att_vis (Dk : ℝ) (K₀ Kn : ℕ) : ∃ (C₁ C₂ Cres : ℝ) (Kh : �
     norm_num))
   have hbr : ∀ k a Γ h m, (atR Gr N b' lf.col lf k (θ k) (pk k)).bm a Γ h (m / 2) ⊆ (atR Gr N b' lf.col lf k (θ k) (pk k)).bm a Γ (h + 1) m :=
     fun k a Γ h m => lcR_bm Gr a Γ h m
-  have hmr : ∀ k a j h m, (atR Gr N b' lf.col lf k (θ k) (pk k)).mk a j h (m / 2) ⊆ (atR Gr N b' lf.col lf k (θ k) (pk k)).mk a j (h + 1) m :=
+  have hmr : ∀ k a j h m, (atR Gr N b' lf.col lf k (θ k) (pk k)).mkf a j h (m / 2) ⊆ (atR Gr N b' lf.col lf k (θ k) (pk k)).mkf a j (h + 1) m :=
     fun k a j h m => lcR_mk Gr a j h m
   have hQr : ∀ k, rl p (σ.symm k) → ∀ (D : Finset ℕ) (A : ℕ → Set ℤ), ∑ s ∈ D, ‖Cu (atR Gr N b' lf.col lf k (θ k) (pk k)).d (cellLeft L Q) (L.scale Q.1) s (A s)
       (roU L V Q σ f G M M' L₂ L₃ K p (atR Gr N b' lf.col lf k (θ k) (pk k)).d k s)‖ ^ 2 ≤ K * L.scale Q.1 := fun k hk D A => roU_sum (hs := hs) hQ hGQ hk _ D A
@@ -840,6 +849,7 @@ theorem att_vis (Dk : ℝ) (K₀ Kn : ℕ) : ∃ (C₁ C₂ Cres : ℝ) (Kh : �
     by_cases hk : rl p (σ.symm k)
     · have e : vA Gr N b' lf θ pk k g s = (atR Gr N b' lf.col lf k (θ k) (pk k)).rlO (roU L V Q σ f G M M' L₂ L₃ K p _ k) g s := if_pos hk
       rw [MSrc.vOut_ro H ((hro k).2 hk), e]
+      rfl
     · have e : vA Gr N b' lf θ pk k g s = atV Gr N b' lf.col lf k (θ k) (pk k) g s := if_neg hk
       rw [MSrc.vOut_ba H fun h => hk ((hro k).1 h), e]
       rfl
@@ -914,7 +924,7 @@ theorem att_vis (Dk : ℝ) (K₀ Kn : ℕ) : ∃ (C₁ C₂ Cres : ℝ) (Kh : �
     by_cases hk : rl p (σ.symm k)
     · refine Filter.Eventually.of_forall fun y hy => ?_
       rw [MSrc.vSid_ro H HM ((hro k).2 hk), pR hk]
-      exact (LocIn.rlP_whole hsS hA y ((cel_iff L Q s c y).1 hy)).symm
+      exact (rlP_whole hsS hA y ((cel_iff L Q s c y).1 hy)).symm
     · rw [MSrc.vSid_ba H HM fun h => hk ((hro k).1 h), pB hk]
       have e1 : MSrc.vOut H (roS p σ) (fun k => atR Gr N b' lf.col lf k (θ k) (pk k)) (fun k => roU L V Q σ f G M M' L₂ L₃ K p _ k) k =
           fun g s => ph ((MSrc.lift H k).own g s) := funext fun g => funext fun s => MSrc.vOut_ba H (fun h => hk ((hro k).1 h)) g s
@@ -1029,7 +1039,7 @@ variable {Gr : Grow (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat (cB 5 (Hs m₀
 theorem vA_cell (hQ : cellInterval L Q ⊆ cellInterval L V) (h2 : ∀ i, ∑ a, ‖θ i a‖ ≤ 1) {bd : LBud} (hΘ : bd.Θ = 2)
     (hf : ∀ j a Γ, Fam (cellLeft L Q) (L.scale Q.1) bd.D ((atL Gr N b' lf.col lf j (θ j) (pk j)).bm a Γ) (atL Gr N b' lf.col lf j (θ j) (pk j)).birthΦ
       (atL Gr N b' lf.col lf j (θ j) (pk j)).φΦ (atL Gr N b' lf.col lf j (θ j) (pk j)).αΦ)
-    (hk : ∀ j a i, Fam (cellLeft L Q) (L.scale Q.1) bd.D ((atL Gr N b' lf.col lf j (θ j) (pk j)).mk a i) (atL Gr N b' lf.col lf j (θ j) (pk j)).birthΦ
+    (hk : ∀ j a i, Fam (cellLeft L Q) (L.scale Q.1) bd.D ((atL Gr N b' lf.col lf j (θ j) (pk j)).mkf a i) (atL Gr N b' lf.col lf j (θ j) (pk j)).birthΦ
       (atL Gr N b' lf.col lf j (θ j) (pk j)).φΦ (atL Gr N b' lf.col lf j (θ j) (pk j)).αΦ)
     (ht : ∀ j, ∑ a, ‖(atL Gr N b' lf.col lf j (θ j) (pk j)).θ a‖ ≤ bd.Θ) (k : Fin 4) (Γ : Gz (atT P Hed Kd hs Q hd) (Hs m₀ K) N b' lf.col) {s : ℕ} {c : ℤ}
     (hc : c ∈ Finset.Ico (0 : ℤ) (2 ^ s)) (hG : wd s c ++ wo L V Q ∈ G) :
@@ -1039,13 +1049,14 @@ theorem vA_cell (hQ : cellInterval L Q ⊆ cellInterval L V) (h2 : ∀ i, ∑ a,
   by_cases hrl : rl p (σ.symm k)
   · have e : vA Gr N b' lf θ pk k Γ s = (atR Gr N b' lf.col lf k (θ k) (pk k)).rlO (roU L V Q σ f G M M' L₂ L₃ K p _ k) Γ s := if_pos hrl
     rw [e]
-    refine (LocIn.roll_cell (𝔏 := atR Gr N b' lf.col lf k (θ k) (pk k)) hr (lcR_bm Gr) (lcR_mk Gr) (lcR_th Gr (h2 k)) Γ s c
+    refine (roll_cell (𝔏 := atR Gr N b' lf.col lf k (θ k) (pk k)) hr (lcR_bm Gr) (lcR_mk Gr) (lcR_th Gr (h2 k)) Γ s c
       (roU_cell (hs := hs) hQ hrl _ hc hG)).trans ?_
     nlinarith
   · have e : vA Gr N b' lf θ pk k Γ s = (atL Gr N b' lf.col lf k (θ k) (pk k)).rlO (fun _ => (atL Gr N b' lf.col lf k (θ k) (pk k)).F) Γ s := if_neg hrl
     rw [e]
-    refine (LocIn.roll_cell (𝔏 := atL Gr N b' lf.col lf k (θ k) (pk k)) hr (fun a Γ h m => (hf k a Γ).inh h m) (fun a j h m => (hk k a j).inh h m) (ht k) Γ s c
-      (emt_use (hs := hs) hQ (σ.symm k) hc hG _)).trans ?_
+    have kk : ‖Cu (atL Gr N b' lf.col lf k (θ k) (pk k)).d (cellLeft L Q) (L.scale Q.1) s {c} (atL Gr N b' lf.col lf k (θ k) (pk k)).F‖ ^ 2 ≤ gs (L.scale Q.1) s := emt_use (hs := hs) hQ (σ.symm k) hc hG (Sec7.gd (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat N)
+    refine (roll_cell (𝔏 := atL Gr N b' lf.col lf k (θ k) (pk k)) hr (fun a Γ h m => (hf k a Γ).inh h m) (fun a j h m => (hk k a j).inh h m) (ht k) Γ s c (U := fun _ => (atL Gr N b' lf.col lf k (θ k) (pk k)).F) (Q := gs (L.scale Q.1) s)
+      kk).trans ?_
     rw [hΘ]
     nlinarith
 
@@ -1060,19 +1071,22 @@ theorem cutV_side (Sd : Finset ℕ) (Ac : Gz (atT P Hed Kd hs Q hd) (Hs m₀ K) 
   unfold cutV
   by_cases h : rl p (σ.symm k)
   · rw [if_pos h]
-    exact LocIn.rlP_side
+    exact rlP_side
   · rw [if_neg h]
-    exact LocIn.rlP_side
+    exact rlP_side
 
 theorem cutV_whole {Sd : Finset ℕ} {Ac : Gz (atT P Hed Kd hs Q hd) (Hs m₀ K) N b' lf.col → ℕ → ℤ → Prop} (k : Fin 4)
     (Γ : Gz (atT P Hed Kd hs Q hd) (Hs m₀ K) N b' lf.col) (s : ℕ) (c : ℤ) (hsS : s ∈ Sd) (hA : Ac Γ s c) (y : ℝ)
     (hy : gi (cellLeft L Q) (L.scale Q.1) s y = c) : cutV Gr N b' lf θ pk Sd Ac k Γ s y = ph (vA Gr N b' lf θ pk k Γ s) y := by
-  unfold cutV vA
   by_cases h : rl p (σ.symm k)
-  · rw [if_pos h, if_pos h]
-    exact LocIn.rlP_whole hsS hA y hy
-  · rw [if_neg h, if_neg h]
-    exact LocIn.rlP_whole hsS hA y hy
+  · have e1 : cutV Gr N b' lf θ pk Sd Ac k = (atR Gr N b' lf.col lf k (θ k) (pk k)).rlP (roU L V Q σ f G M M' L₂ L₃ K p _ k) Sd Ac := if_pos h
+    have e2 : vA Gr N b' lf θ pk k Γ s = (atR Gr N b' lf.col lf k (θ k) (pk k)).rlO (roU L V Q σ f G M M' L₂ L₃ K p _ k) Γ s := if_pos h
+    rw [e1, e2]
+    exact rlP_whole hsS hA y hy
+  · have e1 : cutV Gr N b' lf θ pk Sd Ac k = (atL Gr N b' lf.col lf k (θ k) (pk k)).rlP (fun _ => (atL Gr N b' lf.col lf k (θ k) (pk k)).F) Sd Ac := if_neg h
+    have e2 : vA Gr N b' lf θ pk k Γ s = (atL Gr N b' lf.col lf k (θ k) (pk k)).rlO (fun _ => (atL Gr N b' lf.col lf k (θ k) (pk k)).F) Γ s := if_neg h
+    rw [e1, e2]
+    exact rlP_whole hsS hA y hy
 
 variable {i₀ : Fin (Sec7.gd (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat N)}
   {at₁ : ∀ i : Fin (Sec7.gd (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat N), Atom (Fin (Sec7.lvx (Sec7.gn (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat N i)).1.1)}
@@ -1124,7 +1138,7 @@ theorem att_inv (hc0 : 0 < c0) (hC0 : 1 ≤ C0) (hQ : cellInterval L Q ⊆ cellI
     · have e : cutV Gr N b' lf θ pk Sd (acO P Hed Kd S hs Q hd p X₁ X₂ 𝒟 cat N b' lf pI.K Sd false) k = (atR Gr N b' lf.col lf k (θ k) (pk k)).rlP
           (roU L V Q σ f G M M' L₂ L₃ K p _ k) Sd (acO P Hed Kd S hs Q hd p X₁ X₂ 𝒟 cat N b' lf pI.K Sd false) := if_pos h
       rw [e]
-      refine (LocIn.roll_total (𝔏 := atR Gr N b' lf.col lf k (θ k) (pk k)) hw (lcR_mk Gr) (lcR_sepd Gr (h1 k) (hsep k)) (lcR_th Gr ((h2 k).trans (by
+      refine (roll_total (𝔏 := atR Gr N b' lf.col lf k (θ k) (pk k)) hw (lcR_mk Gr) (lcR_sepd Gr (h1 k) (hsep k)) (lcR_th Gr ((h2 k).trans (by
         rw [hΘ]
         norm_num : (1 : ℝ) ≤ bd.Θ))) a3 (roU_sum (hs := hs) hQ hGQ h _ Sd _)).trans (ENNReal.ofReal_le_ofReal ?_)
       have e2 : 2 * bd.Θ ^ 2 * ((K : ℝ) * L.scale Q.1) = 2 * bd.Θ ^ 2 * K * L.scale Q.1 := by ring
@@ -1203,6 +1217,7 @@ theorem gd_ex {N b' c : ℕ} {Γ : Gz (atT P Hed Kd hs Q hd) (Hs m₀ K) N b' c}
   obtain ⟨i, _⟩ := Sec7.gn_ex (S := atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) (cat := cat) hN hA.1 (g := Sum.inl k) hk
   exact ⟨i⟩
 
+set_option maxHeartbeats 2000000 in
 /-- **The mode construction for one leaf of an attempt.** -/
 theorem att_data (c₀ c : ℕ) (hcc : c₀ ≤ c) : ∃ C : ℕ, c ≤ C ∧ ∀ {c0 C0 qe η : ℝ} {K N₁ : ℕ} {L : GridLattice} {V Q : GridCell} {S₀ S : Finset GridCell}
     {w : GridCell → ℝ → ℝ → ℂ} {σ : Equiv.Perm (Fin 4)} {f : Fin 4 → ℝ → ℂ} {Y : Fin 4 → List Bool → ℝ → ℂ} {G : Set (List Bool)}
@@ -1257,7 +1272,7 @@ theorem att_data (c₀ c : ℕ) (hcc : c₀ ≤ c) : ∃ C : ℕ, c ≤ C ∧ �
   have hdims : ∀ q g, (atS Gr N b' lf θ pk i₀ at₁ ρ).pd q + (atS Gr N b' lf θ pk i₀ at₁ ρ).dg g ≤ dq := fun q g =>
     (Nat.add_le_add (hdm (Sec7.lvx (Sec7.gn (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat N q.2))) (hdm g.2.1)).trans hdq
   obtain ⟨gau, ex, α₀, Df, δc, WΦ, e1, e2, e3, e4, e5, e6, H⟩ := HM (atS Gr N b' lf θ pk i₀ at₁ ρ) y Ht (4 * Hs m₀ K + ⌊ν⌋₊) hS Mm dq hMm hDMm hdims I₀ cr e₀ U₀ κ₀ r0 r1 r2 κ hκ1 hκ2
-  refine ⟨at₁, ρ, gau, ex, α₀, Df, δc, WΦ, H, H.δ0, e2, abs_le.2 ⟨by linarith [H.α0], e3⟩, e4, e5, e6, fun j => ?_, fun j => ?_⟩
+  refine ⟨at₁, ρ, gau, ex, α₀, Df, δc, WΦ, H, H.δ0, e2, abs_le.2 ⟨le_trans (by norm_num) H.α0.le, e3⟩, e4, e5, e6, fun j => ?_, fun j => ?_⟩
   · -- the conditions of the localized outputs
     refine Sec7.srcG_full Gr lf h1 h2 (fun j => Sec7.emt _ (cellLeft L Q) (L.scale Q.1) (f (σ.symm j))) i₀ at₁ ρ rfl gau ex α₀ H hQn hNc d0 d1' d2 d3 hm1 hΘ.ge
       (by rw [hΦ]; exact zero_le_one) hP hsep hNG (fun Γ s m hA => ⟨hA.2.1, hA.2.2.2 rfl⟩) (fun Γ s m hA => ?_) S1 htop (fun j => ?_) j ?_
@@ -1270,7 +1285,7 @@ theorem att_data (c₀ c : ℕ) (hcc : c₀ ≤ c) : ∃ C : ℕ, c ≤ C ∧ �
       exact Sec7.att_nF hs hQ hGQ (σ.symm j) _
     · rw [hΦ]
       exact Sec7.att_inpB hs hQ hSS hSQ (i := σ.symm j) rfl fun Γ s m hA => hA.2.1.2.1
-  · exact MSrc.ofs_ok (fun Γ => Γ.2.1.1.2) ρ (fun Γ => ⟨(e1 Γ).1, (e1 Γ).2.1, (e1 Γ).2.2.2⟩) ρ2 j
+  · exact ofs_okS (𝔰 := atS Gr N b' lf θ pk i₀ at₁ ρ) (fun Γ => ⟨(e1 Γ).1, (e1 Γ).2.1, (e1 Γ).2.2.2⟩) ρ2 j
 
 end Attempt
 

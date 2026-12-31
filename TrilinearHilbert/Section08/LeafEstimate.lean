@@ -303,8 +303,8 @@ theorem leaf_bound : ∃ C₁ C₂ Cres : ℝ, 0 < C₁ ∧ 0 < C₂ ∧ 0 < Cre
     exact coC_whole (hW k hk g s c hs hA) hy
   have hnull : ∀ B : ℝ≥0∞, ∑ I ∈ T', ENNReal.ofReal (L.scale I.1) * min (ENNReal.ofReal η) ‖(0 : ℂ)‖ₑ ≤ B := by
     intro B
-    refine le_trans (le_of_eq (sum_eq_zero fun I _ => ?_)) (zero_le B)
-    rw [enorm_zero, min_eq_right (zero_le _), mul_zero]
+    refine le_trans (le_of_eq (sum_eq_zero fun I _ => ?_)) bot_le
+    rw [enorm_zero, min_eq_right zero_le, mul_zero]
   -- four core parts
   have c4 : ∑ I ∈ T', ENNReal.ofReal (L.scale I.1) * min (ENNReal.ofReal η) ‖gsm (useC L Rt S 𝔦.Ac) (fun g I =>
       fourLinearLocalForm (L.scale I.1) (wt I) fun k => coC L Rt (V k) (P k) g I) I‖ₑ ≤
@@ -313,7 +313,7 @@ theorem leaf_bound : ∃ C₁ C₂ Cres : ℝ, 0 < C₁ ∧ 0 < C₂ ∧ 0 < Cre
     | none =>
       have hB' : ∀ k, P k = 𝔦.sdP H (V k) k := fun k => hB k (by
         rw [hro]
-        exact fun h => Option.noConfusion h)
+        exact nofun)
       refine (HP4 H hL hcr1 hfo hτ HT' hCp hNT hθ hθ1 hη hK hBβ hAA hZ hV hB' hTT (fun I hI => (hkeep I hI).1) hc0 hC0 hwT).trans ?_
       refine ENNReal.ofReal_le_ofReal ?_
       rw [mur_all (cellLeft L Rt) hwd]
@@ -347,7 +347,7 @@ theorem leaf_bound : ∃ C₁ C₂ Cres : ℝ, 0 < C₁ ∧ 0 < C₂ ∧ 0 < Cre
         intro g s x hA
         have hx : x ∈ Ro (cellLeft L Rt) (L.scale Rt.1) := ModeIn.Ok.xR H (g := g) (s := s) hA
         exact sT0_sd (hP o) (hfin o) x hm0 (hmS o g _ (mem_useC.2 ⟨s, (H.rg g s _ hA).1, _, root_index hwd s hx, hA, rfl⟩))
-      refine (HP3 H hL hcr2 hfo hτ o HT' hCp hNT hθ hθ1 hη hBβ hAA (mul_nonneg (by norm_num) (Real.sqrt_nonneg m)) hmA hZ hV hB' (hP o).ms (hfin o)
+      refine (HP3 (A₃ := A₃) H hL hcr2 hfo hτ o HT' hCp hNT hθ hθ1 hη hBβ hAA (mul_nonneg (by norm_num) (Real.sqrt_nonneg m)) hmA hZ hV hB' (hP o).ms (hfin o)
         hsd hSb hTT (fun I hI => (hkeep I hI).1) hc0 hC0 hwT).trans ?_
       refine ENNReal.ofReal_le_ofReal ?_
       rw [mur_all (cellLeft L Rt) hwd]
@@ -467,7 +467,7 @@ theorem leaf_empty {d' : ℕ} {Prim : Type*} {L : GridLattice} {Rt : GridCell} {
     exact use_root H g I h1
   obtain ⟨St, t1, t2, t3⟩ := cut_set he₀ (add_nonneg (div_nonneg (by norm_num) ht.le) he₁) he T hTR (E₀ := ∅) (by
     rw [measure_empty]
-    exact zero_le _) (𝒟r ∪ 𝒟p) hlen
+    exact bot_le) (𝒟r ∪ 𝒟p) hlen
   refine ⟨St, t1, t2, ?_⟩
   obtain ⟨T', hT'⟩ : ∃ T', T' = T.filter fun I => ¬ ∃ J ∈ St, cellInterval L I ⊆ cellInterval L J := ⟨_, rfl⟩
   rw [← hT']
@@ -558,7 +558,7 @@ theorem vSid_ba {k : Fin 4} (h : ro ≠ some k) : vSid H HM ro Λ U k = (𝔪.mo
 theorem vSid_side (k : Fin 4) : PSide S (vSid H HM ro Λ U k) := by
   by_cases h : ro = some k
   · rw [vSid_ro H HM h]
-    exact LocIn.rlP_side
+    exact rlP_side
   · rw [vSid_ba H HM h]
     exact sdP_side HM (fun g s => (vOut_ok H k g s).1) k
 
@@ -566,7 +566,7 @@ theorem vSid_side (k : Fin 4) : PSide S (vSid H HM ro Λ U k) := by
 theorem vSid_whole {k : Fin 4} (h : ro = some k) (g : 𝒢) (s : ℕ) (c : ℤ) (hs : s ∈ S) (hA : Ac g s c) (y : ℝ)
     (hy : gi (cellLeft L Rt) (L.scale Rt.1) s y = c) : vSid H HM ro Λ U k g s y = vOut H ro Λ U k g s y := by
   rw [vSid_ro H HM h, vOut_ro H h]
-  exact LocIn.rlP_whole hs hA y hy
+  exact rlP_whole hs hA y hy
 
 variable (L0 : ∀ j, 𝔪.Loc H.w0 p nB S Ac j b Az) (LO : ∀ j, (lift H j).Ok HM j b) (hF : ∀ j, InpB 𝔪 Ac j b.Φ)
 
@@ -575,7 +575,7 @@ include L0 LO hF in
 theorem vSid_bud {Mt : ℕ} (hM : ∀ x ∈ Ro (cellLeft L Rt) (L.scale Rt.1), ∑ g, (S.filter fun s => Ac g s (gi (cellLeft L Rt) (L.scale Rt.1) s x)).card ≤ Mt)
     {κ : ℝ} (hκ : 1 ≤ κ) (hO : ∀ j, OfsOk 𝔪 p.K S Ac j κ) (hS : ∀ k, ro = some k → ∃ (Sep : ℕ → Fin (Λ k).d → Fin (Λ k).d → Prop) (B W τ Dr : ℝ), ∀ a,
       Sepd (cellLeft L Rt) (L.scale Rt.1) (Λ k).birthΦ (Λ k).φΦ (Λ k).αΦ ((Λ k).bm a) (Λ k).Use Sep B W τ Dr)
-    (hθ : ∀ k, ro = some k → ∑ a, ‖(Λ k).θ a‖ ≤ b.Θ) (hmk : ∀ k a j h m, (Λ k).mk a j h (m / 2) ⊆ (Λ k).mk a j (h + 1) m)
+    (hθ : ∀ k, ro = some k → ∑ a, ‖(Λ k).θ a‖ ≤ b.Θ) (hmk : ∀ k a j h m, (Λ k).mkf a j h (m / 2) ⊆ (Λ k).mkf a j (h + 1) m)
     (hU : ∀ k g s c, Ac g s c → (Λ k).Use g s c) {Qr : ℝ}
     (hQr : ∀ k, ro = some k → ∑ s ∈ S, ‖Cu (Λ k).d (cellLeft L Rt) (L.scale Rt.1) s (actC Ac s) (U k s)‖ ^ 2 ≤ Qr * L.scale Rt.1) {E : ℝ}
     (hE1 : eSide p b Dm WΦ δc κ Mt ≤ E) (hE2 : 2 * b.Θ ^ 2 * Qr ≤ E) (k : Fin 4) :
@@ -583,7 +583,7 @@ theorem vSid_bud {Mt : ℕ} (hM : ∀ x ∈ Ro (cellLeft L Rt) (L.scale Rt.1), �
   have hw := L.scale_pos Rt.1
   by_cases h : ro = some k
   · rw [vSid_ro H HM h]
-    refine (LocIn.roll_total hw (hmk k) (hS k h) (hθ k h) (hU k) (hQr k h)).trans (ENNReal.ofReal_le_ofReal ?_)
+    refine (roll_total hw (hmk k) (hS k h) (hθ k h) (hU k) (hQr k h)).trans (ENNReal.ofReal_le_ofReal ?_)
     calc 2 * b.Θ ^ 2 * (Qr * L.scale Rt.1) = 2 * b.Θ ^ 2 * Qr * L.scale Rt.1 := by ring
       _ ≤ E * L.scale Rt.1 := mul_le_mul_of_nonneg_right hE2 hw.le
   · have e : vSid H HM ro Λ U k = (𝔪.mode H.w0 p.K Ac).sdP HM (fun g s => Near.ph ((lift H k).own g s)) k := if_neg h
@@ -593,7 +593,7 @@ theorem vSid_bud {Mt : ℕ} (hM : ∀ x ∈ Ro (cellLeft L Rt) (L.scale Rt.1), �
 include L0 LO hF in
 /-- **The sizes of the outputs and of the sides** on the actual cells. -/
 theorem vSid_sup (hθ : ∀ k, ro = some k → ∑ a, ‖(Λ k).θ a‖ ≤ b.Θ) (hbm : ∀ k a G h m, (Λ k).bm a G h (m / 2) ⊆ (Λ k).bm a G (h + 1) m)
-    (hmk : ∀ k a j h m, (Λ k).mk a j h (m / 2) ⊆ (Λ k).mk a j (h + 1) m)
+    (hmk : ∀ k a j h m, (Λ k).mkf a j h (m / 2) ⊆ (Λ k).mkf a j (h + 1) m)
     (hUs : ∀ k, ro = some k → ∀ g s c, Ac g s c → ‖Cu (Λ k).d (cellLeft L Rt) (L.scale Rt.1) s {c} (U k s)‖ ^ 2 ≤ 4 * gs (L.scale Rt.1) s) {m mo : ℝ}
     (hm1 : mSup 𝔪 Dm WΦ b ≤ m) (hm2 : 4 * b.Θ ^ 2 ≤ mo) (hm3 : b.Θ ^ 2 * b.Φ ≤ mo) (hmo : mo ≤ m) (k : Fin 4) (g : 𝒢) {I : GridCell} (hI : I ∈ useC L Rt S Ac g) :
     s1 L (vOut H ro Λ U k g (dpt Rt I)) I ≤ ENNReal.ofReal mo ∧ s1 L (sdC L Rt (vSid H HM ro Λ U k) g I) I ≤ ENNReal.ofReal m := by
@@ -602,7 +602,7 @@ theorem vSid_sup (hθ : ∀ k, ro = some k → ∑ a, ‖(Λ k).θ a‖ ≤ b.Θ
   · have key : s1 L (vOut H ro Λ U k g (dpt Rt I)) I ≤ ENNReal.ofReal mo := by
       obtain ⟨s, hs, c, _, hA, rfl⟩ := mem_useC.1 hI
       rw [vOut_ro H h, dpt_cel]
-      have k1 := LocIn.roll_cell hw (hbm k) (hmk k) (hθ k h) g s c (hUs k h g s c hA)
+      have k1 := roll_cell hw (hbm k) (hmk k) (hθ k h) g s c (hUs k h g s c hA)
       have e : b.Θ ^ 2 * (4 * gs (L.scale Rt.1) s) = 4 * b.Θ ^ 2 * gs (L.scale Rt.1) s := by ring
       rw [e] at k1
       exact (s1_cu k1).trans (ENNReal.ofReal_le_ofReal hm2)
@@ -634,7 +634,7 @@ theorem msrc_leaf : ∃ C₁ C₂ Cres : ℝ, 0 < C₁ ∧ 0 < C₂ ∧ 0 < Cres
     (∀ k, ro = some k → ∃ (Sep : ℕ → Fin (Λ k).d → Fin (Λ k).d → Prop) (B W τ Dr : ℝ), ∀ a,
       Sepd (cellLeft L Rt) (L.scale Rt.1) (Λ k).birthΦ (Λ k).φΦ (Λ k).αΦ ((Λ k).bm a) (Λ k).Use Sep B W τ Dr) →
     (∀ k, ro = some k → ∑ a, ‖(Λ k).θ a‖ ≤ b.Θ) → (∀ k a G h m, (Λ k).bm a G h (m / 2) ⊆ (Λ k).bm a G (h + 1) m) →
-    (∀ k a j h m, (Λ k).mk a j h (m / 2) ⊆ (Λ k).mk a j (h + 1) m) → (∀ k g s c, Ac g s c → (Λ k).Use g s c) →
+    (∀ k a j h m, (Λ k).mkf a j h (m / 2) ⊆ (Λ k).mkf a j (h + 1) m) → (∀ k g s c, Ac g s c → (Λ k).Use g s c) →
     (∀ k, ro = some k → ∑ s ∈ S, ‖Cu (Λ k).d (cellLeft L Rt) (L.scale Rt.1) s (actC Ac s) (U k s)‖ ^ 2 ≤ Qr * L.scale Rt.1) →
     (∀ k, ro = some k → ∀ g s c, Ac g s c → ‖Cu (Λ k).d (cellLeft L Rt) (L.scale Rt.1) s {c} (U k s)‖ ^ 2 ≤ 4 * gs (L.scale Rt.1) s) →
     -- the numerical conditions
@@ -828,7 +828,7 @@ variable {l w : ℝ} {𝒢 : Type*} [Fintype 𝒢] {𝔏 : LocIn l w 𝒢} {S : 
 /-- **Lemma 7.3 for the freeze differences.** -/
 theorem fz_loc (hw : 0 < w) {D Θ Φ : ℝ} {m K : ℕ} (hK : 1 ≤ K) (hD : 2 ≤ D)
     (hS : ∃ (Sep : ℕ → Fin 𝔏.d → Fin 𝔏.d → Prop) (B W τ Dm : ℝ), ∀ a, Sepd l w 𝔏.birthΦ 𝔏.φΦ 𝔏.αΦ (𝔏.bm a) 𝔏.Use Sep B W τ Dm)
-    (hmk : ∀ a i, Fam l w D (𝔏.mk a i) 𝔏.birthΦ 𝔏.φΦ 𝔏.αΦ) (hu : ∀ a, (𝔏.u a).length ≤ m) (hθ : ∑ a, ‖𝔏.θ a‖ ≤ Θ) (hF : ‖𝔏.F‖ ^ 2 ≤ Φ * w)
+    (hmk : ∀ a i, Fam l w D (𝔏.mkf a i) 𝔏.birthΦ 𝔏.φΦ 𝔏.αΦ) (hu : ∀ a, (𝔏.u a).length ≤ m) (hθ : ∑ a, ‖𝔏.θ a‖ ≤ Θ) (hF : ‖𝔏.F‖ ^ 2 ≤ Φ * w)
     (S1 : ∀ s ∈ S, 4 * K ≤ s) (hU : ∀ g s c, Ac g s c → 𝔏.Use g s c) :
     ∑ g, ∑ s ∈ S, ‖Cu 𝔏.d l w s {c | Ac g s c} (𝔏.rlO (fun _ => 𝔏.F) g s - 𝔏.rlO (fun _ => 𝔏.F) g ((stdS K).ub (stdB K s)))‖ ^ 2 ≤
       ((5 * K : ℕ) : ℝ) * (Θ ^ 2 * (2 * vwD D (m + 1) ^ 2 * Φ)) * w := by
@@ -850,11 +850,10 @@ theorem fz_loc (hw : 0 < w) {D Θ Φ : ℝ} {m K : ℕ} (hK : 1 ≤ K) (hD : 2 �
   rw [← Finset.sum_coe_sort S fun s => ‖Cu 𝔏.d l w s {c | Ac g s c} (𝔏.rlO (fun _ => 𝔏.F) g s - 𝔏.rlO (fun _ => 𝔏.F) g ((stdS K).ub (stdB K s)))‖ ^ 2]
   exact sum_le_sum fun k _ => pow_le_pow_left₀ (norm_nonneg _) (cu_mono k.1 (fun x _ hx => hU g k.1 _ hx) _) 2
 
-omit [Fintype 𝒢] in
 /-- **The frozen output vanishes** on a cell where no matched mask of its ancestor is present. -/
 theorem fz_zero (hw : 0 < w) (U : ℕ → LV 𝔏.d l w) (g : 𝒢) {n s : ℕ} {c : ℤ} (hn : n ≤ s)
     (h : pads 𝔏.bm g n (gi l w n (lpt l w s c)) = ∅) : RR (cS_meas l w s c) (𝔏.rlO U g n) = 0 := by
-  obtain ⟨β, _, h2⟩ := zfr_cell hw 𝔏.hΦ 𝔏.θ 𝔏.bm 𝔏.mk 𝔏.u (U n) g (n := n) (h := s) (c₀ := gi l w n (lpt l w s c)) (c := c) fun x _ hx =>
+  obtain ⟨β, _, h2⟩ := zfr_cell hw 𝔏.hΦ 𝔏.θ 𝔏.bm 𝔏.mkf 𝔏.u (U n) g (n := n) (h := s) (c₀ := gi l w n (lpt l w s c)) (c := c) fun x _ hx =>
     gi_coarse hw hn (hx.trans (gi_lpt hw s c).symm)
   refine h2.trans ?_
   rw [h]
@@ -863,7 +862,7 @@ theorem fz_zero (hw : 0 < w) (U : ℕ → LV 𝔏.d l w) (g : 𝒢) {n s : ℕ} 
 /-- **The whole outputs at invisible uses.** -/
 theorem inv_bud (hw : 0 < w) {D Θ Φ : ℝ} {m K : ℕ} (hK : 1 ≤ K) (hD : 2 ≤ D)
     (hS : ∃ (Sep : ℕ → Fin 𝔏.d → Fin 𝔏.d → Prop) (B W τ Dm : ℝ), ∀ a, Sepd l w 𝔏.birthΦ 𝔏.φΦ 𝔏.αΦ (𝔏.bm a) 𝔏.Use Sep B W τ Dm)
-    (hmk : ∀ a i, Fam l w D (𝔏.mk a i) 𝔏.birthΦ 𝔏.φΦ 𝔏.αΦ) (hu : ∀ a, (𝔏.u a).length ≤ m) (hθ : ∑ a, ‖𝔏.θ a‖ ≤ Θ) (hF : ‖𝔏.F‖ ^ 2 ≤ Φ * w)
+    (hmk : ∀ a i, Fam l w D (𝔏.mkf a i) 𝔏.birthΦ 𝔏.φΦ 𝔏.αΦ) (hu : ∀ a, (𝔏.u a).length ≤ m) (hθ : ∑ a, ‖𝔏.θ a‖ ≤ Θ) (hF : ‖𝔏.F‖ ^ 2 ≤ Φ * w)
     (S1 : ∀ s ∈ S, 4 * K ≤ s) (hU : ∀ g s c, Ac g s c → 𝔏.Use g s c)
     (hinv : ∀ g s c, Ac g s c → pads 𝔏.bm g ((stdS K).ub (stdB K s)) (gi l w ((stdS K).ub (stdB K s)) (lpt l w s c)) = ∅) :
     ∑ g, ∑ s ∈ S, ∫⁻ y, ‖𝔏.rlP (fun _ => 𝔏.F) S Ac g s y‖ₑ ^ 2 ≤
@@ -896,7 +895,7 @@ theorem inv_bud (hw : 0 < w) {D Θ Φ : ℝ} {m K : ℕ} (hK : 1 ≤ K) (hD : 2 
       rw [e, a1 h.2, a3, a2 _ h.2 rfl, sub_zero]
     · have e : 𝔏.rlP (fun _ => 𝔏.F) S Ac g s y = 0 := if_neg h
       rw [e, enorm_zero, zero_pow two_ne_zero]
-      exact zero_le _
+      exact bot_le
   refine (sum_le_sum fun g _ => sum_le_sum fun s hs => h1 g s hs).trans ?_
   have e : ∑ g, ∑ s ∈ S, ENNReal.ofReal (‖Cu 𝔏.d l w s {c | Ac g s c} (𝔏.rlO (fun _ => 𝔏.F) g s - 𝔏.rlO (fun _ => 𝔏.F) g ((stdS K).ub (stdB K s)))‖ ^ 2) =
       ENNReal.ofReal (∑ g, ∑ s ∈ S, ‖Cu 𝔏.d l w s {c | Ac g s c} (𝔏.rlO (fun _ => 𝔏.F) g s - 𝔏.rlO (fun _ => 𝔏.F) g ((stdS K).ub (stdB K s)))‖ ^ 2) := by
@@ -958,7 +957,7 @@ theorem spl_stop {U 𝒟 : Finset GridCell} {q e : ℝ} {Z : GridCell → ℂ} {
       ∑ I ∈ offS L T St, ENNReal.ofReal (L.scale I.1) * min η ‖Z I‖ₑ ≤ Ab + η ^ (1 - q) * Pw := by
   obtain ⟨St, t1, t2, t3⟩ := cut_set (Q := Q) (e := 0) le_rfl he0 (by linarith) T (fun I hI => hU I (hT hI)) (E₀ := ∅) (by
     rw [measure_empty]
-    exact zero_le _) 𝒟 hD
+    exact bot_le) 𝒟 hD
   rw [zero_add] at t2
   refine ⟨St, t1, t2, ?_⟩
   have hs : offS L T St ⊆ U := (filter_subset _ _).trans hT
@@ -982,7 +981,7 @@ theorem stop_all {𝒢 : Type*} [Fintype 𝒢] {U : 𝒢 → Finset GridCell} {z
     have h3 : gsm U z I = 0 := by
       refine sum_eq_zero fun g _ => if_neg fun hg => hn ?_
       exact mem_filter.2 ⟨mem_inter.2 ⟨h1, mem_biUnion.2 ⟨g, mem_univ g, hg⟩⟩, h2⟩
-    rw [h3, enorm_zero, min_eq_right (zero_le _), mul_zero]
+    rw [h3, enorm_zero, min_eq_right zero_le, mul_zero]
 
 /-- **The cells of depth less than `n` below the root**, estimated trivially. -/
 theorem shallow {T : Finset GridCell} (hT : ∀ I ∈ T, cellInterval L I ⊆ cellInterval L Q) {n : ℕ} (hn : ∀ I ∈ T, I.1 < Q.1 + n) (Z : GridCell → ℂ) (η : ℝ≥0∞) :

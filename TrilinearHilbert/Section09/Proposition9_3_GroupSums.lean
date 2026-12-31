@@ -464,7 +464,7 @@ theorem bins_sum (𝓔 : Finset (Fin 4 → ℤ)) (F : (Fin 4 → ℤ) → ℝ) {
     (h₁ : 0 ≤ r₁) (h₂ : 0 ≤ r₂) (h₃ : 0 ≤ r₃) (h₁' : r₁ < 1) (h₂' : r₂ < 1) (h₃' : r₃ < 1) (hZ : 0 ≤ Z)
     (hF : ∀ e ∈ 𝓔, ∀ τ, Ord e τ → F e ≤ Z * (H (e (τ 0)) * (r₁ ^ (e (τ 0) - e (τ 1)).toNat *
       r₂ ^ (e (τ 1) - e (τ 2)).toNat * r₃ ^ (e (τ 2) - e (τ 3)).toNat)))
-    (hS : ∀ i, ∑ x ∈ 𝓔.image (fun e => e i), H x ≤ S₀) :
+    (hS : ∀ i, ∑ x ∈ 𝓔.image (fun e : Fin 4 → ℤ => (e i : ℤ)), H (x : ℤ) ≤ S₀) :
     ∑ e ∈ 𝓔, F e ≤ 24 * (Z * (S₀ * ((1 / (1 - r₁)) * (1 / (1 - r₂)) * (1 / (1 - r₃))))) := by
   classical
   obtain ⟨Gc, hGc⟩ : ∃ Gc, Gc = (1 / (1 - r₁)) * (1 / (1 - r₂)) * (1 / (1 - r₃)) := ⟨_, rfl⟩

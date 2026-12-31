@@ -146,6 +146,7 @@ theorem exists_fit (x : E) (l : List E) : ∃ c, IsFit x l c := by
     unfold syn
     rw [Finset.sum_range]
     refine sum_congr rfl fun u _ => ?_
+    beta_reduce
     rw [dif_pos u.isLt]
   have h := hc ⟨v, hv⟩
   show inner ℂ (l.getD v 0) (x - syn l _) = if h : v < l.length then c ⟨v, h⟩ else 0
@@ -219,7 +220,7 @@ theorem fit_energy {x : E} {l : List E} {c : ℕ → ℂ} (hc : IsFit x l c) :
   have h1 : syn l (fun v => (0 : ℂ) - c v) = -syn l c := by
     rw [syn_sub l (fun _ => 0) c, syn_zero, zero_sub]
   have h2 : coef l (fun v => (0 : ℂ) - c v) = coef l c :=
-    sum_congr rfl fun v _ => by rw [zero_sub, norm_neg]
+    sum_congr rfl fun v _ => by beta_reduce; rw [zero_sub, norm_neg]
   rw [h1, h2, norm_neg] at h
   exact h
 
@@ -933,8 +934,7 @@ theorem vec_getD (a r : ℝ) (l : List (ℝ → ℂ)) {v : ℕ} (hv : v < l.leng
     (vec a r l).getD v 0 = cls (nrm a r (l.getD v 0)) := by
   have hv' : v < (vec a r l).length := by rwa [vec_length]
   rw [List.getD_eq_getElem _ _ hv', List.getD_eq_getElem _ _ hv]
-  unfold vec
-  rw [List.getElem_map]
+  exact List.getElem_map (fun φ => cls (nrm a r φ))
 
 /-- The vector `∑ c_v φ_v` is the class of the physical part. -/
 theorem syn_vec {l : List (ℝ → ℂ)} {B : ℝ} (hl : ∀ φ ∈ l, φ ∈ ColB B) (c : ℕ → ℂ) (a r : ℝ) :

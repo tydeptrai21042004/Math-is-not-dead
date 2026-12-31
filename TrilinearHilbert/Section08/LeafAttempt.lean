@@ -95,6 +95,7 @@ theorem leafE_of {Gr : Grow (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat (cB 5 
     rw [zero_add]
     exact hB
 
+set_option maxHeartbeats 2000000 in
 /-- **An attempt without main columns** has no uses. -/
 theorem leafE_none {Gr : Grow (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat (cB 5 (Hs m₀ K))} {N Kb : ℕ} {Sd : Finset ℕ} (hN : ∀ s ∈ Sd, s ≤ N)
     (hg : ¬ Nonempty (Fin (Sec7.gd (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat N))) (hP : 0 < P) {ηm B : ℝ≥0∞} {a : ℝ} (ha : 0 ≤ a) (lf : Leaf) :
@@ -103,13 +104,14 @@ theorem leafE_none {Gr : Grow (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat (cB 
   refine ⟨𝒜, i𝒜, θ, pk, h1, fun i Pr w' hw' x => h3 i Pr w' hw' x, fun o T => ⟨∅, fun J hJ => absurd hJ (notMem_empty J), ?_, ?_⟩⟩
   · rw [sum_empty]
     exact mul_nonneg ha (L.scale_pos Q.1).le
-  · refine le_trans (le_of_eq (sum_eq_zero fun I _ => ?_)) (zero_le B)
+  · refine le_trans (le_of_eq (sum_eq_zero fun I _ => ?_)) bot_le
     have h0 : leafZ Gr N Kb Sd lf θ pk o I = 0 := by
       refine sum_eq_zero fun g _ => if_neg fun hI => hg ?_
       obtain ⟨s, hsS, c, _, hA, _⟩ := mem_useC.1 hI
       exact gd_ex (cat := cat) (hN s hsS) hA.2.1
-    rw [h0, enorm_zero, min_eq_right (zero_le _), mul_zero]
+    rw [h0, enorm_zero, min_eq_right zero_le, mul_zero]
 
+set_option maxHeartbeats 2000000 in
 /-- **The active form of an attempt**, from the estimates of its leaves.  `St₀` are the stopped cells of `attempt_loc`. -/
 theorem att_sum (hc0 : 0 < c0) (hC0 : 1 ≤ C0) (hQ : cellInterval L Q ⊆ cellInterval L V) (hSS : S ⊆ S₀) (hSQ : ∀ I ∈ S, cellInterval L I ⊆ cellInterval L Q)
     (Gr : Grow (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟) cat (cB 5 (Hs m₀ K))) (hbad : ∀ u ∈ ret (wT L S Q) 𝒟, ¬ (atT P Hed Kd hs Q hd).Bad X₁ X₂ u)
@@ -154,11 +156,17 @@ theorem att_sum (hc0 : 0 < c0) (hC0 : 1 ≤ C0) (hQ : cellInterval L Q ⊆ cellI
     rw [e1, ← Fin.sum_univ_fun_getElem, Fintype.sum_prod_type]
     refine sum_congr rfl fun i _ => ?_
     have e2 := part_eq (hs := hs) (hd := hd) (p := p) (X₁ := X₁) (X₂ := X₂) (𝒟 := 𝒟) hc0 hC0 hQ hSS hSQ Gr hbad g1 g3 (hN _ g2) Lf[i.1] (h1 i) (h3 i)
-    have hz : ∀ Γ, fourLinearLocalForm (L.scale I.1) (w I) (fun s => ph (vA Gr N (nb d1 m₀ K) Lf[i.1] (θ i) (pk i) s Γ (dw Q I))) =
-        (fun g I => fourLinearLocalForm (L.scale I.1) (w I) fun k => ph (vA Gr N (nb d1 m₀ K) Lf[i.1] (θ i) (pk i) k g (dpt Q I))) Γ I := fun _ => rfl
+    have hdp : dpt Q I = dw Q I := rfl
+    have hz : ∀ Γ : Sec7.Gz (atT P Hed Kd hs Q hd) (Hs m₀ K) N (nb d1 m₀ K) Lf[i.1].col, fourLinearLocalForm (L.scale I.1) (w I) (fun s => ph (vA Gr N (nb d1 m₀ K) Lf[i.1] (θ i) (pk i) s Γ (dw Q I))) =
+        (fun (g : Sec7.Gz (atT P Hed Kd hs Q hd) (Hs m₀ K) N (nb d1 m₀ K) Lf[i.1].col) (I : GridCell) => fourLinearLocalForm (L.scale I.1) (w I) fun k => ph (vA Gr N (nb d1 m₀ K) Lf[i.1] (θ i) (pk i) k g (dpt Q I))) Γ I := fun _ => by
+      beta_reduce
+      rw [hdp]
     rw [Fintype.sum_bool]
     refine e2.trans ((sum_congr rfl fun Γ _ => hz Γ).trans ?_)
-    exact part_split (hs := hs) (hd := hd) (p := p) (X₁ := X₁) (X₂ := X₂) (𝒟 := 𝒟) (cat := cat) (hSQ I g1) g2 _
+    exact part_split (hs := hs) (hd := hd) (p := p) (X₁ := X₁) (X₂ := X₂) (𝒟 := 𝒟) (cat := cat) (P := P) (Hed := Hed) (Kd := Kd) (S := S)
+      (N := N) (b' := nb d1 m₀ K) (Kb := Kb) (lf := Lf[i.1]) (hSQ I g1) g2
+      (fun (g : Sec7.Gz (atT P Hed Kd hs Q hd) (Hs m₀ K) N (nb d1 m₀ K) Lf[i.1].col) (I : GridCell) =>
+        fourLinearLocalForm (L.scale I.1) (w I) fun k => ph (vA Gr N (nb d1 m₀ K) Lf[i.1] (θ i) (pk i) k g (dpt Q I)))
   -- the error of Proposition 6.8
   have her : ∑ I ∈ offS L T St₀, ENNReal.ofReal (L.scale I.1) * ‖actF L V w σ f G M M' L₂ L₃ K p I -
       (atD P Hed Kd S hs Q hd p X₁ X₂ 𝒟).total (σ 0) n (wo L Q I) (cat (wo L Q I))‖ₑ ≤ ENNReal.ofReal (ex * L.scale Q.1) := by
@@ -403,7 +411,7 @@ theorem att_leafE (Dk : ℝ) (K₀ Kn : ℕ) : ∃ (C₁ C₂ Cres : ℝ) (Kh : 
   have h19 : 0 ≤ 20 / o.t := by positivity
   have hε0 := ho.ε0
   -- the visible uses
-  have hv := hvis hs hd p X₁ X₂ 𝒟 hQ hGQ hSS hSQ Gr hbad hHm hDn hOk hBud hτ₂ hnn hMcl v₀ hlf h1 h2 h3 (H := H) (gau := gau) (ex := ex) S1 S2 S3 hL hQn hNc b3' b4' b5
+  have hv := hvis hs hd p X₁ X₂ 𝒟 hQ hGQ hSS hSQ Gr hbad hHm hDn hOk hBud hτ₂ hnn hMcl v₀ hlf h1 h2 (fun i Pr w' hw' x => h3 i Pr w' hw' x) (A₃ := o.A₃) (H := H) (gau := gau) (ex := ex) S1 S2 S3 hL hQn hNc b3' b4' b5
     hsep' hMt hκ hO bΦ bΘ bρ ho.res ho.bβ ho.nt ho.τ0 ho.ε0 ho.thr ho.sup ho.m16 ho.mo1 ho.moE ho.mA ho.aA ho.top ho.sq ho.Cp1 ho.dd ho.θ0 ho.θ1 hη ho.kt ho.bβ0 ho.e0 ho.t0 e0
     (lt_of_le_of_lt ho.len ho.a1) h72 hc0 hC0 hpe hpe1 hK hP ho.cfg ho.E0 ho.Mn1 ho.tp1 ho.En ho.Ee ho.mu
     (ℓ := (o.nl : ℝ≥0∞) * (ENNReal.ofReal (L.scale Q.1) / o.tp)) (Ab := o.Ab * ENNReal.ofReal (L.scale Q.1)) (Pw := o.Pw * ENNReal.ofReal (L.scale Q.1))
@@ -696,7 +704,8 @@ open Finset
 open Modes
 open Side (cwD vwD cwD_nonneg vwD_nonneg)
 open Quasi (qp qp_mono one_le_qp qp_pos)
-open Near (nb19 Knb Ucap lgc jw)
+open Near (nb19 Knb Ucap lgc)
+open Side (jw)
 open scoped Classical ENNReal NNReal
 
 noncomputable section
@@ -861,7 +870,7 @@ theorem eBa_le {p : Inp} {b : LBud} {Dm Mt K : ℕ} {WΦ δc κ : ℝ} (hΦ : 0 
     unfold eFz gFz
     rw [Nat.cast_mul, Nat.cast_ofNat]
     ring
-  have e2 : eSide p b Dm WΦ δc κ Mt = 3 * (eFz p b + MSrc.eOf Dm WΦ δc κ b Mt + p.K * eSd p b) := rfl
+  have e2 : MSrc.eSide p b Dm WΦ δc κ Mt = 3 * (eFz p b + MSrc.eOf Dm WΦ δc κ b Mt + p.K * eSd p b) := rfl
   have k1 : (p.K : ℝ) * eSd p b ≤ p.K * gSd p b := mul_le_mul_of_nonneg_left h2 k0
   have k2 : (p.K : ℝ) * MSrc.eOf Dm WΦ δc κ b Mt ≤ p.K * 1 := mul_le_mul_of_nonneg_left h1 k0
   have k3 : 0 ≤ (p.K : ℝ) * gFz b := mul_nonneg k0 g2

@@ -666,7 +666,7 @@ theorem ch_int (m : ℤ) : ∫ x, ch m x = if m = 0 then 1 else 0 := by
 
 theorem sum_int {ι : Type*} (S : Finset ι) (A : ι → ℂ) (k : ι → ℤ) :
     ∫ x, ∑ i ∈ S, A i * ch (k i) x = ∑ i ∈ S, if k i = 0 then A i else 0 := by
-  rw [integral_finsetSum S fun i _ => cint (continuous_const.mul (ch_cont (k i)))]
+  rw [integral_finsetSum (f := fun i x => A i * ch (k i) x) S fun i _ => cint (continuous_const.mul (ch_cont (k i)))]
   refine sum_congr rfl fun i _ => ?_
   rw [integral_const_mul, ch_int, mul_ite, mul_one, mul_zero]
 
@@ -1594,9 +1594,9 @@ theorem brs_cell (hδ : 0 < δ) (n : ℤ × ℤ) (C : ℂ) :
     fun p => by
       by_cases h : ofs δ n p ∈ pol c
       · rw [if_pos h]
-        exact (Set.indicator_of_mem h _).symm
+        exact (Set.indicator_of_mem (s := pol c) h (fun _ => C)).symm
       · rw [if_neg h]
-        exact (Set.indicator_of_notMem h _).symm
+        exact (Set.indicator_of_notMem (s := pol c) h (fun _ => C)).symm
   have h2 : ∫ q : ℝ × ℝ, (pol c).indicator (fun _ => C) q = ((ar c : ℝ) : ℂ) * C := by
     rw [integral_indicator (pol_open c).measurableSet, setIntegral_const, Complex.real_smul]
     rfl
@@ -1707,8 +1707,8 @@ def Meets (c δ : ℝ) (J : Set ℝ) (n : ℤ) : Prop := ∃ y ∈ J, |y / δ - 
 /-- **The mass of the bursts on `J`**, for any function `φ` of the values with `φ 0 = 0`. -/
 theorem brs_mass (hδ : 0 < δ) {J : Set ℝ} (hJ : MeasurableSet J) (Γ : ℤ → ℂ) {φ : ℂ → ℝ≥0∞} (h0 : φ 0 = 0) :
     ∫⁻ y in J, φ (brs c δ Γ y) ≤ ENNReal.ofReal (2 * c * δ) * ∑' n : ℤ, if Meets c δ J n then φ (Γ n) else 0 := by
-  obtain ⟨X, hX⟩ : ∃ X : ℤ → ℝ≥0∞, X = fun n => if Meets c δ J n then φ (Γ n) else 0 := ⟨_, rfl⟩
-  obtain ⟨W, hW⟩ : ∃ W : ℤ → Set ℝ, W = fun n => Set.Ioo (δ * (n - c)) (δ * (n + c)) := ⟨_, rfl⟩
+  obtain ⟨X, hX⟩ : ∃ X : ℤ → ℝ≥0∞, X = fun (n : ℤ) => if Meets c δ J n then φ (Γ n) else 0 := ⟨_, rfl⟩
+  obtain ⟨W, hW⟩ : ∃ W : ℤ → Set ℝ, W = fun (n : ℤ) => Set.Ioo (δ * (n - c)) (δ * (n + c)) := ⟨_, rfl⟩
   have mW : ∀ n, MeasurableSet (W n) := by
     intro n
     rw [hW]
@@ -3027,7 +3027,7 @@ theorem cs_two {X X' : Ω → ℝ≥0∞} (hX : Measurable X) (hX' : Measurable 
 
 /-- **Minkowski's inequality for `p = 2`.** -/
 theorem mink_two {u : Ω → Y → ℝ≥0∞} (hu : Measurable (Function.uncurry u)) :
-    ∫⁻ σ, (∫⁻ y, u σ y ∂ν) ^ 2 ∂P ≤ (∫⁻ y, (∫⁻ σ, u σ y ^ 2 ∂P) ^ (1 / 2 : ℝ) ∂ν) ^ 2 := by
+    ∫⁻ σ, ((∫⁻ y, u σ y ∂ν) ^ 2) ∂P ≤ (∫⁻ y, (∫⁻ σ, u σ y ^ 2 ∂P) ^ (1 / 2 : ℝ) ∂ν) ^ 2 := by
   obtain ⟨R, hR⟩ : ∃ R : Y → ℝ≥0∞, R = fun y => (∫⁻ σ, u σ y ^ 2 ∂P) ^ (1 / 2 : ℝ) := ⟨_, rfl⟩
   have mx : ∀ y, Measurable fun σ => u σ y := fun y => hu.comp measurable_prodMk_right
   have my : ∀ σ, Measurable (u σ) := fun σ => hu.comp measurable_prodMk_left
@@ -3054,7 +3054,7 @@ theorem mink_two {u : Ω → Y → ℝ≥0∞} (hu : Measurable (Function.uncurr
           rw [hR]
           exact cs_two (mx y) (mx y')
       _ = R y * ∫⁻ y', R y' ∂ν := lintegral_const_mul _ mR
-  calc ∫⁻ σ, (∫⁻ y, u σ y ∂ν) ^ 2 ∂P = ∫⁻ σ, ∫⁻ y, u σ y * ∫⁻ y', u σ y' ∂ν ∂ν ∂P := lintegral_congr e1
+  calc ∫⁻ σ, ((∫⁻ y, u σ y ∂ν) ^ 2) ∂P = ∫⁻ σ, ∫⁻ y, u σ y * ∫⁻ y', u σ y' ∂ν ∂ν ∂P := lintegral_congr e1
     _ = ∫⁻ y, ∫⁻ σ, u σ y * ∫⁻ y', u σ y' ∂ν ∂P ∂ν := lintegral_lintegral_swap m1.aemeasurable
     _ ≤ ∫⁻ y, R y * ∫⁻ y', R y' ∂ν ∂ν := lintegral_mono h1
     _ = (∫⁻ y, R y ∂ν) ^ 2 := by rw [lintegral_mul_const _ mR, sq]
@@ -3062,7 +3062,7 @@ theorem mink_two {u : Ω → Y → ℝ≥0∞} (hu : Measurable (Function.uncurr
 
 /-- **Minkowski's inequality for `p = 4`**, from the case `p = 2` on the product space. -/
 theorem mink_four {u : Ω → Y → ℝ≥0∞} (hu : Measurable (Function.uncurry u)) :
-    ∫⁻ σ, (∫⁻ y, u σ y ∂ν) ^ 4 ∂P ≤ (∫⁻ y, (∫⁻ σ, u σ y ^ 4 ∂P) ^ (1 / 4 : ℝ) ∂ν) ^ 4 := by
+    ∫⁻ σ, ((∫⁻ y, u σ y ∂ν) ^ 4) ∂P ≤ (∫⁻ y, (∫⁻ σ, u σ y ^ 4 ∂P) ^ (1 / 4 : ℝ) ∂ν) ^ 4 := by
   have my : ∀ σ, Measurable (u σ) := fun σ => hu.comp measurable_prodMk_left
   have mx : ∀ y, Measurable fun σ => u σ y := fun y => hu.comp measurable_prodMk_right
   have m1 : Measurable (Function.uncurry fun (σ : Ω) (q : Y × Y) => u σ q.1 * u σ q.2) :=
@@ -3085,7 +3085,7 @@ theorem mink_four {u : Ω → Y → ℝ≥0∞} (hu : Measurable (Function.uncur
     rw [ENNReal.mul_rpow_of_nonneg _ _ (by norm_num), ← ENNReal.rpow_mul, ← ENNReal.rpow_mul] at h3
     have e3 : (1 / 2 : ℝ) * (1 / 2) = 1 / 4 := by norm_num
     rwa [e3] at h3
-  calc ∫⁻ σ, (∫⁻ y, u σ y ∂ν) ^ 4 ∂P = ∫⁻ σ, (∫⁻ q : Y × Y, u σ q.1 * u σ q.2 ∂(ν.prod ν)) ^ 2 ∂P := lintegral_congr e1
+  calc ∫⁻ σ, ((∫⁻ y, u σ y ∂ν) ^ 4) ∂P = ∫⁻ σ, ((∫⁻ q : Y × Y, u σ q.1 * u σ q.2 ∂(ν.prod ν)) ^ 2) ∂P := lintegral_congr e1
     _ ≤ (∫⁻ q : Y × Y, (∫⁻ σ, (u σ q.1 * u σ q.2) ^ 2 ∂P) ^ (1 / 2 : ℝ) ∂(ν.prod ν)) ^ 2 := mink_two m1
     _ ≤ (∫⁻ q : Y × Y, (∫⁻ σ, u σ q.1 ^ 4 ∂P) ^ (1 / 4 : ℝ) * (∫⁻ σ, u σ q.2 ^ 4 ∂P) ^ (1 / 4 : ℝ) ∂(ν.prod ν)) ^ 2 :=
         pow_le_pow_left' (lintegral_mono h1) 2
@@ -3097,7 +3097,7 @@ theorem mink_four {u : Ω → Y → ℝ≥0∞} (hu : Measurable (Function.uncur
 /-- **The second moment of a mass.** -/
 theorem mass_two {u : Ω → Y → ℝ≥0∞} (hu : Measurable (Function.uncurry u)) {U : Y → ℝ≥0∞} (hU : Measurable U) {C : ℝ≥0∞}
     (h : ∀ y, ∫⁻ σ, u σ y ^ 2 ∂P ≤ (C * U y) ^ 2) :
-    ∫⁻ σ, (∫⁻ y, u σ y ∂ν) ^ 2 ∂P ≤ (C * ∫⁻ y, U y ∂ν) ^ 2 := by
+    ∫⁻ σ, ((∫⁻ y, u σ y ∂ν) ^ 2) ∂P ≤ (C * ∫⁻ y, U y ∂ν) ^ 2 := by
   refine (mink_two hu).trans (pow_le_pow_left' ?_ 2)
   rw [← lintegral_const_mul _ hU]
   refine lintegral_mono fun y => ?_
@@ -3106,7 +3106,7 @@ theorem mass_two {u : Ω → Y → ℝ≥0∞} (hu : Measurable (Function.uncurr
 /-- **The fourth moment of a mass.** -/
 theorem mass_four {u : Ω → Y → ℝ≥0∞} (hu : Measurable (Function.uncurry u)) {U : Y → ℝ≥0∞} (hU : Measurable U) {C : ℝ≥0∞}
     (h : ∀ y, ∫⁻ σ, u σ y ^ 4 ∂P ≤ (C * U y) ^ 4) :
-    ∫⁻ σ, (∫⁻ y, u σ y ∂ν) ^ 4 ∂P ≤ (C * ∫⁻ y, U y ∂ν) ^ 4 := by
+    ∫⁻ σ, ((∫⁻ y, u σ y ∂ν) ^ 4) ∂P ≤ (C * ∫⁻ y, U y ∂ν) ^ 4 := by
   refine (mink_four hu).trans (pow_le_pow_left' ?_ 4)
   rw [← lintegral_const_mul _ hU]
   refine lintegral_mono fun y => ?_
@@ -3133,7 +3133,7 @@ theorem holder_four {X : Fin 4 → Ω → ℝ≥0∞} (hX : ∀ j, Measurable (X
 /-- **The product of four random masses**: `E ∏ (∫ u_j)^{1/2} ≤ C² ∏ (∫ U_j)^{1/2}`. -/
 theorem mass_prod {u : Fin 4 → Ω → Y → ℝ≥0∞} (hu : ∀ j, Measurable (Function.uncurry (u j))) {U : Fin 4 → Y → ℝ≥0∞}
     (hU : ∀ j, Measurable (U j)) {C : ℝ≥0∞} (h : ∀ j y, ∫⁻ σ, u j σ y ^ 2 ∂P ≤ (C * U j y) ^ 2) :
-    ∫⁻ σ, ∏ j, (∫⁻ y, u j σ y ∂ν) ^ (1 / 2 : ℝ) ∂P ≤ C ^ 2 * ∏ j, (∫⁻ y, U j y ∂ν) ^ (1 / 2 : ℝ) := by
+    ∫⁻ σ, (∏ j, (∫⁻ y, u j σ y ∂ν) ^ (1 / 2 : ℝ)) ∂P ≤ C ^ 2 * ∏ j, (∫⁻ y, U j y ∂ν) ^ (1 / 2 : ℝ) := by
   have hm : ∀ j, Measurable fun σ => ∫⁻ y, u j σ y ∂ν := fun j => (hu j).lintegral_prod_right'
   have half : (0 : ℝ) ≤ 1 / 2 := by norm_num
   have e4 : ∀ x : ℝ≥0∞, (x ^ 2) ^ (1 / 4 : ℝ) = x ^ (1 / 2 : ℝ) := by
@@ -3144,7 +3144,7 @@ theorem mass_prod {u : Fin 4 → Ω → Y → ℝ≥0∞} (hu : ∀ j, Measurabl
     rw [← ENNReal.rpow_natCast, ← ENNReal.rpow_mul, ← ENNReal.rpow_natCast]
     norm_num
   refine (holder_four hm).trans ?_
-  calc ∏ j, (∫⁻ σ, (∫⁻ y, u j σ y ∂ν) ^ 2 ∂P) ^ (1 / 4 : ℝ) ≤ ∏ j, C ^ (1 / 2 : ℝ) * (∫⁻ y, U j y ∂ν) ^ (1 / 2 : ℝ) := by
+  calc ∏ j, (∫⁻ σ, ((∫⁻ y, u j σ y ∂ν) ^ 2) ∂P) ^ (1 / 4 : ℝ) ≤ ∏ j, C ^ (1 / 2 : ℝ) * (∫⁻ y, U j y ∂ν) ^ (1 / 2 : ℝ) := by
         refine Finset.prod_le_prod fun j _ => ?_
         refine (ENNReal.rpow_le_rpow (mass_two (hu j) (hU j) (h j)) (by norm_num)).trans (le_of_eq ?_)
         rw [e4, ENNReal.mul_rpow_of_nonneg _ _ half]
@@ -3304,7 +3304,7 @@ theorem approx_one {G : Cir → ℂ} (hG : Measurable G) (hf : ∫⁻ ω, ‖G �
   have hm := mem_two hG hf
   obtain ⟨t, h, h1, h2⟩ := tp_bessel hm hε
   refine ⟨t, h, ?_, ?_⟩
-  · rw [eLp_sq (hG.sub (tp_cont t h).measurable)]
+  · refine (le_of_eq (eLp_sq (hG.sub (tp_cont t h).measurable))).trans ?_
     exact pow_le_pow_left' h1.le 2
   · have hi : Integrable fun ω => ‖G ω‖ ^ 2 := (memLp_two_iff_integrable_sq_norm hG.aestronglyMeasurable).1 hm
     have e : ∫⁻ ω, ‖G ω‖ₑ ^ 2 = ENNReal.ofReal (∫ ω, ‖G ω‖ ^ 2) := by
@@ -3320,7 +3320,7 @@ theorem approx_ex {F : Fin 4 → ℤ → Cir → ℂ} (hF : ∀ j k, Measurable 
     ∃ (s : Fin 4 → ℤ → Finset ℤ) (f : Fin 4 → ℤ → ℤ → ℂ), (∀ j, ∀ k ∉ B, s j k = ∅) ∧
       (∀ j k, ms s f j k ≤ ∫⁻ ω, ‖F j k ω‖ₑ ^ 2) ∧
       ∀ (c δ : ℝ) (J : Set ℝ), aer c δ J F (fun j k => tp (s j k) (f j k)) ≤ η := by
-  obtain ⟨L, hL⟩ : ∃ L : ℝ≥0∞, L = 1 + ∑ j, (∑ k ∈ B, ∫⁻ ω, ‖F j k ω‖ₑ ^ 2 + ∑ k ∈ B, ∫⁻ ω, ‖F j k ω‖ₑ ^ 2) := ⟨_, rfl⟩
+  obtain ⟨L, hL⟩ : ∃ L : ℝ≥0∞, L = 1 + ∑ j, ((∑ k ∈ B, ∫⁻ ω, ‖F j k ω‖ₑ ^ 2) + ∑ k ∈ B, ∫⁻ ω, ‖F j k ω‖ₑ ^ 2) := ⟨_, rfl⟩
   have hLt : L ≠ ⊤ := by
     rw [hL]
     refine ENNReal.add_ne_top.2 ⟨ENNReal.one_ne_top, ?_⟩
@@ -3404,7 +3404,7 @@ theorem approx_ex {F : Fin 4 → ℤ → Cir → ℂ} (hF : ∀ j k, Measurable 
     refine (add_le_add k1 k2).trans ?_
     rw [hL]
     refine le_trans ?_ le_add_self
-    exact single_le_sum (f := fun j => ∑ k ∈ B, ∫⁻ ω, ‖F j k ω‖ₑ ^ 2 + ∑ k ∈ B, ∫⁻ ω, ‖F j k ω‖ₑ ^ 2)
+    exact single_le_sum (f := fun j => (∑ k ∈ B, ∫⁻ ω, ‖F j k ω‖ₑ ^ 2) + ∑ k ∈ B, ∫⁻ ω, ‖F j k ω‖ₑ ^ 2)
       (fun _ _ => zero_le) (mem_univ j)
   refine (aer_le J hd hLb).trans ?_
   have e1 : x ^ (1 / 2 : ℝ) = η / W := by rw [hx, root_two]
@@ -3450,7 +3450,7 @@ theorem sq_meas (hz : ∀ σ j, Measurable (z σ j)) (j : Fin 4) :
 /-- **The first error**, averaged over the signs. -/
 theorem err_mean (hz : ∀ σ j, Measurable (z σ j)) (hV : ∀ j, Measurable (V j))
     (h2 : ∀ j y, ∫⁻ σ, (‖z σ j y‖ₑ ^ 2) ^ 2 ∂P ≤ (C * V j y) ^ 2) (J : Set ℝ) :
-    ∫⁻ σ, ∏ j, (∫⁻ y in J, ‖z σ j y‖ₑ ^ 2) ^ (1 / 2 : ℝ) ∂P ≤ C ^ 2 * ∏ j, (∫⁻ y in J, V j y) ^ (1 / 2 : ℝ) :=
+    ∫⁻ σ, (∏ j, (∫⁻ y in J, ‖z σ j y‖ₑ ^ 2) ^ (1 / 2 : ℝ)) ∂P ≤ C ^ 2 * ∏ j, (∫⁻ y in J, V j y) ^ (1 / 2 : ℝ) :=
   mass_prod (ν := (volume : Measure ℝ).restrict J) (u := fun j σ y => ‖z σ j y‖ₑ ^ 2) (sq_meas hz) hV h2
 
 /-- **The second error** is bounded by the same expression as the first one. -/
@@ -3640,12 +3640,12 @@ theorem cmn_mean (hδ : 0 < δ) (hc : c ≤ 1) (hμ : 13 * δ ≤ μ) (hz : ∀ 
   have hS2 : (∫⁻ σ, S σ ^ 2 ∂P) ^ (1 / 2 : ℝ) ≤ C * (ENNReal.ofReal δ⁻¹ * ∫⁻ y in Set.Ico a (a + r), V b y) := by
     have k1 : ∫⁻ σ, S σ ^ 2 ∂P ≤ (C * (ENNReal.ofReal δ⁻¹ * ∫⁻ y in Set.Ico a (a + r), V b y)) ^ 2 := by
       have k2 := mass_two (P := P) (ν := (volume : Measure ℝ).restrict (Set.Ico a (a + r))) (sq_meas hz b) (hV b) (h2 b)
-      calc ∫⁻ σ, S σ ^ 2 ∂P ≤ ∫⁻ σ, ENNReal.ofReal δ⁻¹ ^ 2 * (∫⁻ y in Set.Ico a (a + r), ‖z σ b y‖ₑ ^ 2) ^ 2 ∂P := by
+      calc ∫⁻ σ, S σ ^ 2 ∂P ≤ ∫⁻ σ, (ENNReal.ofReal δ⁻¹ ^ 2 * (∫⁻ y in Set.Ico a (a + r), ‖z σ b y‖ₑ ^ 2) ^ 2) ∂P := by
             refine lintegral_mono fun σ => ?_
             show S σ ^ 2 ≤ ENNReal.ofReal δ⁻¹ ^ 2 * (∫⁻ y in Set.Ico a (a + r), ‖z σ b y‖ₑ ^ 2) ^ 2
             rw [← mul_pow, hS]
             exact pow_le_pow_left' (mass_sum hδ hc hμ (hz σ) (hm σ) b) 2
-        _ = ENNReal.ofReal δ⁻¹ ^ 2 * ∫⁻ σ, (∫⁻ y in Set.Ico a (a + r), ‖z σ b y‖ₑ ^ 2) ^ 2 ∂P :=
+        _ = ENNReal.ofReal δ⁻¹ ^ 2 * ∫⁻ σ, ((∫⁻ y in Set.Ico a (a + r), ‖z σ b y‖ₑ ^ 2) ^ 2) ∂P :=
             lintegral_const_mul _ Measurable.of_discrete
         _ ≤ ENNReal.ofReal δ⁻¹ ^ 2 * (C * ∫⁻ y in Set.Ico a (a + r), V b y) ^ 2 := mul_le_mul_right k2 _
         _ = (C * (ENNReal.ofReal δ⁻¹ * ∫⁻ y in Set.Ico a (a + r), V b y)) ^ 2 := by ring
@@ -3781,7 +3781,7 @@ theorem errs_sum (hr₀ : 0 < r₀) (hβ : 0 ≤ β) (hD : 0 ≤ D) (ht : ∀ i 
     ∑ i ∈ S, ENNReal.ofReal (rl r₀ (dep i))⁻¹ * (ENNReal.ofReal (6 * D * (β * rl r₀ t / rl r₀ (dep i))) *
         (C ^ 2 * ∏ j, (∫⁻ y in iv l dep r₀ i, V j y) ^ (1 / 2 : ℝ))) ≤
       ENNReal.ofReal (6 * D * β) * (C ^ 2 * Q) * ((∫⁻ y, V a y) ^ (1 / 2 : ℝ) * (∫⁻ y, V b y) ^ (1 / 2 : ℝ)) := by
-  obtain ⟨κ, hκ⟩ : ∃ κ : ℕ → ℝ≥0∞, κ = fun n =>
+  obtain ⟨κ, hκ⟩ : ∃ κ : ℕ → ℝ≥0∞, κ = fun (n : ℕ) =>
     ENNReal.ofReal (6 * D * (β * (1 / 2) ^ (t - n))) * (C ^ 2 * Q) := ⟨_, rfl⟩
   have h1 : ∀ i ∈ S, ENNReal.ofReal (rl r₀ (dep i))⁻¹ * (ENNReal.ofReal (6 * D * (β * rl r₀ t / rl r₀ (dep i))) *
       (C ^ 2 * ∏ j, (∫⁻ y in iv l dep r₀ i, V j y) ^ (1 / 2 : ℝ))) ≤
@@ -3911,14 +3911,17 @@ theorem fast_holder {φ : Fin 4 → Cir → ℝ≥0∞} (hφ : ∀ j, Measurable
     ∫⁻ p : Cir × Cir, ∏ j, φ j (tj j p) ≤ ∏ j, fnm (h j) (φ j) := by
   refine (prog_two dil_circle hφ).trans (Finset.prod_le_prod fun j _ => ?_)
   have h1 := circle_norm_mono (hφ j) (by norm_num : (0 : ℝ) < 2) (hh j)
+  unfold fnm
   simpa only [ENNReal.rpow_two] using h1
 
 /-- **The three Hölder inequalities.** -/
 theorem main_holder {φ : Fin 4 → ℝ → Θ → Cir → ℝ≥0∞}
     (hφ : ∀ j, Measurable fun q : (ℝ × Θ) × Cir => φ j q.1.1 q.1.2 q.2) {h p : Fin 4 → ℝ} (hh : ∀ j, 2 ≤ h j)
     (hp : ∀ j, 0 < p j) (hsum : ∑ j, 1 / p j = 1) :
-    ∫⁻ y, ∫⁻ θ, ∫⁻ q : Cir × Cir, ∏ j, φ j y θ (tj j q) ∂τ ≤ ∏ j, mnm τ (p j) (h j) (φ j) := by
-  have m1 : ∀ j y θ, Measurable (φ j y θ) := fun j y θ => (hφ j).comp measurable_prodMk_left
+    ∫⁻ y, ∫⁻ θ, (∫⁻ q : Cir × Cir, ∏ j, φ j y θ (tj j q)) ∂τ ≤ ∏ j, mnm τ (p j) (h j) (φ j) := by
+  have m1 : ∀ j y θ, Measurable (φ j y θ) := fun j y θ => by
+    have b := (hφ j).comp (measurable_const.prodMk measurable_id : Measurable fun ω : Cir => ((y, θ), ω))
+    exact b
   have m2 : ∀ j y, Measurable (Function.uncurry (φ j y)) := fun j y =>
     (hφ j).comp ((measurable_const.prodMk measurable_fst).prodMk measurable_snd)
   have m3 : ∀ j y, Measurable fun θ => fnm (h j) (φ j y θ) := fun j y => fnm_meas (h j) (m2 j y)
@@ -3930,9 +3933,9 @@ theorem main_holder {φ : Fin 4 → ℝ → Θ → Cir → ℝ≥0∞}
     rw [← ENNReal.rpow_mul]
     norm_num
   -- the fast variable and the random variables
-  have h1 : ∀ y, ∫⁻ θ, ∫⁻ q : Cir × Cir, ∏ j, φ j y θ (tj j q) ∂τ ≤ ∏ j, rnm τ (h j) (φ j y) := by
+  have h1 : ∀ y, ∫⁻ θ, (∫⁻ q : Cir × Cir, ∏ j, φ j y θ (tj j q)) ∂τ ≤ ∏ j, rnm τ (h j) (φ j y) := by
     intro y
-    calc ∫⁻ θ, ∫⁻ q : Cir × Cir, ∏ j, φ j y θ (tj j q) ∂τ ≤ ∫⁻ θ, ∏ j, fnm (h j) (φ j y θ) ∂τ :=
+    calc ∫⁻ θ, (∫⁻ q : Cir × Cir, ∏ j, φ j y θ (tj j q)) ∂τ ≤ ∫⁻ θ, ∏ j, fnm (h j) (φ j y θ) ∂τ :=
           lintegral_mono fun θ => fast_holder (fun j => m1 j y θ) hh
       _ = ∫⁻ θ, ∏ j, (fnm (h j) (φ j y θ) ^ (4 : ℝ)) ^ (1 / 4 : ℝ) ∂τ :=
           lintegral_congr fun θ => prod_congr rfl fun j _ => (root4 _).symm
@@ -3944,7 +3947,7 @@ theorem main_holder {φ : Fin 4 → ℝ → Θ → Cir → ℝ≥0∞}
     intro j x
     rw [← ENNReal.rpow_mul, mul_one_div_cancel (hp j).ne', ENNReal.rpow_one]
   -- the spatial variable
-  calc ∫⁻ y, ∫⁻ θ, ∫⁻ q : Cir × Cir, ∏ j, φ j y θ (tj j q) ∂τ ≤ ∫⁻ y, ∏ j, rnm τ (h j) (φ j y) := lintegral_mono h1
+  calc ∫⁻ y, ∫⁻ θ, (∫⁻ q : Cir × Cir, ∏ j, φ j y θ (tj j q)) ∂τ ≤ ∫⁻ y, ∏ j, rnm τ (h j) (φ j y) := lintegral_mono h1
     _ = ∫⁻ y, ∏ j, (rnm τ (h j) (φ j y) ^ p j) ^ (1 / p j) :=
         lintegral_congr fun y => prod_congr rfl fun j _ => (rootp j _).symm
     _ ≤ ∏ j, (∫⁻ y, rnm τ (h j) (φ j y) ^ p j) ^ (1 / p j) :=
@@ -3988,8 +3991,8 @@ theorem brs_space (hδ : 0 < δ) {p h : ℝ} (hp : 0 < p) (hh : 0 < h) (G : ℤ 
     mnm τ p h (fun y θ ω => ‖brs c δ (fun n => G n θ ω) y‖ₑ) ≤
       (ENNReal.ofReal (2 * c * δ) * ∑' n, rnm τ h (fun θ ω => ‖G n θ ω‖ₑ) ^ p) ^ (1 / p) := by
   refine ENNReal.rpow_le_rpow ?_ (one_div_pos.2 hp).le
-  obtain ⟨X, hX⟩ : ∃ X : ℤ → ℝ≥0∞, X = fun n => rnm τ h (fun θ ω => ‖G n θ ω‖ₑ) ^ p := ⟨_, rfl⟩
-  obtain ⟨W, hW⟩ : ∃ W : ℤ → Set ℝ, W = fun n => Set.Ioo (δ * (n - c)) (δ * (n + c)) := ⟨_, rfl⟩
+  obtain ⟨X, hX⟩ : ∃ X : ℤ → ℝ≥0∞, X = fun (n : ℤ) => rnm τ h (fun θ ω => ‖G n θ ω‖ₑ) ^ p := ⟨_, rfl⟩
+  obtain ⟨W, hW⟩ : ∃ W : ℤ → Set ℝ, W = fun (n : ℤ) => Set.Ioo (δ * (n - c)) (δ * (n + c)) := ⟨_, rfl⟩
   have mW : ∀ n, MeasurableSet (W n) := by
     intro n
     rw [hW]
@@ -4187,7 +4190,7 @@ theorem sum_lint_le {X ι : Type*} [MeasurableSpace X] (ν : Measure X) (T : Fin
   | insert i T hi ih =>
     rw [sum_insert hi, ← lintegral_const_mul' _ _ (hk i)]
     refine (add_le_add_right ih _).trans ((le_lintegral_add _ _).trans (le_of_eq ?_))
-    exact lintegral_congr fun x => (sum_insert hi).symm
+    exact lintegral_congr fun x => by rw [sum_insert hi]
 
 /-! ### Joint measurability -/
 
@@ -4290,28 +4293,28 @@ theorem main_iter {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω} [SFinite P]
     (mG : ∀ j n, Measurable fun p : (Ω × Cir) × Cir => G j n p.1 p.2) {B : Finset ℤ}
     (hB : ∀ j, ∀ n ∉ B, ∀ θ ω, G j n θ ω = 0) :
     ∑ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ *
-        ∫⁻ σ, ∫⁻ g, ∫⁻ p, ‖bfm c δ (w I) (fun j n => G j n (σ, g)) p‖ₑ ∂P ≤
+        ∫⁻ σ, (∫⁻ g, ∫⁻ p, ‖bfm c δ (w I) (fun j n => G j n (σ, g)) p‖ₑ) ∂P ≤
       (1 + localFormConstant c0 C0 q N) *
-        ∫⁻ y, ∫⁻ θ, ∫⁻ p : Cir × Cir, ∏ j, mqf q c δ G j y θ (tj j p) ∂(P.prod (volume : Measure Cir)) := by
+        ∫⁻ y, ∫⁻ θ, (∫⁻ p : Cir × Cir, ∏ j, mqf q c δ G j y θ (tj j p)) ∂(P.prod (volume : Measure Cir)) := by
   have hk : ∀ I : GridCell, ENNReal.ofReal (L.scale I.1)⁻¹ ≠ ⊤ := fun _ => ENNReal.ofReal_ne_top
   have hCt : (1 + localFormConstant c0 C0 q N) ≠ ⊤ :=
     ENNReal.add_ne_top.2 ⟨ENNReal.one_ne_top, (Native.CN_finite_native c0 C0 q hc0 hq N).ne⟩
   have hq0 : 0 < q := by linarith
   have m2 := inner_joint (c := c) (δ := δ) hq0 mG
   have m3 : Measurable fun θ : Ω × Cir => ∫⁻ y, ∫⁻ p : Cir × Cir, ∏ j, mqf q c δ G j y θ (tj j p) := m2.lintegral_prod_right'
-  calc ∑ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ * ∫⁻ σ, ∫⁻ g, ∫⁻ p, ‖bfm c δ (w I) (fun j n => G j n (σ, g)) p‖ₑ ∂P
-      ≤ ∫⁻ σ, ∑ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ * ∫⁻ g, ∫⁻ p, ‖bfm c δ (w I) (fun j n => G j n (σ, g)) p‖ₑ ∂P :=
+  calc ∑ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ * ∫⁻ σ, (∫⁻ g, ∫⁻ p, ‖bfm c δ (w I) (fun j n => G j n (σ, g)) p‖ₑ) ∂P
+      ≤ ∫⁻ σ, (∑ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ * ∫⁻ g, ∫⁻ p, ‖bfm c δ (w I) (fun j n => G j n (σ, g)) p‖ₑ) ∂P :=
         sum_lint_le P S hk fun I σ => ∫⁻ g, ∫⁻ p, ‖bfm c δ (w I) (fun j n => G j n (σ, g)) p‖ₑ
-    _ ≤ ∫⁻ σ, ∫⁻ g, ∑ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ * ∫⁻ p, ‖bfm c δ (w I) (fun j n => G j n (σ, g)) p‖ₑ ∂P :=
+    _ ≤ ∫⁻ σ, (∫⁻ g, ∑ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ * ∫⁻ p, ‖bfm c δ (w I) (fun j n => G j n (σ, g)) p‖ₑ) ∂P :=
         lintegral_mono fun σ => sum_lint_le _ S hk fun I g => ∫⁻ p, ‖bfm c δ (w I) (fun j n => G j n (σ, g)) p‖ₑ
-    _ ≤ ∫⁻ σ, ∫⁻ g, (1 + localFormConstant c0 C0 q N) * ∫⁻ y, ∫⁻ p : Cir × Cir, ∏ j, mqf q c δ G j y (σ, g) (tj j p) ∂P :=
+    _ ≤ ∫⁻ σ, (∫⁻ g, (1 + localFormConstant c0 C0 q N) * ∫⁻ y, ∫⁻ p : Cir × Cir, ∏ j, mqf q c δ G j y (σ, g) (tj j p)) ∂P :=
         lintegral_mono fun σ => lintegral_mono fun g => main_point hc0 hC0 hq hN hw hδ hc mG hB (σ, g)
-    _ = ∫⁻ σ, (1 + localFormConstant c0 C0 q N) * ∫⁻ g, ∫⁻ y, ∫⁻ p : Cir × Cir, ∏ j, mqf q c δ G j y (σ, g) (tj j p) ∂P :=
+    _ = ∫⁻ σ, ((1 + localFormConstant c0 C0 q N) * ∫⁻ g, ∫⁻ y, ∫⁻ p : Cir × Cir, ∏ j, mqf q c δ G j y (σ, g) (tj j p)) ∂P :=
         lintegral_congr fun σ => lintegral_const_mul' _ _ hCt
-    _ = (1 + localFormConstant c0 C0 q N) * ∫⁻ σ, ∫⁻ g, ∫⁻ y, ∫⁻ p : Cir × Cir, ∏ j, mqf q c δ G j y (σ, g) (tj j p) ∂P :=
+    _ = (1 + localFormConstant c0 C0 q N) * ∫⁻ σ, (∫⁻ g, ∫⁻ y, ∫⁻ p : Cir × Cir, ∏ j, mqf q c δ G j y (σ, g) (tj j p)) ∂P :=
         lintegral_const_mul' _ _ hCt
     _ = (1 + localFormConstant c0 C0 q N) *
-          ∫⁻ θ, ∫⁻ y, ∫⁻ p : Cir × Cir, ∏ j, mqf q c δ G j y θ (tj j p) ∂(P.prod (volume : Measure Cir)) := by
+          ∫⁻ θ, (∫⁻ y, ∫⁻ p : Cir × Cir, ∏ j, mqf q c δ G j y θ (tj j p)) ∂(P.prod (volume : Measure Cir)) := by
         rw [lintegral_prod _ m3.aemeasurable]
     _ = _ := by
         rw [lintegral_lintegral_swap
@@ -4428,11 +4431,14 @@ theorem Gs_meas (hA : 0 < A) (ho : Option (Fin 4)) (j : Fin 4) (n : ℤ) :
       show Measurable fun q : Cir × Cir => Gc A ho (s σ) (f σ) q.1 j n q.2
       rw [e]
       exact h2
-  exact h1.comp ((measurable_fst.comp measurable_fst).prodMk ((measurable_snd.comp measurable_fst).prodMk measurable_snd))
+  have b : Measurable fun q : (Ω × Cir) × Cir => (q.1.1, (q.1.2, q.2)) :=
+    (measurable_fst.comp measurable_fst).prodMk ((measurable_snd.comp measurable_fst).prodMk measurable_snd)
+  have c := h1.comp b
+  exact c
 
 /-- The integral over `(σ, g)` as an iterated integral. -/
 theorem theta_int {Φ : Ω × Cir → ℝ≥0∞} (hΦ : Measurable Φ) :
-    ∫⁻ θ, Φ θ ∂(P.prod (volume : Measure Cir)) = ∫⁻ σ, ∫⁻ g, Φ (σ, g) ∂P := lintegral_prod _ hΦ.aemeasurable
+    ∫⁻ θ, Φ θ ∂(P.prod (volume : Measure Cir)) = ∫⁻ σ, (∫⁻ g, Φ (σ, g)) ∂P := lintegral_prod _ hΦ.aemeasurable
 
 /-- The moments of the masses `m_j(n)`. -/
 theorem ms_two (hδ : 0 < δ) (hz : ∀ σ j, Measurable (z σ j)) (hV : ∀ j, Measurable (V j))
@@ -4464,7 +4470,7 @@ theorem reg_rnm (hA : 0 < A) (hδ : 0 < δ) (hz : ∀ σ j, Measurable (z σ j))
     ((Gs_meas (s := s) (f := f) hA ho j n).enorm.pow_const 4).lintegral_prod_right'
   have h5 : ∫⁻ θ, fnm 4 (fun ω => ‖Gs A ho s f j n θ ω‖ₑ) ^ (4 : ℝ) ∂(P.prod (volume : Measure Cir)) ≤ 2 * (C * e) ^ 2 := by
     rw [lintegral_congr h4, theta_int mI]
-    calc ∫⁻ σ, ∫⁻ g, ∫⁻ ω, ‖Gs A ho s f j n (σ, g) ω‖ₑ ^ 4 ∂P ≤ ∫⁻ σ, 2 * ms (s σ) (f σ) j n ^ 2 ∂P := by
+    calc ∫⁻ σ, (∫⁻ g, ∫⁻ ω, ‖Gs A ho s f j n (σ, g) ω‖ₑ ^ 4) ∂P ≤ ∫⁻ σ, 2 * ms (s σ) (f σ) j n ^ 2 ∂P := by
           refine lintegral_mono fun σ => ?_
           have e1 : ∀ g ω, Gs A ho s f j n (σ, g) ω = tp (s σ j n) (evo (kap j) g (f σ j n)) ω := fun g ω => if_neg hj
           simp only [e1]
@@ -4553,7 +4559,7 @@ theorem heavy_rnm (hA : 0 < A) (hδ : 0 < δ) (hz : ∀ σ j, Measurable (z σ j
           have h := mul_inv_cancel₀ hp0.ne'
           rw [div_eq_mul_inv]
           linear_combination h
-        rw [e1, ENNReal.rpow_one]
+        rw [show 4 / p * (1 / 4 * p) = 1 by rw [← mul_assoc]; exact e1, ENNReal.rpow_one]
     _ = α * C * e := (mul_assoc _ _ _).symm
 
 /-! ### Summation over the lattice -/
@@ -4832,7 +4838,7 @@ theorem main_prod (H : BHyp P L S w d₀ t N c0 C0 δ z V C R ho a b) (hA : 1 �
     (hpo : 2 ≤ po) (hsum : 2 * (1 / ps) + 2 * (1 / po) = 1) (hκ : 1 ≤ κ) (k1 : kr C R ps ≤ κ) (k2 : kr C R po ≤ κ)
     (k3 : C ≤ κ) (m1 : MaxIn q ps 4 Cm) (m2 : MaxIn q po 4 Cm) (m3 : MaxIn q ps ps Cm) {ρ : ℝ≥0∞}
     (hρ : ∀ j, ∫⁻ y, V j y ≤ ρ) :
-    ∫⁻ y, ∫⁻ θ, ∫⁻ p : Cir × Cir, ∏ j, mqf q c δ (Gs A ho s f) j y θ (tj j p) ∂(P.prod (volume : Measure Cir)) ≤
+    ∫⁻ y, ∫⁻ θ, (∫⁻ p : Cir × Cir, ∏ j, mqf q c δ (Gs A ho s f) j y θ (tj j p)) ∂(P.prod (volume : Measure Cir)) ≤
       (Cm * κ) ^ 4 * (ENNReal.ofReal (A ^ (ps - 2)) ^ (1 / ps) *
         ((∫⁻ y, V a y) ^ (1 / ps) * (∫⁻ y, V b y) ^ (1 / ps) * ρ ^ (2 / po))) := by
   have hA0 : 0 < A := by linarith
@@ -4857,7 +4863,7 @@ theorem main_prod (H : BHyp P L S w d₀ t N c0 C0 δ z V C R ho a b) (hA : 1 �
         Finset.prod_le_prod fun j _ => slot_any H hA hδ hc0 hc hm hps hpo hκ k1 k2 k3 m1 m2 m3 j
     _ = (Cm * κ) ^ 4 * ((∏ j, if ho = some j then ENNReal.ofReal (A ^ (ps - 2)) ^ (1 / ps) else 1) *
           ∏ j, (∫⁻ y, V j y) ^ (1 / px ps po a b j)) := by
-        rw [prod_mul_distrib, prod_mul_distrib, prod_const, card_univ, Fintype.card_fin]
+        rw [prod_mul_distrib, prod_const, card_univ, Fintype.card_fin, prod_mul_distrib]
     _ ≤ _ := mul_le_mul_right (mul_le_mul' (heavy_prod ho hα)
           (mass_px (by linarith) H.hab (M := fun j => ∫⁻ y, V j y) hρ)) _
 
@@ -4957,15 +4963,15 @@ theorem block_mean (H : BHyp P L S w d₀ t N c0 C0 δ z V C R ho a b) (hc1 : 0 
     (hB : ∀ σ j, ∀ k ∉ B, s σ j k = ∅) (hm : ∀ σ j k, ms (s σ) (f σ) j k ≤ ∫⁻ ω, ‖lft (z σ j) δ j k ω‖ₑ ^ 2)
     {η : ℝ≥0∞} (hη : ∀ σ (J : Set ℝ), aer c δ J (fun j => lft (z σ j) δ j) (fun j k => tp (s σ j k) (f σ j k)) ≤ η)
     {I : GridCell} (hI : I ∈ S) :
-    ∫⁻ σ, ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, z σ j (yj j p)‖ₑ ∂P ≤
+    ∫⁻ σ, (‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, z σ j (yj j p)‖ₑ) ∂P ≤
       ENNReal.ofReal (256 / ar c) *
-        (∫⁻ σ, ∫⁻ g, ∫⁻ p, ‖bfm c δ (w I) (fun j n => Gs A ho s f j n (σ, g)) p‖ₑ ∂P) +
+        (∫⁻ σ, (∫⁻ g, ∫⁻ p, ‖bfm c δ (w I) (fun j n => Gs A ho s f j n (σ, g)) p‖ₑ) ∂P) +
       (1 + ENNReal.ofReal (256 / ar c)) * (ENNReal.ofReal (6 * kernelBound C0 * (δ / L.scale I.1)) *
         (C ^ 2 * ∏ j, (∫⁻ y in cellInterval L I, V j y) ^ (1 / 2 : ℝ))) +
       ENNReal.ofReal (256 * δ ^ 2) * (ENNReal.ofReal (kernelBound C0) * cbd A δ C R V (cellInterval L I) a) +
       ENNReal.ofReal (256 * δ ^ 2) * (ENNReal.ofReal (kernelBound C0) * η) := by
   have h1 := fun σ => split_point H hc1 hC0 hA hδ hc0 hc h13 hB hm hη hI σ
-  have hY : ∫⁻ σ, ∏ j, (∫⁻ y in cellInterval L I, ‖z σ j y‖ₑ ^ 2) ^ (1 / 2 : ℝ) ∂P ≤
+  have hY : ∫⁻ σ, (∏ j, (∫⁻ y in cellInterval L I, ‖z σ j y‖ₑ ^ 2) ^ (1 / 2 : ℝ)) ∂P ≤
       C ^ 2 * ∏ j, (∫⁻ y in cellInterval L I, V j y) ^ (1 / 2 : ℝ) := err_mean H.hz H.hV H.h2 _
   have hQ : ∫⁻ σ, cmn A c δ (core (cellLeft L I) (L.scale I.1) (c0 * L.scale I.1) δ) ho (s σ) (f σ) ∂P ≤
       cbd A δ C R V (cellInterval L I) a := by
@@ -4996,7 +5002,7 @@ theorem block_bound {β : ℝ} (H : BHyp P L S w d₀ t N c0 C0 (β * L.scale (d
     (hps : 2 ≤ ps) (hpo : 2 ≤ po) (hsum : 2 * (1 / ps) + 2 * (1 / po) = 1) (hκ : 1 ≤ κ) (k1 : kr C R ps ≤ κ)
     (k2 : kr C R po ≤ κ) (k3 : C ≤ κ) (m1 : MaxIn q ps 4 Cm) (m2 : MaxIn q po 4 Cm) (m3 : MaxIn q ps ps Cm) {ρ : ℝ≥0∞}
     (hρ : ∀ j, ∫⁻ y, V j y ≤ ρ) :
-    ∑ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ * ∫⁻ σ, ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, z σ j (yj j p)‖ₑ ∂P ≤
+    ∑ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ * ∫⁻ σ, (‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, z σ j (yj j p)‖ₑ) ∂P ≤
       ENNReal.ofReal (256 / ar c) * ((1 + localFormConstant c0 C0 q N) * ((Cm * κ) ^ 4 * (ENNReal.ofReal (A ^ (ps - 2)) ^ (1 / ps) *
         ((∫⁻ y, V a y) ^ (1 / ps) * (∫⁻ y, V b y) ^ (1 / ps) * ρ ^ (2 / po))))) +
       (1 + ENNReal.ofReal (256 / ar c)) * (ENNReal.ofReal (6 * kernelBound C0 * β) * (C ^ 2 * 1) *
@@ -5108,7 +5114,7 @@ theorem block_bound {β : ℝ} (H : BHyp P L S w d₀ t N c0 C0 (β * L.scale (d
     rfl
   -- the sum
   obtain ⟨U, hU⟩ : ∃ U : GridCell → ℝ≥0∞, U = fun I =>
-    ∫⁻ σ, ∫⁻ g, ∫⁻ p, ‖bfm c δ (w I) (fun j n => Gs A ho s f j n (σ, g)) p‖ₑ ∂P := ⟨_, rfl⟩
+    ∫⁻ σ, (∫⁻ g, ∫⁻ p, ‖bfm c δ (w I) (fun j n => Gs A ho s f j n (σ, g)) p‖ₑ) ∂P := ⟨_, rfl⟩
   obtain ⟨W, hW⟩ : ∃ W : GridCell → ℝ≥0∞, W = fun I => ENNReal.ofReal (6 * kernelBound C0 * (δ / L.scale I.1)) *
     (C ^ 2 * ∏ j, (∫⁻ y in cellInterval L I, V j y) ^ (1 / 2 : ℝ)) := ⟨_, rfl⟩
   obtain ⟨Z, hZ⟩ : ∃ Z : GridCell → ℝ≥0∞, Z = fun I => ENNReal.ofReal (256 * δ ^ 2) *
@@ -5116,7 +5122,7 @@ theorem block_bound {β : ℝ} (H : BHyp P L S w d₀ t N c0 C0 (β * L.scale (d
   obtain ⟨T, hT⟩ : ∃ T, T = ENNReal.ofReal (256 / ar c) := ⟨_, rfl⟩
   rw [← hT]
   have hterm : ∀ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ *
-      ∫⁻ σ, ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, z σ j (yj j p)‖ₑ ∂P ≤
+      ∫⁻ σ, (‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, z σ j (yj j p)‖ₑ) ∂P ≤
         T * (ENNReal.ofReal (L.scale I.1)⁻¹ * U I) + (1 + T) * (ENNReal.ofReal (L.scale I.1)⁻¹ * W I) +
           ENNReal.ofReal (L.scale I.1)⁻¹ * Z I + ENNReal.ofReal (L.scale I.1)⁻¹ *
             (ENNReal.ofReal (256 * δ ^ 2) * ENNReal.ofReal (kernelBound C0)) * η := by
@@ -5310,7 +5316,7 @@ theorem rct_exists (k : Fin 4 → ℕ) : ∃ ρ : Rct, ρ.Valid ∧ ∀ j, ρ.ms
     by_cases hj : k j = k a
     · rw [if_pos (mem_filter.2 ⟨mem_univ j, hj⟩)]
       exact hj
-    · rw [if_neg fun hh => hj (mem_filter.1 hh).2]
+    · rw [if_neg (show ¬ j ∈ univ.filter (fun j => k j = k a) from fun hh => hj (mem_filter.1 hh).2)]
       exact lt_of_le_of_ne (ha j (mem_univ j)) (Ne.symm hj)
   · have hlt : ∀ j, j ≠ a → k a < k j := fun j hj => by
       refine lt_of_le_of_ne (ha j (mem_univ j)) fun hh => hc ?_
@@ -5799,7 +5805,7 @@ theorem pos_enn (T : Finset ℕ) (x y : ℕ → ℝ≥0∞) {p : ℝ} (hp : 2 < 
     rw [one_div]
     linarith
   have e2 : 1 / (p / 2) = 2 / p := one_div_div _ _
-  obtain ⟨u, hu⟩ : ∃ u : ℕ → ℝ≥0∞, u = fun i => x i ^ (1 / 2 : ℝ) * y i ^ (1 / 2 : ℝ) := ⟨_, rfl⟩
+  obtain ⟨u, hu⟩ : ∃ u : ℕ → ℝ≥0∞, u = fun (i : ℕ) => x i ^ (1 / 2 : ℝ) * y i ^ (1 / 2 : ℝ) := ⟨_, rfl⟩
   have e3 : ∀ i, x i ^ (1 / p) * y i ^ (1 / p) = 1 * u i ^ (2 / p) := by
     intro i
     rw [hu, one_mul]
@@ -6204,7 +6210,7 @@ theorem level_bound (H : SHyp P L 𝓛 S Rt w d₀ K N c0 C0 z V C) (hc0 : 0 < c
     (m2 : MaxIn q (2 * (2 + 2 * (q - 2)) / ((2 + 2 * (q - 2)) - 2)) 4 Cm) (m3 : MaxIn q (2 + 2 * (q - 2)) (2 + 2 * (q - 2)) Cm)
     {l : Lev} (hl : LV l) :
     ∑ i ∈ Pos K l, ∑ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ *
-        ∫⁻ σ, ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, (Em L 𝓛 d₀ (rk l i) j).indicator (z σ j) (yj j p)‖ₑ ∂P ≤
+        ∫⁻ σ, (‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, (Em L 𝓛 d₀ (rk l i) j).indicator (z σ j) (yj j p)‖ₑ) ∂P ≤
       lvc c0 C0 C Cm κ * ((1 + localFormConstant c0 C0 q N) * (pwr q K * ENNReal.ofReal (L.scale Rt.1))) := by
   obtain ⟨a, b, ho, hab, hho, ha, hb, ha', hreg⟩ := des hl
   obtain ⟨ps, hps⟩ : ∃ ps, ps = 2 + 2 * (q - 2) := ⟨_, rfl⟩
@@ -6227,7 +6233,7 @@ theorem level_bound (H : SHyp P L 𝓛 S Rt w d₀ K N c0 C0 z V C) (hc0 : 0 < c
     exact le_self_pow₀ (by linarith) (by norm_num)
   have hA1 : 1 ≤ A := by linarith
   have hβ : 0 < c0 / 13 := by positivity
-  obtain ⟨M, hM⟩ : ∃ M : ℕ → Fin 4 → ℝ≥0∞, M = fun i j => ∫⁻ y, (Em L 𝓛 d₀ (rk l i) j).indicator (V j) y := ⟨_, rfl⟩
+  obtain ⟨M, hM⟩ : ∃ M : ℕ → Fin 4 → ℝ≥0∞, M = fun (i : ℕ) j => ∫⁻ y, (Em L 𝓛 d₀ (rk l i) j).indicator (V j) y := ⟨_, rfl⟩
   obtain ⟨ρ, hρ⟩ : ∃ ρ, ρ = ENNReal.ofReal (L.scale Rt.1) := ⟨_, rfl⟩
   have hMρ : ∀ i j, M i j ≤ ρ := by
     intro i j
@@ -6247,7 +6253,7 @@ theorem level_bound (H : SHyp P L 𝓛 S Rt w d₀ K N c0 C0 z V C) (hc0 : 0 < c
   obtain ⟨G, hG⟩ : ∃ G, G = ENNReal.ofReal (256 * kernelBound C0) := ⟨_, rfl⟩
   -- one position
   have hpos : ∀ i ∈ Pos K l, ∑ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ *
-      ∫⁻ σ, ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, (Em L 𝓛 d₀ (rk l i) j).indicator (z σ j) (yj j p)‖ₑ ∂P ≤
+      ∫⁻ σ, (‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, (Em L 𝓛 d₀ (rk l i) j).indicator (z σ j) (yj j p)‖ₑ) ∂P ≤
         T * (n * ((Cm * κ) ^ 4 * (α * (M i a ^ (1 / ps) * M i b ^ (1 / ps) * ρ ^ (2 / po))))) +
         (1 + T) * (E * (M i a ^ (1 / 2 : ℝ) * M i b ^ (1 / 2 : ℝ))) + G * ENNReal.ofReal A⁻¹ * F * ((K : ℝ≥0∞) * M i a) := by
     intro i hi
@@ -6259,9 +6265,9 @@ theorem level_bound (H : SHyp P L 𝓛 S Rt w d₀ K N c0 C0 z V C) (hc0 : 0 < c
         rw [hM] at h2
         exact h2
     have h3 : ∑ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ *
-        ∫⁻ σ, ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, (Em L 𝓛 d₀ (rk l i) j).indicator (z σ j) (yj j p)‖ₑ ∂P =
+        ∫⁻ σ, (‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, (Em L 𝓛 d₀ (rk l i) j).indicator (z σ j) (yj j p)‖ₑ) ∂P =
           ∑ I ∈ S.filter fun I => dp d₀ I < st l i, ENNReal.ofReal (L.scale I.1)⁻¹ *
-            ∫⁻ σ, ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, (Em L 𝓛 d₀ (rk l i) j).indicator (z σ j) (yj j p)‖ₑ ∂P := by
+            ∫⁻ σ, (‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, (Em L 𝓛 d₀ (rk l i) j).indicator (z σ j) (yj j p)‖ₑ) ∂P := by
       refine (sum_subset (filter_subset _ S) fun I hI hI' => ?_).symm
       have h4 : ¬dp d₀ I < st l i := fun h => hI' (mem_filter.2 ⟨hI, h⟩)
       have h5 : ∀ σ, ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, (Em L 𝓛 d₀ (rk l i) j).indicator (z σ j) (yj j p)‖ₑ = 0 := by
@@ -6366,18 +6372,18 @@ theorem short_one (H : SHyp P L 𝓛 S Rt w d₀ K N c0 C0 z V C) (hc0 : 0 < c0)
     (k2 : kr C (Rc c0) (2 * (2 + 2 * (q - 2)) / ((2 + 2 * (q - 2)) - 2)) ≤ κ) (m1 : MaxIn q (2 + 2 * (q - 2)) 4 Cm)
     (m2 : MaxIn q (2 * (2 + 2 * (q - 2)) / ((2 + 2 * (q - 2)) - 2)) 4 Cm)
     (m3 : MaxIn q (2 + 2 * (q - 2)) (2 + 2 * (q - 2)) Cm) :
-    ∑ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ * ∫⁻ σ, ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, z σ j (yj j p)‖ₑ ∂P ≤
+    ∑ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ * ∫⁻ σ, (‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, z σ j (yj j p)‖ₑ) ∂P ≤
       ENNReal.ofReal (128 * (1 + Real.log ((K : ℝ) + 2))) *
         (lvc c0 C0 C Cm κ * ((1 + localFormConstant c0 C0 q N) * (pwr q K * ENNReal.ofReal (L.scale Rt.1)))) := by
   obtain ⟨X, hX⟩ : ∃ X : GridCell → Lev → ℕ → ℝ≥0∞, X = fun I l i => ENNReal.ofReal (L.scale I.1)⁻¹ *
-    ∫⁻ σ, ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, (Em L 𝓛 d₀ (rk l i) j).indicator (z σ j) (yj j p)‖ₑ ∂P := ⟨_, rfl⟩
+    ∫⁻ σ, (‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, (Em L 𝓛 d₀ (rk l i) j).indicator (z σ j) (yj j p)‖ₑ) ∂P := ⟨_, rfl⟩
   have h1 : ∀ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ *
-      ∫⁻ σ, ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, z σ j (yj j p)‖ₑ ∂P ≤ ∑ l ∈ Levs K, ∑ i ∈ Pos K l, X I l i := by
+      ∫⁻ σ, (‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, z σ j (yj j p)‖ₑ) ∂P ≤ ∑ l ∈ Levs K, ∑ i ∈ Pos K l, X I l i := by
     intro I hI
     have h2 := lintegral_mono (μ := P) fun σ => form_split H hc0 hC0 hI σ
     rw [lintegral_finsetSum _ fun l _ => Measurable.of_discrete] at h2
-    have h3 : ∀ l ∈ Levs K, ∫⁻ σ, ∑ i ∈ Pos K l,
-        ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, (Em L 𝓛 d₀ (rk l i) j).indicator (z σ j) (yj j p)‖ₑ ∂P =
+    have h3 : ∀ l ∈ Levs K, ∫⁻ σ, (∑ i ∈ Pos K l,
+        ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, (Em L 𝓛 d₀ (rk l i) j).indicator (z σ j) (yj j p)‖ₑ) ∂P =
           ∑ i ∈ Pos K l, ∫⁻ σ,
             ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, (Em L 𝓛 d₀ (rk l i) j).indicator (z σ j) (yj j p)‖ₑ ∂P :=
       fun l _ => lintegral_finsetSum _ fun i _ => Measurable.of_discrete
@@ -6446,7 +6452,7 @@ theorem Short.fin_ae (H : Short P L 𝓛 S Rt w d₀ K N c0 C0 z n s M) (hM : M 
       exact Set.mem_iUnion₂.2 ⟨J, hJ, hyJ⟩
     refine h3.trans_lt (ENNReal.sum_lt_top.2 fun J hJ => (H.size J hJ j).trans_lt ?_)
     exact ENNReal.mul_lt_top (ENNReal.pow_lt_top ENNReal.coe_lt_top) ENNReal.ofReal_lt_top
-  have h4 : ∫⁻ σ, (∫⁻ y in cellInterval L Rt, ‖z σ j y‖ₑ ^ 2) ^ 2 ∂P ≠ ⊤ :=
+  have h4 : ∫⁻ σ, ((∫⁻ y in cellInterval L Rt, ‖z σ j y‖ₑ ^ 2) ^ 2) ∂P ≠ ⊤ :=
     (h1.trans_lt (ENNReal.pow_lt_top (ENNReal.mul_lt_top (ENNReal.pow_lt_top hM.lt_top) h2))).ne
   filter_upwards [ae_lt_top Measurable.of_discrete h4] with σ hσ hcon
   rw [hcon] at hσ
@@ -6463,7 +6469,7 @@ theorem nzd_le (L : GridLattice) (Rt : GridCell) (z : Ω → Fin 4 → ℝ → �
   split_ifs with h
   · by_cases hy : y ∈ cellInterval L Rt
     · rw [Set.indicator_of_mem hy, enorm_mul, ← ofReal_norm (((u j : ℝ)⁻¹ : ℝ) : ℂ), Complex.norm_real,
-        Real.norm_of_nonneg (inv_nonneg.2 (u j).2)]
+        Real.norm_of_nonneg (inv_nonneg.2 (NNReal.coe_nonneg (u j)))]
     · rw [Set.indicator_of_notMem hy, enorm_zero]
       exact zero_le
   · rw [enorm_zero]
@@ -6574,7 +6580,7 @@ theorem Short.form_nzd (H : Short P L 𝓛 S Rt w d₀ K N c0 C0 z n s M) (hc0 :
     ring
   have hp : (0 : ℝ) ≤ ∏ j, (u j : ℝ) := prod_nonneg fun j _ => (u j).2
   have e2 : ENNReal.ofReal (∏ j, (u j : ℝ)) = ∏ j, (u j : ℝ≥0∞) := by
-    rw [ENNReal.ofReal_prod_of_nonneg fun j _ => (u j).2]
+    rw [ENNReal.ofReal_prod_of_nonneg fun j _ => NNReal.coe_nonneg (u j)]
     exact prod_congr rfl fun j _ => ENNReal.ofReal_coe_nnreal
   rw [e, norm_mul, Complex.norm_real, Real.norm_of_nonneg hp, ENNReal.ofReal_mul hp, e2, mul_left_comm]
 
@@ -6620,15 +6626,15 @@ theorem lemma_7_2 (hscalar : WeightedMaximalBound) (hextrap : RubioDeFranciaExtr
     have h1 := short_one hN hc0 hC0 hq hq3 hκ k3 k1 k2 m1 m2 m3
     have h2 : ∫⁻ σ, ∑ I ∈ S, ENNReal.ofReal (L.scale I.1) *
         ENNReal.ofReal ‖fourLinearLocalForm (L.scale I.1) (w I) (z σ)‖ ∂P =
-          ∫⁻ σ, ∑ I ∈ S, (∏ j, (u j : ℝ≥0∞)) * (ENNReal.ofReal (L.scale I.1)⁻¹ *
-            ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, nzd L Rt z u σ j (yj j p)‖ₑ) ∂P := by
+          ∫⁻ σ, (∑ I ∈ S, (∏ j, (u j : ℝ≥0∞)) * (ENNReal.ofReal (L.scale I.1)⁻¹ *
+            ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, nzd L Rt z u σ j (yj j p)‖ₑ)) ∂P := by
       refine lintegral_congr_ae ?_
       filter_upwards [H.fin_ae hM] with σ hσ
       exact sum_congr rfl fun I hI => H.form_nzd hc0 hC0 hu0 hsu hI hσ
-    have h3 : ∫⁻ σ, ∑ I ∈ S, (∏ j, (u j : ℝ≥0∞)) * (ENNReal.ofReal (L.scale I.1)⁻¹ *
-        ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, nzd L Rt z u σ j (yj j p)‖ₑ) ∂P =
+    have h3 : ∫⁻ σ, (∑ I ∈ S, (∏ j, (u j : ℝ≥0∞)) * (ENNReal.ofReal (L.scale I.1)⁻¹ *
+        ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, nzd L Rt z u σ j (yj j p)‖ₑ)) ∂P =
           (∏ j, (u j : ℝ≥0∞)) * ∑ I ∈ S, ENNReal.ofReal (L.scale I.1)⁻¹ *
-            ∫⁻ σ, ‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, nzd L Rt z u σ j (yj j p)‖ₑ ∂P := by
+            ∫⁻ σ, (‖∫ p : ℝ × ℝ, w I p.1 p.2 * ∏ j, nzd L Rt z u σ j (yj j p)‖ₑ) ∂P := by
       rw [lintegral_finsetSum _ fun I _ => Measurable.of_discrete, mul_sum]
       refine sum_congr rfl fun I _ => ?_
       rw [lintegral_const_mul _ Measurable.of_discrete, lintegral_const_mul _ Measurable.of_discrete]

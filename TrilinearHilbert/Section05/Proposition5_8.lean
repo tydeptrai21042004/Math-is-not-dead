@@ -81,11 +81,12 @@ theorem trn_shift {r : ℝ} (hr : 0 < r) (y y' : ℝ) (σ : Equiv.Perm (Fin 4)) 
 theorem FF_smul (r : ℝ) (w : ℝ → ℝ → ℂ) (σ : Equiv.Perm (Fin 4)) (P Q u v : ℝ → ℂ) (s₀ s₁ s₂ s₃ : ℂ) :
     FF r w σ (fun y => s₀ * P y) (fun y => s₁ * Q y) (fun y => s₂ * u y) (fun y => s₃ * v y) =
       s₀ * s₁ * s₂ * s₃ * FF r w σ P Q u v := by
-  rw [FF_prod, FF_prod, mul_left_comm, ← integral_const_mul]
+  rw [FF_prod, FF_prod, mul_left_comm]
   congr 1
-  refine integral_congr_ae (ae_of_all _ fun x => ?_)
+  rw [← MeasureTheory.integral_const_mul]
+  refine congrArg _ (funext fun x => ?_)
   show ∫ t, _ = s₀ * s₁ * s₂ * s₃ * ∫ t, _
-  rw [← integral_const_mul]
+  rw [← MeasureTheory.integral_const_mul]
   refine integral_congr_ae (ae_of_all _ fun t => ?_)
   show w x t * (s₀ * _ * (s₁ * _) * (s₂ * _) * (s₃ * _)) = s₀ * s₁ * s₂ * s₃ * (w x t * _)
   ring
@@ -1678,7 +1679,7 @@ theorem oG_inh (𝒪 : Old g H N a r T) (hRs : 𝒪.Rst ⊆ Rs)
 
 theorem oG_prop (𝒪 : Old g H N a r T) {p : List (ℝ → ℂ) → Prop} (h0 : [] ∈ gG Rs R₂ T v₁ v₂)
     (h : ∀ w ∈ T, p (𝒪.col w)) (u : List Bool) : p (oG 𝒪 Rs R₂ v₁ v₂ u) :=
-  frz_prop (h _ (gG_mem h0)) (fun w hw => h _ (gG_mem hw)) u
+  frz_prop (G := gG Rs R₂ T v₁ v₂) (col := fun w => 𝒪.col ((w ++ v₂) ++ v₁)) (h _ (gG_mem h0)) (fun w hw => h _ (gG_mem hw)) u
 
 end Seg
 
@@ -1812,7 +1813,7 @@ theorem seg_nice {Rs T : Set (List Bool)} {pre col : List Bool → List (ℝ →
   rcases List.mem_append.1 hφ with h | h
   · exact h1 (u ++ v) φ h
   · exact shf_prop (p := fun l => ∀ φ ∈ l, p φ) (fun _ h => absurd h List.not_mem_nil)
-      (frz_prop (p := fun l => ∀ φ ∈ l, p φ) (h2 v hv) fun w hw => h2 _ hw.2) u φ h
+      (frz_prop (G := Gs Rs T v) (p := fun l => ∀ φ ∈ l, p φ) (h2 v hv) fun w hw => h2 _ hw.2) u φ h
 
 /-- **The data `SegD` on a segment.** -/
 theorem seg_data {g : ℕ} (hg : 1 ≤ g) {c₁ K Pn Na Nb : ℕ} {X q₀ D₀ εa εb : ℝ} (hK : 9 ≤ (K : ℝ)) (hX : X ≤ K)
@@ -1902,7 +1903,7 @@ theorem seg_data {g : ℕ} (hg : 1 ≤ g) {c₁ K Pn Na Nb : ℕ} {X q₀ D₀ �
     have k1 : (pre (u ++ v₂)).length ≤ Pn := h1 _
     have k2 : (segL R₂ (Gs Rs T v₁) pre col K v₂ false u).length ≤ n :=
       shf_prop (p := fun l => l.length ≤ n) (Nat.zero_le _)
-        (frz_prop (p := fun l => l.length ≤ n) (h3 v₂ hv₂) fun w hw => h3 _ hw.2) u
+        (frz_prop (G := Gs R₂ (Gs Rs T v₁) v₂) (p := fun l => l.length ≤ n) (h3 v₂ hv₂) fun w hw => h3 _ hw.2) u
     have k3 : (lst (segL R₂ (Gs Rs T v₁) pre col K v₂) u).length ≤ Pn + n := by
       show (pre (u ++ v₂) ++ segL R₂ (Gs Rs T v₁) pre col K v₂ false u).length ≤ Pn + n
       rw [List.length_append]
@@ -2156,7 +2157,7 @@ theorem prop_5_8_base {κ : Type*} {g : ℕ} (hg : 5 ≤ g) {c D₀ : ℝ} (hc :
       have h10 := h5 {[]} (F.filter (· ∈ 𝒢a.Rst) ∪ F.filter (· ∈ 𝒢b.Rst))
       have h11 := h5 (F.filter (· ∈ 𝒢a.Rst)) (F.filter (· ∈ 𝒢b.Rst))
       linarith
-    have h := ro_pack hr hT (C₁ := 7) (C₂ := 3) (by norm_num) hpack hin F' hF'
+    have h := ro_pack (a := 0) hr hT (C₁ := 7) (C₂ := 3) (by norm_num) hpack hin F' hF'
     linarith
   -- one segment
   intro v hv hvρ
@@ -2593,7 +2594,7 @@ theorem ok_bound {κ : Type*} {g K : ℕ} {c D₀ Λ η a r : ℝ} (hr : 0 < r) 
     obtain ⟨g1, g2⟩ := Finset.mem_sigma.1 (hAc hi)
     exact MeanZero.cc_sub_root hrv _ (use_mem hC hR g1 g2 hx)
   have hpath : ∑ i ∈ Ac, q i.1 * (48 * η) ≤ Real.exp (4 * Λ) * (48 * η) * cr r v := by
-    refine path_integral (a := fun i => A i.1 i.2) (r := fun i => q i.1) (b := fun _ => 48 * η)
+    refine path_integral (S := Ac) (a := fun i => A i.1 i.2) (r := fun i => q i.1) (b := fun _ => 48 * η)
       (fun i _ => (hq0 i.1).le) hrv.le hsub fun x hx => ?_
     rw [Finset.sum_const, nsmul_eq_mul]
     exact mul_le_mul_of_nonneg_right (hmult x hx) (by linarith)
